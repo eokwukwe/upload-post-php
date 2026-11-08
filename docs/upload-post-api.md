@@ -359,7 +359,9 @@ compare one account against two categories when it straddles both.
   (`error_code: "PROFILE_NOT_FOUND"`).
 - `409 Conflict` — the token expired and the account must be reconnected
   (`"reauth_required": true`).
-- `502 Bad Gateway` — the platform rejected the lookup; its message is returned
+- `400 Bad Request` — `error_code: "invalid_parameter"`: TikTok rejected the
+  request itself (error 40002). It fails the same way on every retry.
+- `502 Bad Gateway` — the platform failed the lookup; its message is returned
   verbatim in `message`.
 
 ### Additional Notes
@@ -397,13 +399,33 @@ URL: https://docs.upload-post.com/api/autodms
 
 # AutoDM Monitors
 
-Set up persistent monitors that automatically send private DMs to users who comment on your Instagram posts. Monitors run in the background 24/7 — no need to keep polling manually.
+Set up persistent monitors that automatically answer people who comment on your posts, for example everyone who comments "POST". Monitors run in the background 24/7, so there is no need to keep polling manually.
+
+| Platform  | How each matching comment is answered |
+|-----------|----------------------------------------|
+| Instagram | Private DM (Meta's Private Replies API), with optional link buttons |
+| TikTok    | Public reply under the comment |
+| YouTube   | Public reply under the comment |
+| Facebook  | Public reply under the comment (Pages) |
+| Threads   | Public reply under the comment. Needs a Threads connection with permission to read replies |
+| Bluesky   | Public reply under the comment |
+
+On TikTok, YouTube, Facebook, Threads and Bluesky the monitor answers with a public reply under the comment. See [Public auto-replies](#public-auto-replies-tiktok-youtube-facebook-threads-bluesky).
+
+**How fast comments are answered:**
+
+| Platform | When a matching comment is answered |
+|----------|-------------------------------------|
+| Instagram, TikTok | Within seconds. The platform notifies Upload-Post of each new comment as it is posted |
+| YouTube, Facebook, Threads, Bluesky | On the next comment check, every `monitoring_interval` minutes (15 by default) |
+
+On Instagram and TikTok the monitor still reads the post's comments every 2 hours as a safety net, and goes back to `monitoring_interval` if the platform's notifications stop arriving for the account.
 
 ---
 
 ## Start a Monitor
 
-Create a new AutoDM monitor for an Instagram post. The monitor will check for new comments at regular intervals and send a private reply (DM) to each new commenter.
+Create a new monitor for a post. The monitor answers each new matching commenter, within seconds on Instagram and TikTok and at the next comment check on the other platforms: a private reply (DM) on Instagram, a public reply on the other platforms.
 
 ### Endpoint
 
@@ -421,19 +443,23 @@ POST /api/uploadposts/autodms/start
 
 | Name                | Type           | Required | Description                                                                                     |
 |---------------------|----------------|----------|-------------------------------------------------------------------------------------------------|
-| post_url            | String         | Yes      | The Instagram post URL to monitor for comments.                                                |
-| reply_message       | String         | Yes      | The DM message to send to each matching commenter.                                             |
-| profile_username    | String         | Yes      | Profile username (as configured in Upload-Post). Must have Instagram connected.                |
-| buttons             | Array          | No       | Up to 3 `web_url` buttons added to each auto-DM. Each item is an object `{title, url}` (title max 20 chars, url must be http/https). |
-| monitoring_interval | Integer        | No       | Minutes between comment checks. Default: `15`. Minimum: `15`.                                 |
-| trigger_keywords    | Array / String | No       | Keywords to filter comments. Only comments containing at least one keyword will receive a DM. Case-insensitive and accent-insensitive (`"guide"` matches "GUIDE", "guía", "güide", etc.). If omitted, all commenters receive a DM. Accepts a single string or an array of strings. |
+| platform            | String         | No       | `instagram` (default), `tiktok`, `youtube`, `facebook`, `threads` or `bluesky`.                |
+| post_url            | String         | Instagram: Yes | The post URL to monitor for comments. On the other platforms you can send `post_id` instead. |
+| post_id             | String         | Other platforms: Yes (or `post_url`) | The post to monitor: TikTok video id, YouTube video id, Facebook post id (`{pageId}_{postId}`), Threads post id, or Bluesky `at://` URI. TikTok and YouTube URLs are also accepted. |
+| reply_message       | String         | Yes      | The text sent to each matching commenter: a DM on Instagram, a public reply elsewhere.         |
+| reply_messages      | Array          | No       | Public replies only. Up to 5 alternative texts, rotated across comments so the same reply is not posted over and over. `reply_message` is always the first one. |
+| profile_username    | String         | Yes      | Profile username (as configured in Upload-Post). Must have the platform connected.            |
+| buttons             | Array          | No       | Instagram only. Up to 3 `web_url` buttons added to each auto-DM. Each item is an object `{title, url}` (title max 20 chars, url must be http/https). |
+| monitoring_interval | Integer        | No       | Minutes between comment checks. Default: `15`. Minimum: `15`. Instagram and TikTok answer new comments within seconds, so there it only paces the backup check. |
+| trigger_keywords    | Array / String | No       | Keywords to filter comments. Only comments containing at least one keyword are answered. Case-insensitive and accent-insensitive (`"guide"` matches "GUIDE", "guía", "güide", etc.). If omitted, every commenter is answered. Accepts a single string or an array of strings. |
 
 ### Limits
 
 - **2 new monitors per profile per day.** You can create up to 2 monitors per profile in a 24-hour period.
 - **No duplicate posts.** If there's already an active monitor for a post URL, you must stop it before creating a new one.
 - **Auto-expiration.** Monitors automatically stop after **15 days**.
-- **Daily DM limits per plan.** Free: 10 DMs/day. Paid: 500 DMs/day. When the limit is reached, the monitor pauses and resumes the next day.
+- **Daily limits per plan.** Free: 10/day. Paid: 500/day. DMs and public auto-replies share this allowance. When the limit is reached, the monitor pauses and resumes the next day.
+- **Replies per check.** At most 25 answers per check (10 on YouTube, where every reply uses a large share of the API quota). Anything left is answered on the next check.
 
 ### Example Request
 
@@ -488,6 +514,59 @@ curl -X POST https://api.upload-post.com/api/uploadposts/autodms/start \
   "error": "Limit reached: maximum 2 monitors per profile per day."
 }
 ```
+
+---
+
+## Public auto-replies (TikTok, YouTube, Facebook, Threads, Bluesky)
+
+Same endpoint, same monitor, with `platform` set. Each comment that matches `trigger_keywords` gets a public reply under it, posted by your account.
+
+```bash
+curl -X POST https://api.upload-post.com/api/uploadposts/autodms/start \
+  -H 'Authorization: Apikey your-api-key-here' \
+  -H 'Content-Type: application/json' \
+  -d '{
+    "platform": "tiktok",
+    "post_id": "7401234567890123456",
+    "profile_username": "my-profile",
+    "trigger_keywords": ["POST"],
+    "reply_message": "Done! The link is in my bio",
+    "reply_messages": ["Sent! Check the link in my bio", "It is in my bio, enjoy!"]
+  }'
+```
+
+**200 OK**
+
+```json
+{
+  "success": true,
+  "message": "Auto-replies started: matching tiktok comments get a public reply",
+  "monitor_id": "user@example.com_my-profile_9f2c1e0a7b3d4c51",
+  "config": {
+    "platform": "tiktok",
+    "reply_mode": "public_reply",
+    "post_id": "7401234567890123456",
+    "post_url": "7401234567890123456",
+    "reply_message": "Done! The link is in my bio",
+    "reply_messages": ["Done! The link is in my bio", "Sent! Check the link in my bio", "It is in my bio, enjoy!"],
+    "profile_username": "my-profile",
+    "monitoring_interval": 15,
+    "trigger_keywords": ["post"],
+    "max_replies_per_cycle": 25
+  }
+}
+```
+
+Before the monitor is created, Upload-Post reads the post's comments once. If that fails, the monitor is not created and you get the platform's error, for example `400` with `error_code: "tiktok_reconnect_required"` when the TikTok connection cannot manage comments (see [Comments](./comments.md)), or `error_code: "threads_read_replies_required"` on Threads.
+
+Things to know:
+
+- **Only top-level comments are answered**, never replies, and never comments written by your own account.
+- **Comments older than 7 days** when the monitor first sees them are skipped.
+- **Links in TikTok comments are not clickable.** Point people to your bio instead.
+- **Vary the text.** TikTok and YouTube can hide repeated identical replies as spam. Use `reply_messages` to rotate a few versions.
+- **Pause, resume, stop, delete, status and logs** work exactly as for Instagram monitors. `GET /autodms/status` returns `platform` for every monitor.
+- If the account is disconnected or loses permission, the monitor stops with `stop_reason: "reconnect_required"`. Reconnect it and start a new monitor.
 
 ---
 
@@ -590,6 +669,11 @@ curl 'https://api.upload-post.com/api/uploadposts/autodms/status?include_inactiv
 - `resuming` — monitor was active in DB but no live thread; one was just started.
 - `stopped` — manually stopped via `POST /autodms/stop`. Only returned when `include_inactive=true`.
 - `expired` — auto-stopped after the 15-day lifetime. Only returned when `include_inactive=true`.
+
+A monitor that can never succeed stops by itself, with one of these `stop_reason` values:
+
+- `post_not_found` — the post was deleted or does not belong to the connected account. Three checks in a row must fail before the monitor stops.
+- `reconnect_required` — the account was disconnected or its session expired. Reconnect it and start a new monitor.
 
 **Response fields:**
 
@@ -844,7 +928,7 @@ curl -X POST https://api.upload-post.com/api/uploadposts/autodms/delete \
 
 ## Important Notes
 
-1. **Instagram only.** AutoDM monitors currently support Instagram only, using Meta's official [Private Replies API](https://developers.facebook.com/docs/instagram-platform/private-replies/).
+1. **Private DMs on Instagram, public replies elsewhere.** Instagram monitors use Meta's official [Private Replies API](https://developers.facebook.com/docs/instagram-platform/private-replies/). TikTok, YouTube, Facebook, Threads and Bluesky monitors post a public reply (see [Public auto-replies](#public-auto-replies-tiktok-youtube-facebook-threads-bluesky)). Notes 2, 3 and 6 below are about Instagram.
 
 2. **One DM per comment.** Each comment can only receive one private reply. Duplicate attempts are automatically prevented.
 
@@ -859,13 +943,14 @@ curl -X POST https://api.upload-post.com/api/uploadposts/autodms/delete \
 ### How It Works
 
 1. You start a monitor with a post URL and reply message.
-2. Every `monitoring_interval` minutes, the monitor checks for new comments.
-3. For each new comment, it sends a private DM using Meta's Private Replies API.
+2. When someone comments, Meta notifies Upload-Post within seconds (on TikTok, TikTok does). YouTube, Facebook, Threads and Bluesky have no such notification, so there the monitor checks for new comments every `monitoring_interval` minutes.
+3. For each new matching comment, it sends a private DM using Meta's Private Replies API (a public reply on the other platforms).
 4. It tracks which comments have already been replied to, avoiding duplicates. Meta allows a single private reply per comment, so a comment that already received one is marked as done and never retried. Comments written by the monitored account itself are ignored.
 5. After 15 days, the monitor automatically stops.
 
 ### Related Endpoints
 
+- [Comments](./comments.md) — Read and reply to comments on every platform manually.
 - [Instagram Comments](./instagram-comments.md) — Read comments and send one-off private replies manually.
 - [Instagram Direct Messages](./instagram-dms.md) — Send follow-up DMs and read conversations.
 - [Media List](./instagram-media.md) — Find post IDs and URLs for your Instagram content.
@@ -1370,6 +1455,10 @@ Every operation is one endpoint with a `platform`, never one endpoint per networ
 
 ## Platform support
 
+:::tip Get new comments pushed to you
+Instead of listing comments on a schedule, subscribe to the [`comment_received` webhook](./webhooks#comment_received). It is sent for Instagram, TikTok and LinkedIn Company Pages shortly after the comment is made, with Threads rolling out.
+:::
+
 | Platform  | List | Create | Delete | Replies | Hide / Like / Pin | Notes                                                                                                  |
 | :-------- | :--: | :----: | :----: | :-----: | :---------------: | :----------------------------------------------------------------------------------------------------- |
 | Instagram |  ✅  |   ✅   |   ✅   |    —    | hide / unhide; enable/disable comments | Creating a comment requires `comment_id`. `like` and `pin` are not supported. |
@@ -1378,7 +1467,7 @@ Every operation is one endpoint with a `platform`, never one endpoint per networ
 | LinkedIn  |  ✅  |   ✅   |   ✅   |    —    |         —         | Organization (company page) posts. Use the post **URN** as `post_id`.                                  |
 | TikTok    |  ✅  |   ✅   |   ✅   |   ✅    |        ✅         | Needs a **reconnected** TikTok account (the `comments` capability). `post_id` is the video id. See below. |
 | X         |  ✅  |   ✅   |   ✅   |    —    |         —         | List uses mentions (`source: "mentions"`). Hide is not available. |
-| Threads   |  ✅  |   ✅   |   ❌    |    —    | hide / unhide / approve / ignore | List is partial (`partial: true`). Delete returns `platform_not_supported`. |
+| Threads   |  ✅  |   ✅   |   ❌    |   ✅    | hide / unhide / approve / ignore | Everyone's replies only on connections with read-replies permission; otherwise partial (`partial: true`). See below. Delete returns `platform_not_supported`. |
 | Bluesky   |  ✅  |   ✅   |   ✅   |    —    |         —         | `post_id` is the `at://` URI. |
 | Reddit    |  ❌  |   ❌   |   ❌    |    —    |         —         | HTTP 503 `reddit_unavailable`. |
 
@@ -1387,10 +1476,16 @@ Replies are the same listing narrowed to a parent (`comment_id` on
 [one endpoint with a verb](#hide-like-or-pin-a-comment).
 
 - **TikTok** needs a reconnected account: comment permission is granted at connect time, so only accounts reconnected from [Manage Users](https://app.upload-post.com/manage-users) report `comments` in [`capabilities`](./user-profiles.md#account-capabilities). Older connections still publish, but every comment call returns `400` (`error_code: "tiktok_reconnect_required"`) until reconnect. Check `capabilities` before showing a comment inbox. `post_id` is the **video id** (same as the upload); `post_url` is accepted as that id.
+- **Threads** `post_id` is the numeric Threads post id. Reading other people's replies needs Meta's read-replies permission, which is being rolled out: on a connection that granted it, List returns every reply to the post (top-level and nested, newest first, with `username`, `parent_id`, `hidden` and `is_owner`), and `comment_id` returns the direct replies to that reply. Any other connection gets only the replies posted through Upload-Post (first comments and Create Comment), with `partial: true` and a `warning`; reconnect Threads once the permission is available to your account.
 - **YouTube** needs the `youtube.force-ssl` OAuth scope. Accounts connected before that scope existed must reconnect or comment calls fail. `post_id` is the **video ID** (e.g. `dQw4w9WgXcQ`).
 - **LinkedIn** `post_id` / `post_url` is the post **URN**, e.g. `urn:li:ugcPost:1234567890`. Same URN for list, create and delete.
+- **Facebook** `post_id` is the id returned when you published: the **video id** for reels and videos, `{page_id}_{post_id}` for photo and text posts. `post_url` is read into that id for these forms: `facebook.com/reel/{id}`, `/{page}/videos/{id}`, `/watch/?v={id}`, `/photo/?fbid={id}`, `/{page}/photos/.../{id}`, `/permalink.php?story_fbid={id}&id={page_id}`, `/{page}/posts/{id}` and `facebook.com/{page_id}_{post_id}`. Share links (`/share/...`), `fb.watch` short links and `pfbid...` permalinks can't be read, so the call returns `400` with `error_code: "invalid_post_url"`. Use `post_id` for those.
 
 ---
+
+:::tip Answer comments automatically
+To reply to everyone who comments a keyword (for example "POST") without calling this API each time, use an [AutoDM monitor](./autodms.md#public-auto-replies-tiktok-youtube-facebook-threads-bluesky) with `platform` set to `tiktok`, `youtube`, `facebook`, `threads` or `bluesky`.
+:::
 
 ## List Comments
 
@@ -1419,7 +1514,7 @@ GET /api/uploadposts/comments
 | `platform` | String  | No       | One of `instagram`, `facebook`, `youtube`, `linkedin`, `tiktok`, `x`, `threads`, `bluesky`. Defaults to `instagram`. Reddit returns 503 `reddit_unavailable`. |
 | `user`     | String  | Yes      | Profile username (as configured in Upload-Post).                                                                    |
 | `post_id`  | String  | Yes\*    | Post identifier. YouTube = the video ID; TikTok = the video id; LinkedIn = the post URN (`urn:li:ugcPost:...`); Instagram = numeric media ID. Use `post_id` **or** `post_url`. |
-| `post_url` | String  | Yes\*    | Full post URL. Alternative to `post_id`.                                                                            |
+| `post_url` | String  | Yes\*    | Full post URL. Alternative to `post_id`. On TikTok, a `tiktok.com/@user/video/<id>` (or `/photo/<id>`) URL is read as that video id. |
 | `limit`    | Integer | No       | Maximum comments to return per page.                                                                                |
 | `after`    | String  | No       | Pagination cursor returned in the previous response. Pass it back to fetch the next page.                           |
 | `comment_id` | String | No      | **TikTok.** Return the replies hanging off this comment instead of the post's top-level comments. `post_id` is still required. |
@@ -1497,11 +1592,16 @@ not a failure.
 
 > The exact comment fields vary by platform (each network returns its own shape). Pagination fields are present when the platform supports cursor-based paging.
 
+:::info Comment listings are cached
+Successful responses are cached for **60 seconds** per account and query string, so polling faster than once a minute returns the same page. Any comment write made through Upload-Post by the same account (Create, Delete, Hide / Like / Pin, and the [Instagram replies](./instagram-comments.md)) clears that cache, so the next List shows your own change at once. On X, the underlying mentions page is also kept for **120 seconds** per X account and page; replies and deletes made through Upload-Post refresh it.
+:::
+
 ### Error Responses
 
 - **400 Bad Request** — missing parameters, invalid post identifier, or an unsupported platform.
 - **400 Bad Request** — `error_code: "tiktok_reconnect_required"`: the TikTok connection cannot manage comments. The account owner must reconnect it from [Manage Users](https://app.upload-post.com/manage-users).
 - **403 Forbidden** — the connected account lacks the required scope (e.g. YouTube not connected with `youtube.force-ssl`).
+- **400 Bad Request** — `error_code: "invalid_parameter"`: TikTok refused the request itself (error 40002), e.g. a `post_id` that is not one of the account's videos or a parent comment that was deleted. It fails the same way every time: fix the request instead of retrying.
 - **409 Conflict** — the TikTok token expired and the account must be reconnected (`"reauth_required": true`).
 - **500 Internal Server Error**
 
@@ -1517,6 +1617,11 @@ Post a comment or a reply. Provide exactly one of `comment_id`, `post_id`, or `p
 Instagram only supports replies — you **must** send `comment_id`. It cannot create a top-level comment via the API.
 
 On TikTok, `post_id` (the video id) is **always required**, for a top-level comment and for a reply. Adding `comment_id` turns the call into a reply. You can only comment on your own videos.
+
+On X, a reply is a new post, so two rules apply:
+
+- **Links follow the upload policy.** URLs are removed from `message` unless the [X Links add-on](../guides/x-links-addon.md) is active and within its monthly quota (a reply that keeps links uses one link-post of the quota). When links are removed, the response carries a `warnings` array. A `message` made only of links answers `400` with `error_code: "x_links_not_allowed"` and nothing is posted.
+- **Daily cap per X account.** Replies, [edits](./edit-post.md) and [reposts](./repost.md) on X share one counter per X account and UTC day: **20 on the Free plan, 200 on paid plans**. Over the cap the call answers `429` with `error_code: "x_daily_write_limit"`, `limit`, `retry_after` and a `Retry-After` header (seconds until 00:00 UTC). A write that X refuses is not counted. Uploads have their own [daily caps](../guides/rate-limits.md#daily-upload-caps-per-platform-per-account) and are never refused because of replies.
 
 ### Endpoint
 
@@ -1615,8 +1720,11 @@ On TikTok the answer names the platform and returns TikTok's own result object:
 
 - **400 Bad Request** — missing fields, more than one target provided, Instagram without `comment_id`, TikTok without `post_id`, or an unsupported platform.
 - **400 Bad Request** — `error_code: "tiktok_reconnect_required"`: the TikTok connection cannot manage comments; reconnect the account.
+- **400 Bad Request** — `error_code: "invalid_parameter"`: TikTok refused the request itself (error 40002), e.g. replying to a comment that was deleted.
+- **400 Bad Request** — `error_code: "x_links_not_allowed"`: X only. The reply contained only links and the account has no active X Links add-on quota.
 - **403 Forbidden** — the connected account lacks the required scope.
 - **409 Conflict** — the TikTok token expired (`"reauth_required": true`).
+- **429 Too Many Requests** — `error_code: "x_daily_write_limit"`: X only. The X account reached its daily cap of replies, edits and reposts. Wait `Retry-After` seconds.
 - **500 Internal Server Error**
 
 ---
@@ -1819,15 +1927,20 @@ The echoed `action` is the confirmation to branch on.
 
 - **400 Bad Request** — `error_code: "tiktok_reconnect_required"`: the TikTok
   connection cannot manage comments; reconnect the account.
+- **400 Bad Request** — `error_code: "invalid_parameter"`: TikTok refused the
+  request itself (error 40002): a comment that was deleted, a `post_id` that is
+  not one of the account's videos, or `pin` on a reply. Retrying the same call
+  fails the same way.
 - **404 Not Found** — profile not found.
 - **409 Conflict** — the TikTok token expired (`"reauth_required": true`).
-- **502 Bad Gateway** — the platform rejected the operation; its message comes
+- **502 Bad Gateway** — the platform failed the operation; its message comes
   back in `error`.
 
 ### Additional Notes
 
 - Only comments on **your own** posts can be moderated. Anything else is refused
-  upstream and comes back as a `502` carrying the platform's message.
+  upstream; TikTok's error 40002 comes back as a `400` with
+  `error_code: "invalid_parameter"` carrying the platform's message.
 - Pinning is exclusive: pinning a second comment moves the pin, it does not add
   one.
 - A comment you hide stays visible to whoever wrote it — that is TikTok's own
@@ -1894,7 +2007,7 @@ Your backend                Your connect page             Upload-Post           
 POST /api/uploadposts/oauth/{platform}/start
 ```
 
-**Supported platforms:** `tiktok`, `instagram`, `facebook`, `linkedin`, `youtube`, `x` (alias: `twitter`), `threads`, `pinterest`, `google-business`, `snapchat`
+**Supported platforms:** `tiktok`, `instagram`, `facebook`, `linkedin`, `youtube`, `x` (alias: `twitter`), `threads`, `pinterest`, `google-business`, `snapchat`, `twitch` (read-only)
 
 Reddit OAuth (`reddit`) currently returns **HTTP 503** `error_code: "reddit_unavailable"`.
 
@@ -2006,7 +2119,7 @@ https://yourapp.com/social/connected?connect_status=error&platform=linkedin&erro
 |---|---|---|---|
 | `ACCESS_DENIED` | `cancelled` | The end user declined or closed the network's consent screen. | Offer a retry. |
 | `PROVIDER_ERROR` | `error` | The social network returned an OAuth error other than a cancel (outage, app misconfiguration on their side). `error_description` usually carries their message. | Offer a retry; escalate if it persists. |
-| `ACCOUNT_ALREADY_LINKED` | `error` | That social account is already connected to a different Upload-Post user. Each social account can be linked to one user at a time. | Tell the user to connect a different account, or contact support to move it. |
+| `ACCOUNT_ALREADY_LINKED` | `error` | Reserved, not returned today. When the social account is already connected to a different Upload-Post user, the connect succeeds and the account **moves** to the user who connected it (`account_moved: true`); the previous owner loses it until they reconnect. | Nothing to do on a move. Handle the code anyway so a future change doesn't break your page. |
 | `INVALID_STATE` | `error` | The `state` was missing, expired (15 min), already used, or did not match. | Mint a fresh start and retry. |
 | `CONNECTION_FAILED` | `error` | The token exchange or profile fetch failed on the Upload-Post side. | Offer a retry; contact support if it persists. |
 
@@ -2043,6 +2156,7 @@ if (status === 'success') {
 - **`x` / `twitter`**: both names are accepted; responses always report `platform: "x"`.
 - **`snapchat`**: connection is limited to basic profile scopes (posting requires Snapchat Public Profile API approval).
 - **`instagram`**: the end user's Instagram must be a Business or Creator account, same as the hosted flow.
+- **`twitch`**: read-only. Twitch has no public video upload API, so nothing can be published to it; the connection lets [Media List](./instagram-media.md#twitch-past-broadcasts) return the channel's past broadcasts. No Twitch scopes are requested.
 
 
 ---
@@ -2297,6 +2411,8 @@ Facebook:
 
 X returns a **new** `post_id`. Use that id from now on; the previous id stays in `edit_history_post_ids`.
 
+An edit on X is a new post, so it follows the same rules as [X replies](./comments.md#create-comment): URLs in `text` are removed unless the [X Links add-on](../guides/x-links-addon.md) is active (the response then carries a `warnings` array; a `text` made only of links answers `400` `x_links_not_allowed`), and it counts against the X account's daily cap of replies, edits and reposts (**20 on the Free plan, 200 on paid plans**, per UTC day; `429` `x_daily_write_limit` with a `Retry-After` header).
+
 ```json
 {
   "success": true,
@@ -2323,8 +2439,10 @@ LinkedIn:
 ## Error Responses
 
 - **400 Bad Request** — missing fields, nothing to update, or an unsupported platform (e.g. `instagram`, `tiktok`).
+- **400 Bad Request** — `error_code: "x_links_not_allowed"` (X): the new text only contained links and the account has no active X Links add-on quota. Nothing is changed.
 - **403 Forbidden** — the connected account is not authorized to edit the post.
 - **404 Not Found** — no post found for the given `post_id`.
+- **429 Too Many Requests** — `error_code: "x_daily_write_limit"` (X): the X account reached its daily cap of replies, edits and reposts. The body carries `limit` and `retry_after`, and the `Retry-After` header says how many seconds until 00:00 UTC.
 - **500 Internal Server Error**
 
 ## Related
@@ -2332,6 +2450,162 @@ LinkedIn:
 - [Unpublish](./unpublish-post.md)
 - [Repost](./repost.md)
 - [Retry a failed upload](./retry-post.md)
+
+
+---
+# Facebook Page Info
+URL: https://docs.upload-post.com/api/facebook-page-info
+
+Read and edit the public information of a Facebook Page connected to a profile: about,
+description, website, phone, emails, opening hours, profile picture and cover photo.
+
+- **Authentication:** API Key — `Authorization: Apikey <YOUR_API_KEY>`
+
+:::warning Updating requires a pending Meta permission
+Meta only allows editing Page info to apps approved for the `pages_manage_metadata`
+permission. Upload-Post's approval is **pending Meta App Review**, so for now updates
+answer `403` with `code: "facebook_permission_missing"`. Reading works today with the
+existing connection. Once the permission is approved, Facebook will need to be reconnected
+once to grant it.
+:::
+
+:::info Which Page?
+The Page is resolved in this order: `page_id` in the request → the Page
+[pinned to the profile](./facebook-page.md) → the account's default Page → the only Page
+the account manages. If the account manages several Pages and none of those applies,
+the API answers `400 facebook_page_required` with `available_pages`.
+:::
+
+## Read Page info
+
+-   **Method:** `GET`
+-   **Endpoint:** `/api/uploadposts/facebook/page-info`
+
+### Query Parameters
+
+| Parameter | Type   | Required | Description |
+| :-------- | :----- | :------- | :---------- |
+| `user`    | string | Yes      | Profile `username` with Facebook connected. |
+| `page_id` | string | No       | Page to read (see "Which Page?"). |
+
+### Example Request
+
+```bash
+curl 'https://api.upload-post.com/api/uploadposts/facebook/page-info?user=agent-paris' \
+  -H 'Authorization: Apikey YOUR_API_KEY'
+```
+
+### Successful Response (`200 OK`)
+
+```json
+{
+  "success": true,
+  "page_id": "555",
+  "page": {
+    "id": "555",
+    "name": "Agence Dupont",
+    "about": "Agence immobilière",
+    "description": "Vente, location et gestion à Paris 11e.",
+    "website": "https://dupont.example",
+    "phone": "+33 1 23 45 67 89",
+    "emails": ["contact@dupont.example"],
+    "hours": { "mon_1_open": "09:00", "mon_1_close": "12:00", "mon_2_open": "14:00", "mon_2_close": "18:00" },
+    "hours_list": [
+      { "day": "MONDAY", "open": "09:00", "close": "12:00" },
+      { "day": "MONDAY", "open": "14:00", "close": "18:00" }
+    ],
+    "link": "https://www.facebook.com/agencedupont",
+    "category": "Real Estate Agent",
+    "picture_url": "https://scontent.xx.fbcdn.net/...",
+    "cover_url": "https://scontent.xx.fbcdn.net/..."
+  }
+}
+```
+
+If Meta refuses some fields to the current token, the response carries the basic fields
+only plus `"partial": true`.
+
+## Update Page info
+
+-   **Method:** `PATCH` (also accepts `POST`)
+-   **Endpoint:** `/api/uploadposts/facebook/page-info`
+
+### Body Parameters (JSON)
+
+| Name            | Type                   | Required | Description |
+| :-------------- | :--------------------- | :------- | :---------- |
+| `user`          | string                 | Yes      | Profile `username`. |
+| `page_id`       | string                 | No       | Page to edit (see "Which Page?"). |
+| `validate_only` | boolean                | No       | `true` validates the body and the Page access without sending anything to Facebook. |
+| `about`         | string                 | No       | Short "About" text. |
+| `description`   | string                 | No       | Long description. |
+| `website`       | string                 | No       | Absolute `http(s)` URL. |
+| `phone`         | string                 | No       | Phone number. |
+| `emails`        | array of string        | No       | Contact emails (a single string is accepted too). |
+| `hours`         | array or object        | No       | `[{"day": "MONDAY", "open": "09:00", "close": "18:00"}]` (max 2 ranges per day), or Meta's own `{"mon_1_open": "09:00", "mon_1_close": "18:00"}`. |
+| `picture_url`   | string                 | No       | Public image URL for the profile picture. |
+| `cover_url`     | string                 | No       | Public image URL for the cover photo. |
+
+### Example Request
+
+```bash
+curl -X PATCH https://api.upload-post.com/api/uploadposts/facebook/page-info \
+  -H 'Authorization: Apikey YOUR_API_KEY' \
+  -H 'Content-Type: application/json' \
+  -d '{
+    "user": "agent-paris",
+    "about": "Agence immobilière à Paris 11e",
+    "website": "https://dupont.example",
+    "phone": "+33 1 23 45 67 89",
+    "hours": [
+      { "day": ["MONDAY", "TUESDAY", "WEDNESDAY", "THURSDAY", "FRIDAY"], "open": "09:00", "close": "18:00" }
+    ]
+  }'
+```
+
+### Successful Response (`200 OK`)
+
+```json
+{
+  "success": true,
+  "page_id": "555",
+  "updated_fields": ["about", "hours", "phone", "website"],
+  "ignored_fields": []
+}
+```
+
+With `validate_only: true` the response is `{"success": true, "validate_only": true, "would_update": [...]}`.
+
+### Permission error (`403`)
+
+```json
+{
+  "success": false,
+  "code": "facebook_permission_missing",
+  "required_permission": "pages_manage_metadata",
+  "error": "Facebook refused to update this Page's info: it requires the pages_manage_metadata permission, which Upload-Post's Facebook app does not have yet (pending Meta App Review). Meta said: ...",
+  "applied": []
+}
+```
+
+Fields, picture and cover are sent in that order; if one step fails, `applied` lists the
+steps that already went through.
+
+## Errors
+
+| Status | `code` | Meaning |
+| :----- | :----- | :------ |
+| 400 | `user_required` | Missing or invalid `user`. |
+| 404 | `profile_not_found` | The profile does not exist. |
+| 400 | `facebook_not_connected` | The profile has no Facebook account connected. |
+| 401 | `facebook_reconnect_required` | The Facebook token is no longer valid; reconnect Facebook. |
+| 400 | `facebook_page_required` | Several Pages and none selected; see `available_pages`. |
+| 400 | `facebook_page_not_accessible` | The `page_id` is not managed by the connected account. |
+| 404 | `no_facebook_pages` | The connected account manages no Page. |
+| 403 | `facebook_permission_missing` | Meta requires `pages_manage_metadata` (pending App Review). |
+| 400 | `invalid_field` / `no_fields` | Validation failed / nothing to update. |
+| 400 | `facebook_validation_error` | Facebook rejected a value; see `facebook_error`. |
+| 502 | `facebook_api_error` | Error on Facebook's side. |
 
 
 ---
@@ -2432,9 +2706,11 @@ parameter, or auto-selection when the account manages exactly one Page.
 
 | Status | Meaning                                                                      |
 | :----- | :--------------------------------------------------------------------------- |
-| `400`  | Missing `profile_username` / `facebook_page_id`, profile has no Facebook connected, or the Page is not accessible to that account. |
+| `400`  | Missing `profile_username` / `facebook_page_id`, profile has no Facebook connected, or the Page is not accessible to that account. With `error_code: "invalid_parameter"`, Facebook rejected a parameter of the Page lookup. |
+| `401`  | `error_code: "facebook_reauth_required"` (`"reauth_required": true`): the Facebook session expired or was revoked. Reconnect Facebook from [Manage Users](https://app.upload-post.com/manage-users); `details` carries Facebook's message. |
+| `403`  | `error_code: "facebook_permission_denied"`: the connected Facebook account lacks a permission needed to list its Pages. Reconnect Facebook granting all the requested permissions. |
 | `404`  | Profile not found.                                                            |
-| `502`  | Facebook did not return the Page list (token expired — reconnect Facebook).  |
+| `502`  | Facebook failed to return the Page list for any other reason (temporary). Retry later. |
 
 
 ---
@@ -2465,7 +2741,7 @@ POST /api/uploadposts/ffmpeg/jobs/upload
 | full_command      | String        | Yes      | FFmpeg command template that MUST use `{input}` and `{output}` placeholders. Example: `ffmpeg -y -i {input} -c:v libx264 -crf 23 {output}` |
 | output_extension  | String        | Yes      | Desired output file extension (e.g., `mp4`, `wav`, `mp3`, `mov`, `webm`). |
 
-> Note: If the duration of the input media cannot be detected, the system assumes 60 seconds for quota calculation.
+> Note: A job is charged for the longer of its inputs and its output: `max(input duration, output duration)`. When the job is accepted, the quota reserved is the longest of the input duration, any duration the command declares (`-t`, `-to`, a lavfi `d=`/`duration=`), and the inputs multiplied by the repetitions of `-stream_loop N` when nothing bounds the output. When the job finishes, the charge is settled at `max(measured inputs, measured output)`, so a looped or generated output is charged for its real length and a declared `-t` longer than what was produced is given back. If the duration of the input media cannot be detected, the system assumes 60 seconds until the output is measured.
 
 ### Command Template Rules
 
@@ -2473,6 +2749,12 @@ For security and reliability, only safe FFmpeg commands are accepted.
 
  - Use placeholders: `{input}` (or indexed `{input0}`, `{input1}`, …) for input files and `{output}` for the output file; do not hardcode filenames. The first input can be referenced as `{input}` or `{input0}`.
 - Allowed pattern starts with `ffmpeg` and may include typical flags (e.g., `-y`, `-i`, `-c:v`, `-c:a`, `-r`, `-b:v`, filters, etc.).
+- Every `-i` must be an uploaded input (`{input}`, `{input0}`, `{input1}`, …) or a generated source with `-f lavfi` (e.g. `-f lavfi -i color=c=black:s=1080x1920:d=5`). `{output}` is the only output allowed.
+- No protocols or URLs inside the command (`http://`, `https://`, `concat:`, `subfile,`, `file:`, `tcp:`, …). Send remote media in `files` or `input_url` and reference it as `{input0}`, `{input1}`, … The only pipe allowed is `-progress pipe:1` / `-progress pipe:2`.
+- Filters that open files or sockets on their own are rejected: `movie=`, `amovie=`, `sendcmd`, `zmq`, `ladspa`, `lv2`, `frei0r`. File arguments such as `textfile=`, `subtitles=`, `ass=` or `lut3d=` may only reference uploaded inputs (`{input1}`, …).
+- No absolute paths and no `..`. The only exception is system fonts under `/usr/share/fonts/` (e.g. `fontfile=/usr/share/fonts/...`).
+- `-safe 0` is rejected, as are options that write extra files (`-dump_attachment`, `-vstats_file`, `-passlogfile`, `-hls_segment_filename`, …).
+- Commands that would never end need a bound: `-stream_loop -1`, `-loop 1` or a lavfi source without a duration require `-t`, `-shortest` or `-frames`. `-stream_loop` accepts values from `-1` to `100`.
 - Blocked characters/constructs to prevent command injection: `;`, `|`, `&`, `$`, `\``, `$(`, and destructive commands like `rm`/`rmdir`.
 - Newlines and carriage returns in the command string are automatically replaced with spaces (not blocked), so pasting multi-line commands works. To render multi-line text in the `drawtext` filter, use the literal escape `\n` (backslash + n) — in JSON, send `\\n`.
 - If validation fails, the API returns 400 Bad Request with a helpful message.
@@ -2504,11 +2786,24 @@ Example response:
   "job_id": "a97bbb5a-139b-46ca-b893-6e8d303d5934",
   "status": "FINISHED",
   "duration_seconds": 120,
-  "output_extension": "mp4"
+  "output_extension": "mp4",
+  "result": {
+    "media_url": "https://<storage>/mcp-ingest/tmp/.../output.mp4?X-Amz-Signature=...",
+    "media_url_expires_in_seconds": 21600,
+    "download_url": "https://api.upload-post.com/api/uploadposts/ffmpeg/jobs/a97bbb5a-139b-46ca-b893-6e8d303d5934/download",
+    "download_auth": "Authorization: Apikey <your Upload-Post API key>"
+  }
 }
 ```
 
 Statuses: `PENDING`, `PROCESSING`, `FINISHED`, `ERROR`.
+
+Two ways to get a finished output:
+
+- `result.media_url` is a **temporary public link** to a copy of the output (video and image outputs only). It needs no API key, so you can pass it straight to the upload endpoints as `video_url` or `photos[]`, or to an n8n / Make step, to publish the processed file without downloading it. The signature in the link lasts `media_url_expires_in_seconds`; poll the job again to get a fresh one. The copy itself is deleted 24 hours after the job finished, so publish or download within that window.
+- `result.download_url` is the authenticated endpoint described below. It requires your API key, so it is not a public link: do not pass it as `video_url`.
+
+Audio outputs (`wav`, `mp3`, ...) only get `download_url`.
 
 ### Download Result
 
@@ -2603,18 +2898,7 @@ curl -X POST https://api.upload-post.com/api/uploadposts/ffmpeg/jobs/upload \
 }
 ```
 
-**Using the concat demuxer (no re-encoding — faster but requires identical formats):**
-
-First create a text file with the list of videos, upload it as `file` and the videos as `file1`, `file2`, etc.:
-
-```bash
-# Create list (concat-list.txt)
-echo "file '/work/.../in-src-0'" > concat-list.txt
-echo "file '/work/.../in-src-1'" >> concat-list.txt
-echo "file '/work/.../in-src-2'" >> concat-list.txt
-
-# Note: For this method you'll need to adjust paths in the command or use the filter_complex method above
-```
+**About the concat demuxer:** a concat list (`-f concat -i list.txt`) needs paths to the other files and usually `-safe 0`, and both absolute paths and `-safe 0` are rejected. Use the `concat` filter shown above instead.
 
 `{input}` still points to the first file. Extra files are `{input0}`, `{input1}`, `{input2}`, … The presets (`h264_social`, `hevc_social`, `copy_mux`) and `ffmpeg_args` only accept one file; multiple inputs need `full_command`.
 
@@ -2697,7 +2981,7 @@ You can also view your FFmpeg usage in the [API Keys page](https://app.upload-po
 
 ### Errors
 
-- 400 Bad Request: Invalid or unsafe FFmpeg command, missing parameters.
+- 400 Bad Request: Invalid or unsafe FFmpeg command (see [Command Template Rules](#command-template-rules)), missing parameters. The `error` field says which part of the command was rejected.
 - 401 Unauthorized: Invalid or expired API key.
 - 404 Not Found: Job not found.
 - 429 Too Many Requests: Monthly quota exceeded (response includes current usage when applicable).
@@ -2706,7 +2990,7 @@ You can also view your FFmpeg usage in the [API Keys page](https://app.upload-po
 ### Notes
 
 - Jobs are asynchronous; always poll the job status before attempting to download the output.
-- Quota checks use detected media duration to ensure fair usage across plans.
+- Each job is charged `max(input duration, output duration)`: looping or generating media is charged for the output it produces.
 
 
 ---
@@ -3196,7 +3480,7 @@ curl 'https://api.upload-post.com/api/uploadposts/post-analytics/abc123-def456?p
 
 ### **GET /api/uploadposts/post-analytics?platform\_post\_id=**
 
-Returns analytics for any post (including organically published posts) using its native platform ID instead of a request ID.
+Returns analytics for a post of one of your connected accounts (including organically published posts) using its native platform ID instead of a request ID.
 
 ---
 
@@ -3206,10 +3490,17 @@ Returns analytics for any post (including organically published posts) using its
 
 **Description:**
 
-This endpoint allows you to fetch live per-post analytics using the platform's native post ID (e.g., an Instagram media ID) rather than an Upload Post `request_id`. This is useful for retrieving metrics on organically published posts that were not uploaded through the API. You can obtain `platform_post_id` values from the [GET /api/uploadposts/media](./instagram-media.md) endpoint.
+This endpoint allows you to fetch per-post analytics using the platform's native post ID (e.g., an Instagram media ID) rather than an Upload Post `request_id`. This is useful for retrieving metrics on organically published posts that were not uploaded through the API. You can obtain `platform_post_id` values from the [GET /api/uploadposts/media](./instagram-media.md) endpoint.
 
 :::tip
 This endpoint queries the platform live, one post per call, and is limited to **100 requests per 5 minutes**. To read metrics for thousands of posts, use [`GET /api/uploadposts/post-analytics/cached`](#get-apiuploadpostspost-analyticscached) instead, which replays previously fetched results, paginated, and is not subject to that limit.
+:::
+
+:::info Caching and X posts
+* Successful responses are cached for **5 minutes** per account and query string: repeating the same call within that window returns the same metrics without reaching the platform. Errors are never cached.
+* **X:** only posts published by one of the X accounts connected to your Upload-Post account (or published through Upload-Post by you) are served. Any other tweet ID answers `403` with `error_type: "post_not_owned"`.
+* **X:** reads that reach X count against a daily budget per Upload-Post account: **5,000 distinct X posts per UTC day** (reading the same post again the same day does not count twice), and at most **200 tweet IDs per day that turn out not to be yours**. Past either limit the endpoint answers `429` with `error_type: "daily_limit"`, `limit` and `retry_after` (seconds until 00:00 UTC). Once the 200 refusals are used up, only posts already tied to your account keep working that day.
+* **X:** metrics of posts **older than 7 days** are refreshed from X at most **once a week**; in between, the last stored metrics are returned. Posts from the last 7 days are read from X (subject to the 5-minute cache above).
 :::
 
 **Authentication:**
@@ -3255,7 +3546,10 @@ curl 'https://api.upload-post.com/api/uploadposts/post-analytics?platform_post_i
                 "reach": 6200,
                 "impressions": 9100,
                 "saves": 45,
-                "shares": 28
+                "shares": 28,
+                "media_product_type": "REELS",
+                "crossposted_views": 21400,
+                "facebook_views": 12900
             },
             "post_metrics_source": "platform_api",
             "available_metrics": ["followers", "reach", "views", "impressions", "profileViews", "likes", "comments", "shares", "saves"],
@@ -3279,6 +3573,17 @@ curl 'https://api.upload-post.com/api/uploadposts/post-analytics?platform_post_i
 *   `platforms.<platform>.post_metrics_source`: Source of post metrics (currently `"platform_api"`).
 *   `platforms.<platform>.post_metrics_error`: If metrics could not be fetched, a human-readable error message.
 *   `platforms.<platform>.available_metrics`: List of metrics available for this platform.
+
+#### Instagram: views on Facebook
+
+For `platform=instagram`, `views` counts **Instagram plays only**. A Reel that's also shared to Facebook gets more plays there, and the Instagram app shows both together. Two extra keys in `post_metrics` cover that:
+
+| Key | Media | Description |
+|---|---|---|
+| `crossposted_views` | Reels | Plays on Instagram **and** Facebook together. This matches the total the Instagram app shows for a Reel shared to Facebook. |
+| `facebook_views` | Reels, feed posts, stories | Plays on Facebook only. For Reels it includes crossposts and Facebook recommendations of the Reel. |
+
+Both are `null` when the media isn't shared to Facebook (Meta has no Facebook number for it). `crossposted_views` is always `null` for feed posts and stories. If Meta can't be asked at all (for example a missing permission), the keys are left out. Same keys in the per-post endpoints (`{request_id}` and `?platform_post_id=`) and in [`/post-analytics/cached`](#get-apiuploadpostspost-analyticscached).
 
 #### TikTok: the full per-post breakdown
 
@@ -3359,7 +3664,9 @@ minutes ago to carry few of them: TikTok fills them in over the following hours.
 
 *   `400 Bad Request`: Missing or invalid query parameters.
 *   `401 Unauthorized`: The JWT is missing, invalid, or expired.
+*   `403 Forbidden` (`error_type: "post_not_owned"`): X only. The tweet was not published by any X account connected to your Upload-Post account, so its analytics are not available.
 *   `404 Not Found`: User or profile not found.
+*   `429 Too Many Requests` (`error_type: "daily_limit"`): X only. The daily X read budget is spent. The body carries `limit` and `retry_after` (seconds until 00:00 UTC).
 *   `500 Internal Server Error`: An unexpected error occurred on the server.
 
 ---
@@ -3515,7 +3822,7 @@ console.log(await response.json());
 | `upload_timestamp` | String/null | ISO 8601 timestamp of when the post was originally published.                |
 
 :::info Metrics keys vary per platform
-`metrics` mirrors what each platform exposes for a post. YouTube returns `views`, `likes`, `comments`, `favorites` plus, when the YouTube Analytics report is available, `watch_time_minutes`, `average_view_duration_seconds` and `average_view_percentage`; Bluesky (use the `at://` URI returned on upload as `platform_post_id`) returns `likes`, `reposts`, `replies`, `quotes` and `engagement`; Instagram returns reach/saves/shares-style keys; TikTok, Pinterest and the rest each return their own set. Facebook posts return `reactions`, `likes`, `comments`, `shares` and — for Page posts where Meta serves post insights — `reach` (unique accounts, via `post_total_media_view_unique` with a fallback to the pre-2026 `post_impressions_unique`), so engagement rate can be computed per post. Read the keys present on each row rather than assuming a fixed schema, and treat a missing key as "not reported by that platform".
+`metrics` mirrors what each platform exposes for a post. YouTube returns `views`, `likes`, `comments`, `favorites` plus, when the YouTube Analytics report is available, `watch_time_minutes`, `average_view_duration_seconds` and `average_view_percentage`; Bluesky (use the `at://` URI returned on upload as `platform_post_id`) returns `likes`, `reposts`, `replies`, `quotes` and `engagement`; Instagram returns reach/saves/shares-style keys plus `crossposted_views` and `facebook_views` (see [Instagram: views on Facebook](#instagram-views-on-facebook)); TikTok, Pinterest and the rest each return their own set. Facebook posts return `reactions`, `likes`, `comments`, `shares` and — for Page posts where Meta serves post insights — `reach` (unique accounts, via `post_total_media_view_unique` with a fallback to the pre-2026 `post_impressions_unique`), so engagement rate can be computed per post. Read the keys present on each row rather than assuming a fixed schema, and treat a missing key as "not reported by that platform".
 :::
 
 **Paginating Through Everything:**
@@ -3607,7 +3914,7 @@ console.log(`Fetched ${allPosts.length} post snapshots`);
 | | `GET /api/uploadposts/post-analytics` (live) | `GET /api/uploadposts/post-analytics/cached` |
 | --- | --- | --- |
 | Data source | Platform API, in real time | Upload-Post's write-through cache |
-| Freshness | Current | As of your last live read (`captured_at` tells you) |
+| Freshness | Current (responses cached 5 minutes; X posts older than 7 days refresh weekly) | As of your last live read (`captured_at` tells you) |
 | Rate limit | 100 requests / 5 minutes | Not subject to the platform analytics rate limit |
 | Scope per call | One post | Up to 200 posts, paginated |
 | Covers a post published minutes ago | Yes | Only after you fetch it live once |
@@ -4553,10 +4860,25 @@ A **private** account answers with a narrower list and no public option:
 }
 ```
 
+- `400 Bad Request` — TikTok no longer accepts the connection's token (revoked,
+  or missing a permission). Same `error_code`, with `"reauth_required": true`.
+  Reconnect the account; retrying will not help.
+
+```json
+{
+  "success": false,
+  "message": "TikTok no longer accepts this connection's access. Reconnect your TikTok account from Manage Users (https://app.upload-post.com/manage-users).",
+  "error_code": "tiktok_reconnect_required",
+  "reauth_required": true
+}
+```
+
+- `400 Bad Request` — `error_code: "invalid_parameter"`: TikTok rejected the
+  request itself (error 40002); its message is returned in `message`.
 - `409 Conflict` — the TikTok token expired and the account must be reconnected
   (`"reauth_required": true`).
-- `502 Bad Gateway` — TikTok rejected the lookup; the upstream message is
-  returned verbatim in `message`.
+- `502 Bad Gateway` — TikTok failed the lookup for any other reason; the
+  upstream message is returned verbatim in `message`.
 
 ### What happens if you skip this call
 
@@ -4587,6 +4909,165 @@ against your 24-hour allowance.
   fills in a composer costs nothing upstream.
 - `FOLLOWER_ONLY` is accepted on uploads as a legacy synonym of
   `FOLLOWER_OF_CREATOR`, but this endpoint always reports TikTok's own spelling.
+
+
+---
+# Google Business Location Info
+URL: https://docs.upload-post.com/api/google-business-info
+
+Read and edit the business information of a connected Google Business Profile location:
+description, regular and special opening hours, phone numbers, website and categories.
+Both endpoints call Google's Business Information API in real time and refresh the stored
+access token automatically. The Google Business connection already includes the required
+permission (`business.manage`), so **no reconnection is needed**.
+
+- **Authentication:** API Key — `Authorization: Apikey <YOUR_API_KEY>`
+
+:::info Which location?
+The location is resolved in this order: `location_id` in the request → the location
+[pinned to the profile](./google-business-location.md) → the account's only location.
+If the account has several locations and none of those applies, the API answers
+`400 location_required` with the list of `available_locations`. List them with
+[Get Google Business Locations](./get-google-business-locations.md).
+:::
+
+## Read location info
+
+-   **Method:** `GET`
+-   **Endpoint:** `/api/uploadposts/google-business/location-info`
+
+### Query Parameters
+
+| Parameter     | Type   | Required | Description                                                                                         |
+| :------------ | :----- | :------- | :-------------------------------------------------------------------------------------------------- |
+| `user`        | string | Yes      | The profile `username` that owns the connected Google Business account.                              |
+| `location_id` | string | No       | `locations/123`, a bare `123`, or `accounts/456/locations/123`. See "Which location?" above.         |
+
+### Example Request
+
+```bash
+curl 'https://api.upload-post.com/api/uploadposts/google-business/location-info?user=agent-paris' \
+  -H 'Authorization: Apikey YOUR_API_KEY'
+```
+
+### Successful Response (`200 OK`)
+
+```json
+{
+  "success": true,
+  "location_id": "locations/111",
+  "info": {
+    "location_id": "locations/111",
+    "title": "Agence Dupont",
+    "description": "Agence immobilière à Paris 11e.",
+    "phone": "+33 1 23 45 67 89",
+    "additional_phones": [],
+    "website": "https://dupont.example",
+    "primary_category": "categories/gcid:real_estate_agency",
+    "primary_category_name": "Real estate agency",
+    "additional_categories": ["categories/gcid:property_management_company"],
+    "regular_hours": [
+      { "day": "MONDAY", "open": "09:00", "close": "18:30" }
+    ],
+    "special_hours": [
+      { "date": "2026-12-25", "closed": true },
+      { "date": "2026-12-31", "open": "10:00", "close": "14:00", "end_date": "2026-12-31" }
+    ],
+    "address": { "locality": "Paris", "postalCode": "75011", "regionCode": "FR", "addressLines": ["1 rue Exemple"] },
+    "open_status": "OPEN",
+    "maps_uri": "https://maps.google.com/?cid=1"
+  },
+  "location": { "name": "locations/111", "title": "Agence Dupont", "...": "raw Google Location resource" }
+}
+```
+
+`info` is a flat, readable view; `location` is Google's raw
+[Location](https://developers.google.com/my-business/reference/businessinformation/rest/v1/accounts.locations#Location) resource.
+
+## Update location info
+
+Only the fields you send are changed: the API builds Google's `updateMask` from them.
+A field sent empty (`""` or `[]`) is cleared.
+
+-   **Method:** `PATCH` (also accepts `POST`)
+-   **Endpoint:** `/api/uploadposts/google-business/location-info`
+
+### Body Parameters (JSON)
+
+| Name                    | Type           | Required | Description |
+| :---------------------- | :------------- | :------- | :---------- |
+| `user`                  | string         | Yes      | Profile `username`. |
+| `location_id`           | string         | No       | Location to edit (see "Which location?"). |
+| `validate_only`         | boolean        | No       | `true` asks Google to validate the change without applying it. |
+| `description`           | string         | No       | Business description, max 750 characters. |
+| `website`               | string         | No       | Absolute `http(s)` URL. `""` removes it. |
+| `phone`                 | string         | No       | Primary phone, e.g. `+33 1 23 45 67 89`. |
+| `additional_phones`     | array of string| No       | Up to 2 extra phone numbers. |
+| `regular_hours`         | array          | No       | Weekly hours: `[{"day": "MONDAY", "open": "09:00", "close": "18:00"}]`. `day` may also be a list (`["MONDAY", "TUESDAY"]`). Several entries for the same day = split hours (e.g. lunch break). A `close` earlier than `open` closes the next day; `"close": "24:00"` = until midnight. `[]` clears the hours. |
+| `special_hours`         | array          | No       | Exceptions: `[{"date": "2026-12-25", "closed": true}]` or `[{"date": "2026-12-31", "open": "10:00", "close": "14:00"}]`. Optional `end_date`. `[]` clears them. |
+| `primary_category`      | string         | No       | Google category id, e.g. `gcid:real_estate_agency` (or `categories/gcid:...`). |
+| `additional_categories` | array of string| No       | Up to 9 extra category ids. |
+
+`regular_hours` and `special_hours` also accept Google's native objects
+(`{"periods": [...]}` and `{"specialHourPeriods": [...]}`). When you send only
+`phone` or only `additional_phones` (same for the two category fields), the other half
+keeps its current value.
+
+### Example Request
+
+```bash
+curl -X PATCH https://api.upload-post.com/api/uploadposts/google-business/location-info \
+  -H 'Authorization: Apikey YOUR_API_KEY' \
+  -H 'Content-Type: application/json' \
+  -d '{
+    "user": "agent-paris",
+    "description": "Agence immobilière à Paris 11e : vente, location et gestion.",
+    "website": "https://dupont.example",
+    "regular_hours": [
+      { "day": ["MONDAY", "TUESDAY", "WEDNESDAY", "THURSDAY", "FRIDAY"], "open": "09:00", "close": "12:30" },
+      { "day": ["MONDAY", "TUESDAY", "WEDNESDAY", "THURSDAY", "FRIDAY"], "open": "14:00", "close": "19:00" },
+      { "day": "SATURDAY", "open": "10:00", "close": "13:00" }
+    ],
+    "special_hours": [{ "date": "2026-12-25", "closed": true }]
+  }'
+```
+
+### Successful Response (`200 OK`)
+
+```json
+{
+  "success": true,
+  "location_id": "locations/111",
+  "validate_only": false,
+  "update_mask": ["profile", "websiteUri", "regularHours", "specialHours"],
+  "ignored_fields": [],
+  "info": { "...": "same shape as the GET response" },
+  "location": { "...": "raw Google Location after the update" }
+}
+```
+
+`ignored_fields` lists keys of your body that are not supported (they are not sent to Google).
+
+## Errors
+
+| Status | `code` | Meaning |
+| :----- | :----- | :------ |
+| 400 | `user_required` | Missing or invalid `user`. |
+| 404 | `profile_not_found` | The profile does not exist. |
+| 400 | `google_business_not_connected` | The profile has no Google Business account connected. |
+| 401 | `google_business_reconnect_required` | The Google connection expired; reconnect Google Business. |
+| 400 | `location_required` | Several locations and none selected; see `available_locations`. |
+| 404 | `no_locations` / `location_not_found` | No location for the account / Google does not know the location. |
+| 400 | `invalid_field` | A field failed validation; see `errors`. |
+| 400 | `no_fields` | Nothing to update was sent. |
+| 400 | `google_validation_error` | Google rejected the change; see `google_error` (with `fieldViolations`). |
+| 403 | `google_business_permission_denied` | The connected Google user cannot edit this location. |
+| 429 | `google_rate_limited` | Google rate limit; retry later. |
+| 502 | `google_api_error` | Google error on their side. |
+
+> **Notes:**
+> - Google may review some edits before they appear publicly on Search and Maps.
+> - Category ids are Google's `gcid:` values; changing the primary category may trigger re-verification of the business.
 
 
 ---
@@ -5268,11 +5749,20 @@ GET /api/uploadposts/dms/conversations
 |----------|--------|----------|------------------------------------------------------------------|
 | platform | String | Yes      | The platform to retrieve conversations from (e.g., `"instagram"`). |
 | user     | String | Yes      | Profile username (as configured in Upload-Post).                 |
+| limit    | Integer | No      | Conversations per page, 1 to 50. Default `20`. |
+| cursor   | String | No       | `pagination.next_cursor` from the previous page. |
+| since    | String | No       | Only conversations with activity after this moment. Unix seconds, Unix milliseconds or an ISO 8601 date (`2026-10-20T12:00:00Z`). |
+| participant_id | String | No | Instagram-scoped id of the other person, to fetch only your conversation with them. |
+| messages_limit | Integer | No | Latest messages returned per conversation, 1 to 25. Default `10`. |
+
+Conversations come newest first, each with its `updated_time`. To check for new messages, keep the time of your last read and pass it as `since`: you get only the conversations that changed, which is far lighter than reading the whole inbox. To be told the moment a DM arrives instead of asking, subscribe to the [`dm_received` webhook](/api/webhooks#dm_received).
+
+Responses are cached for up to 60 seconds per API key and query, so polling more often than once a minute returns the same answer. Sending a DM through [`/dms/send`](#send-a-direct-message) clears that cache for your account, and the next read is fresh.
 
 ### Example Request
 
 ```bash
-curl 'https://api.upload-post.com/api/uploadposts/dms/conversations?platform=instagram&user=my-profile' \
+curl 'https://api.upload-post.com/api/uploadposts/dms/conversations?platform=instagram&user=my-profile&since=2026-10-20T12:00:00Z&limit=10' \
   -H 'Authorization: Apikey your-api-key-here'
 ```
 
@@ -5286,6 +5776,7 @@ curl 'https://api.upload-post.com/api/uploadposts/dms/conversations?platform=ins
   "conversations": [
     {
       "id": "t_123456789",
+      "updated_time": "2025-01-15T10:31:00+0000",
       "participants": {
         "data": [
           { "id": "17841400123456789", "username": "user_one" },
@@ -5300,13 +5791,35 @@ curl 'https://api.upload-post.com/api/uploadposts/dms/conversations?platform=ins
             "from": { "id": "17841400123456789", "username": "user_one" },
             "to": { "data": [{ "id": "17841400987654321", "username": "user_two" }] },
             "message": "Hey, thanks for the info!"
+          },
+          {
+            "id": "aWdGN...",
+            "created_time": "2025-01-15T10:31:00+0000",
+            "from": { "id": "17841400123456789", "username": "user_one" },
+            "message": "",
+            "attachments": [
+              { "type": "image", "url": "https://lookaside.fbsbx.com/ig_messaging_cdn/?asset_id=...", "width": 1290, "height": 2796 }
+            ],
+            "is_unsupported": false
           }
         ]
       }
     }
-  ]
+  ],
+  "pagination": { "next_cursor": "QVFIUj...", "has_more": true }
 }
 ```
+
+`message` is only the text. When a DM has no text, it's empty (`""`) and the content is in these fields:
+
+| Field | Description |
+|---|---|
+| `attachments` | List of `{type, url}`. `type` is `image`, `video`, `audio`, `file` or `template`. Images can also carry `preview_url`, `width`, `height`, `render_as_sticker` (the image is a sticker) and `animated_gif_url`. A `template` is a card sent by a business or bot, with `title` and `cta` (its buttons) and no media url. |
+| `shares` | List of `{link}` for a shared post, reel or link. |
+| `reply_to` | `{type, story: {id, url}}` when the DM replies to or mentions a story. `type` is `reply_to` or `mention`. |
+| `is_unsupported` | `true` when Meta can't deliver the DM's content through its API (for example some stickers and newer message types). These have an empty `message` and nothing else. Voice notes Meta does deliver come as an `audio` attachment. |
+
+Very large inboxes can make Meta reject the full field set. In that case the response falls back to text-only messages instead of failing.
 
 - **400 Bad Request**
 
@@ -5316,6 +5829,8 @@ curl 'https://api.upload-post.com/api/uploadposts/dms/conversations?platform=ins
   "error": "Missing required query parameters: platform, user"
 }
 ```
+
+The same status is returned when `since` is not a timestamp or an ISO 8601 date.
 
 - **500 Internal Server Error**
 
@@ -5355,7 +5870,7 @@ URL: https://docs.upload-post.com/api/instagram-media
 
 # Media List
 
-Retrieve a list of recent media (posts, reels, videos, pins, tweets, etc.) from a connected social media account. Supports all major platforms: Instagram, TikTok, YouTube, LinkedIn, Facebook, X (Twitter), Threads, Pinterest, Bluesky, and Reddit.
+Retrieve a list of recent media (posts, reels, videos, pins, tweets, etc.) from a connected social media account. Supports all major platforms: Instagram, TikTok, YouTube, LinkedIn, Facebook, X (Twitter), Threads, Pinterest, Bluesky, Reddit, and Twitch (past broadcasts, see [Twitch](#twitch-past-broadcasts)).
 
 Useful for building post selectors, displaying recent content, or getting media IDs for other API calls.
 
@@ -5399,6 +5914,7 @@ GET /api/uploadposts/media
 | Pinterest   | `pinterest`  | Pins                                       |
 | Bluesky     | `bluesky`    | Posts (skeets)                             |
 | Reddit      | `reddit`     | Submissions                                |
+| Twitch      | `twitch`     | Past broadcasts (VODs) of the connected channel. Read-only connection, see [Twitch](#twitch-past-broadcasts) |
 
 ### Example Requests
 
@@ -5417,6 +5933,12 @@ curl 'https://api.upload-post.com/api/uploadposts/media?platform=tiktok&user=my-
 **YouTube:**
 ```bash
 curl 'https://api.upload-post.com/api/uploadposts/media?platform=youtube&user=my-profile' \
+  -H 'Authorization: Apikey your-api-key-here'
+```
+
+**Twitch (past broadcasts):**
+```bash
+curl 'https://api.upload-post.com/api/uploadposts/media?platform=twitch&user=my-profile&limit=20' \
   -H 'Authorization: Apikey your-api-key-here'
 ```
 
@@ -5483,7 +6005,22 @@ pass the post URN straight to [Comments](/api/comments) as `post_id`.
       "media_url": null,
       "permalink": "https://www.instagram.com/p/GHI789/",
       "timestamp": "2025-06-13T09:00:00+0000",
-      "thumbnail_url": null
+      "thumbnail_url": null,
+      "children": [
+        {
+          "id": "17890455444555666",
+          "media_type": "IMAGE",
+          "media_url": "https://scontent.xx.fbcdn.net/v/item1.jpg",
+          "timestamp": "2025-06-13T09:00:00+0000"
+        },
+        {
+          "id": "17890455777888999",
+          "media_type": "VIDEO",
+          "media_url": "https://scontent.xx.fbcdn.net/v/item2.mp4",
+          "thumbnail_url": "https://scontent.xx.fbcdn.net/...",
+          "timestamp": "2025-06-13T09:00:00+0000"
+        }
+      ]
     }
   ],
   "pagination": {
@@ -5534,6 +6071,7 @@ All platforms return media items with a consistent structure:
 | `permalink`     | String/null | Direct URL to the post on the platform                   |
 | `timestamp`     | String/null | ISO 8601 timestamp of when the post was created          |
 | `thumbnail_url` | String/null | URL of the thumbnail/preview image (if available)        |
+| `children`      | Array       | **Instagram carousels only** (`CAROUSEL_ALBUM`). Every image/video in the carousel, in order, each with `id`, `media_type`, `media_url`, `thumbnail_url` (videos) and `timestamp`. Use it to get all carousel items: the parent's `media_url` may be null or only the first item. |
 
 | Field        | Type    | Description                                                                 |
 |--------------|---------|-----------------------------------------------------------------------------|
@@ -5584,9 +6122,10 @@ On the last page the object looks like this:
 | TikTok      | 20          | Yes            | TikTok caps its page size at 20 items              |
 | YouTube     | 50          | Yes            | YouTube caps its page size at 50 items             |
 | Bluesky     | 100         | Yes            |                                                    |
-| X (Twitter) | 100         | Yes            |                                                    |
+| X (Twitter) | 100         | Yes            | Pages after the first reach back 30 days           |
 | Pinterest   | 100         | Yes            |                                                    |
 | Reddit      | 100         | Yes            |                                                    |
+| Twitch      | 100         | Yes            | Helix `after` cursor                               |
 | LinkedIn    | 100         | **No**         | `limit` only. Passing `cursor` returns `400`.      |
 | Discord     | –           | **No**         | `limit` only. Passing `cursor` returns `400`.      |
 | Telegram    | –           | **No**         | `limit` only. Passing `cursor` returns `400`.      |
@@ -5700,6 +6239,73 @@ console.log(`Fetched ${allMedia.length} media items`);
 For LinkedIn, Discord and Telegram there is no second page: request the largest `limit` you need in a single call and stop.
 :::
 
+### Twitch (past broadcasts)
+
+`platform=twitch` lists the **past broadcasts** (archived VODs, Helix `type=archive`) of the Twitch channel connected to the profile, newest first. Highlights and uploads are not included.
+
+Twitch is a **read-only** connection: Twitch has no public video upload API, so Upload-Post cannot publish to Twitch and `twitch` is not accepted by the upload endpoints. The connection only proves the user owns the channel: no Twitch token is kept after connecting, so it never needs reconnecting. Connect it like any other platform: through the hosted connect page (pass `"twitch"` in the `platforms` list of [Generate JWT](./user-profiles.md), it is only shown when listed) or the [Connect API](./connect-api.md) (`POST /api/uploadposts/oauth/twitch/start`). No Twitch scopes are requested.
+
+Each item has the same keys as every other platform, plus Twitch-specific fields:
+
+```json
+{
+  "success": true,
+  "media": [
+    {
+      "id": "2299934401",
+      "caption": "Live now: building the bot",
+      "title": "Live now: building the bot",
+      "media_type": "VIDEO",
+      "media_url": null,
+      "permalink": "https://www.twitch.tv/videos/2299934401",
+      "timestamp": "2026-11-04T09:00:12Z",
+      "thumbnail_url": null,
+      "duration_seconds": 7380,
+      "is_live": true,
+      "view_count": 12,
+      "broadcaster_id": "141981764"
+    },
+    {
+      "id": "2298000011",
+      "caption": "Yesterday",
+      "title": "Yesterday",
+      "media_type": "VIDEO",
+      "media_url": null,
+      "permalink": "https://www.twitch.tv/videos/2298000011",
+      "timestamp": "2026-11-03T18:00:00Z",
+      "thumbnail_url": "https://static-cdn.jtvnw.net/cf_vods/d1m7jfoe9zdc1j/abc/thumb/thumb0-640x360.jpg",
+      "duration_seconds": 11313,
+      "is_live": false,
+      "view_count": 4321,
+      "broadcaster_id": "141981764"
+    }
+  ],
+  "pagination": {
+    "limit": 20,
+    "next_cursor": "eyJiIjpudWxsLCJhIjp7Ik9mZnNldCI6Mn19",
+    "has_more": true
+  }
+}
+```
+
+| Field              | Type        | Description |
+|--------------------|-------------|-------------|
+| `title`            | String      | Broadcast title (same value as `caption`). |
+| `timestamp`        | String      | When the broadcast started, ISO 8601 in UTC (`Z`). |
+| `thumbnail_url`    | String/null | 640x360 thumbnail. `null` while Twitch is still processing the VOD (typically during a live stream). |
+| `duration_seconds` | Integer     | Length of the VOD in seconds. For a live stream it is the length recorded so far. |
+| `is_live`          | Boolean     | `true` when the VOD belongs to a broadcast that is **still live**: the recording is incomplete and keeps growing. Wait for `false` before processing the full video. |
+| `view_count`       | Integer     | Views of the VOD. |
+| `broadcaster_id`   | String      | Twitch user id of the channel. |
+
+Errors use the same wording as the other platforms:
+
+| Status | Body | Meaning |
+|--------|------|---------|
+| `400`  | `{"success": false, "error": "Profile does not have a twitch account linked."}` | No Twitch channel connected to this profile. |
+| `503`  | `{"success": false, "error": "Twitch is not configured on this server."}` | Temporary problem on Upload-Post's side. Retry later. |
+| `400`  | `{"success": false, "error": "Twitch API Error: <message>"}` | Twitch answered with an error (including when the live check could not be done: the list is not returned rather than risk marking a live VOD as finished). |
+
 ### Media Types
 
 | Type             | Description                                    |
@@ -5715,7 +6321,7 @@ The `media_url` field returns a direct URL to the media file (image or video) wh
 
 | Platform    | `media_url` Support | Details                                                  |
 |-------------|---------------------|----------------------------------------------------------|
-| Instagram   | Yes                 | Direct image/video URL. Not available for CAROUSEL_ALBUM parent (use children). May be omitted for copyrighted content. URLs are temporary. |
+| Instagram   | Yes                 | Direct image/video URL. For a CAROUSEL_ALBUM, the parent's URL may be null or only the first item: read every item from `children`. May be omitted for copyrighted content. URLs are temporary. |
 | Threads     | Yes                 | Direct image/video URL, same behavior as Instagram.       |
 | Facebook    | Yes                 | Image URL or playable video URL via attachments.          |
 | X (Twitter) | Yes                 | Direct photo URL. For videos, returns the preview image URL. |
@@ -5725,6 +6331,7 @@ The `media_url` field returns a direct URL to the media file (image or video) wh
 | Pinterest   | Yes                 | Largest available image URL (up to 1200px or original). Video URLs are restricted by Pinterest. |
 | TikTok      | No                  | TikTok API does not expose direct video file URLs. Use `permalink` instead. |
 | YouTube     | No                  | YouTube API does not provide direct video URLs (prohibited by ToS). Use `permalink` instead. |
+| Twitch      | No                  | Twitch does not expose VOD files. Use `permalink` instead. |
 
 :::warning
 Media URLs from most platforms are **temporary** and will expire after some time (hours to days). Do not store them permanently — re-fetch from the API when needed, or download the media file to your own storage.
@@ -5913,7 +6520,7 @@ This document outlines the photo format requirements for uploading to various so
 - **Formats:** PNG, JPEG, GIF
 - **File Size:** 8 MB maximum
 - **Width:** 320–1440 px
-- **Aspect Ratio:** 4:5 to 1.91:1
+- **Aspect Ratio:** 2:3 to 1.91:1 for feed photos. 3:4 and 2:3 portrait photos are published at their own ratio. Taller images are padded to 2:3 and wider ones to 1.91:1, and the change is listed in the response's `changes`. Stories have no ratio limit.
 - **Alt text:** `instagram_alt_text` — up to 1,000 characters per image
 
 ## TikTok Photo Requirements
@@ -6462,7 +7069,7 @@ Step-by-step guides for the most requested platforms, with cURL, Python and Java
 
 ### [Webhooks & Notifications](./webhooks.md)
 
-Real-time `POST` notifications for upload results and social account connection changes, signed with HMAC-SHA256 (`X-Upload-Post-Signature`). Account-level and per-profile webhooks.
+Real-time `POST` notifications for upload results, social account connection changes, incoming Instagram DMs (`dm_received`) and comments on Instagram, TikTok and LinkedIn Pages (`comment_received`, Threads rolling out), both opt-in, signed with HMAC-SHA256 (`X-Upload-Post-Signature`). Account-level and per-profile webhooks.
 
 **Endpoints:** `GET/POST/DELETE /api/uploadposts/users/notifications`, `POST /api/uploadposts/users/webhook-secret`, `GET/POST/DELETE /api/uploadposts/users/profile-webhook`
 
@@ -6516,7 +7123,7 @@ Set or replace the custom thumbnail of an already-published YouTube video from a
 
 ### [Media List](./instagram-media.md)
 
-Retrieve a list of recent media (posts, reels, videos, pins, tweets, etc.) from any connected social media account. Supports Instagram, TikTok, YouTube, LinkedIn, Facebook, X, Threads, Pinterest, Bluesky, and Reddit.
+Retrieve a list of recent media (posts, reels, videos, pins, tweets, etc.) from any connected social media account. Supports Instagram, TikTok, YouTube, LinkedIn, Facebook, X, Threads, Pinterest, Bluesky, Reddit, and Twitch (`platform=twitch` lists the connected channel's past broadcasts with `duration_seconds` and `is_live`; Twitch is a read-only connection, nothing can be published to it).
 
 **Endpoint:** `GET /api/uploadposts/media`
 
@@ -6555,13 +7162,13 @@ Send direct messages to Instagram users and retrieve DM conversations. Supports 
 **Endpoints:**
 
 - `POST /api/uploadposts/dms/send` - Send a DM to an Instagram user by IGSID
-- `GET /api/uploadposts/dms/conversations` - Retrieve Instagram DM conversations
+- `GET /api/uploadposts/dms/conversations` - Retrieve Instagram DM conversations (`limit`, `cursor`, `since`, `participant_id`, `messages_limit`)
 
 **Required Permission:** `instagram_business_manage_messages`
 
 ### [AutoDM Monitors](./autodms.md)
 
-Set up persistent monitors that automatically send private DMs to users who comment on your Instagram posts. Monitors run in the background 24/7 with built-in duplicate prevention and rate limiting.
+Set up persistent monitors that automatically answer people who comment on your posts (for example, everyone who comments "POST"): a private DM on Instagram, a public reply on TikTok, YouTube, Facebook, Threads and Bluesky (`platform` field). Monitors run in the background 24/7 with built-in duplicate prevention and rate limiting.
 
 **Endpoints:**
 
@@ -6746,7 +7353,7 @@ Update caption or metadata on a live Facebook, LinkedIn, X, YouTube or Google Bu
 
 ### [Repost](./repost.md)
 
-Reshare a LinkedIn post or retweet an X post.
+Reshare a LinkedIn post, retweet an X post or repost a Threads post.
 
 **Endpoint:** `POST /api/uploadposts/posts/repost`
 
@@ -6792,7 +7399,9 @@ Manage user profiles and generate JWTs for linking social accounts when integrat
 
 - `POST /api/uploadposts/users` - Create user profiles
 - `GET /api/uploadposts/users` - Retrieve user profiles
+- `PATCH /api/uploadposts/users/{username}` - Rename a profile (sets `display_name`; the username never changes)
 - `DELETE /api/uploadposts/users` - Delete user profiles
+- `DELETE /api/uploadposts/users/social` - Disconnect one social account from a profile
 - `POST /api/uploadposts/users/generate-jwt` - Generate authentication tokens
 - `GET /api/uploadposts/users/validate-jwt` - Validate tokens
 
@@ -6842,7 +7451,9 @@ Every endpoint on this page is also exposed through Upload-Post's official, open
 
 **Hosted endpoint:** `https://mcp.upload-post.com/mcp`
 
-**In ChatGPT:** listed as a reviewed app in the ChatGPT app directory — [add Upload-Post in ChatGPT](https://chatgpt.com/plugins/plugin_asdk_app_6a1fed02ff5c8191b4060c5807221f26) in one click, no Developer mode required
+**In ChatGPT:** a plugin reviewed by OpenAI, listed in Plugins: [install Upload-Post in ChatGPT](https://chatgpt.com/plugins/plugin_asdk_app_6a1fed02ff5c8191b4060c5807221f26), no URL to paste
+
+**In Claude:** an official connector in Claude's directory: [add Upload-Post to Claude](https://claude.ai/directory/upload-post), no URL to paste
 
 **Authentication:** API key, or OAuth 2.1 with PKCE for agents that authorize themselves
 
@@ -6864,7 +7475,7 @@ URL: https://docs.upload-post.com/api/repost
 
 # Repost
 
-Reshare a post that is already live. LinkedIn creates a new share with optional commentary. X retweets the original post.
+Reshare a post that is already live. LinkedIn creates a new share with optional commentary. X retweets the original post. Threads reposts the original post, including your own posts from the same account, and returns the id of the repost.
 
 ## Platform support
 
@@ -6872,6 +7483,7 @@ Reshare a post that is already live. LinkedIn creates a new share with optional 
 | :------- | :----: |
 | LinkedIn |   ✅   |
 | X        |   ✅   |
+| Threads  |   ✅   |
 
 ## Endpoint
 
@@ -6892,9 +7504,9 @@ Alias: `POST /api/uploadposts/posts/action` with `"action": "repost"` (LinkedIn)
 
 | Name | Type | Required | Description |
 | :--- | :--- | :--- | :--- |
-| `platform` | String | Yes | `linkedin` or `x`. |
+| `platform` | String | Yes | `linkedin`, `x` or `threads`. |
 | `user` | String | Yes | Profile username. |
-| `post_id` | String | Yes | Post to repost. |
+| `post_id` | String | Yes | Post to repost. For Threads, the numeric Threads media id (the `post_id` returned when you published it). |
 | `commentary` | String | No | LinkedIn reshare commentary. |
 | `target_linkedin_page_id` | String | No | LinkedIn organization to reshare as. |
 
@@ -6925,6 +7537,19 @@ curl -X POST https://api.upload-post.com/api/uploadposts/posts/repost \
   }'
 ```
 
+Threads:
+
+```bash
+curl -X POST https://api.upload-post.com/api/uploadposts/posts/repost \
+  -H 'Authorization: Apikey your-api-key-here' \
+  -H 'Content-Type: application/json' \
+  -d '{
+    "platform": "threads",
+    "user": "my-profile",
+    "post_id": "18127529740865801"
+  }'
+```
+
 ## Successful Response (`200 OK`)
 
 LinkedIn:
@@ -6952,11 +7577,28 @@ X:
 }
 ```
 
+On X, a repost counts against the X account's daily cap of replies, edits and reposts (**20 on the Free plan, 200 on paid plans**, per UTC day). A repost that X refuses is not counted.
+
+Threads (`repost_id` is the repost's own media id; `url` is its permalink when Threads returns one):
+
+```json
+{
+  "success": true,
+  "platform": "threads",
+  "post_id": "18127529740865801",
+  "reposted": true,
+  "repost_id": "18412788490082284",
+  "url": "https://www.threads.com/@my_account/post/DeT4sGbDI7I"
+}
+```
+
 ## Error Responses
 
-- **400 Bad Request** — missing fields, or a platform other than `linkedin` / `x`.
+- **400 Bad Request** — missing fields, or a platform other than `linkedin` / `x` / `threads`.
 - **403 Forbidden** — the connected account is not authorized to repost.
 - **404 Not Found** — no post found for the given `post_id`.
+- **409 Conflict** (Threads) — `error_code: "already_reposted"`: this account already reposted that post.
+- **429 Too Many Requests** (X) — `error_code: "x_daily_write_limit"`: the X account reached its daily cap of replies, edits and reposts. The body carries `limit` and `retry_after`, and the `Retry-After` header says how many seconds until 00:00 UTC.
 - **500 Internal Server Error**
 
 ## Related
@@ -6993,6 +7635,7 @@ POST /api/uploadposts/posts/retry
 | :----------- | :----- | :------- | :------------------------------------------------------- |
 | `request_id` | String | Yes\*    | The `request_id` returned by the original async upload.  |
 | `job_id`     | String | Yes\*    | The scheduled job ID. Alternative to `request_id`.       |
+| `scheduled_date` | String | No | Only with `job_id`: ISO-8601 date/time for the retried post, at most 1 year ahead. Omit it to publish right away. |
 
 \* Provide either `request_id` or `job_id` (one is required).
 
@@ -7021,9 +7664,10 @@ Poll the [upload status](./upload-status.md) endpoint with the `request_id` to t
 
 ## Error Responses
 
-- **400 Bad Request** — neither `request_id` nor `job_id` provided.
-- **404 Not Found** — no upload found for the given identifier.
+- **400 Bad Request** — neither `request_id` nor `job_id` provided, or a `scheduled_date` that is invalid or more than 1 year ahead.
+- **404 Not Found** — no upload found for the given identifier. With `error_code: "retry_media_expired"`, the upload exists but its stored media has expired or been cleaned up: upload the file again as a new post.
 - **409 Conflict** — nothing to retry (no failed platforms).
+- **429 Too Many Requests** — with `error_code: "SCHEDULED_POSTS_LIMIT"`: a `job_id` retry with a `scheduled_date` more than 15 minutes ahead is a new scheduled post, and the account already has the maximum number of pending scheduled posts for its plan. See [Pending Scheduled Posts Limit](./schedule-posts.md#pending-scheduled-posts-limit).
 - **500 Internal Server Error**
 
 Retry reuses the media snapshot stored from the original upload. There is no need to send the file again.
@@ -7106,7 +7750,7 @@ URL: https://docs.upload-post.com/api/schedule-posts
 
 # Manage Scheduled Posts
 
-Schedule your uploads in advance and keep full control over them with our job management endpoints. This page covers how to list and cancel scheduled jobs created via the `scheduled_date` parameter.
+Schedule your uploads in advance and keep full control over them with our job management endpoints. This page covers how to list, inspect, edit and cancel scheduled jobs created via the `scheduled_date` parameter.
 
 ---
 
@@ -7195,7 +7839,8 @@ Each element of `scheduled_posts` contains:
 | `cover_preview_url` | `string \| null` | Pre-stored cover URL, when one exists. |
 | `has_preview` | `boolean` | Whether a previewable video/photo asset exists for the job. |
 | `preview_url` | `null` | Always `null` &mdash; media URLs are signed on demand, see below. |
-| `thumbnail_url` | `string \| null` | Stored thumbnail, when one exists. |
+| `thumbnail_url` | `string \| null` | Signed URL of a small JPEG thumbnail of the post's video or first image, valid for a few hours. Re-list to get a fresh one. |
+| `thumbnail_on_demand` | `boolean` | `true` when `thumbnail_url` is `null` but one can be fetched with [`GET /api/uploadposts/schedule/<job_id>/thumbnail`](#get-a-scheduled-posts-thumbnail) (posts scheduled before thumbnails were stored, or beyond the first 300 thumbnails of one response). |
 | `original_timezone` | `string \| null` | Timezone the job was originally scheduled in. |
 | `original_scheduled_str` | `string \| null` | The original scheduled datetime string as submitted. |
 
@@ -7242,6 +7887,73 @@ Signing one preview URL per job timed out large schedules, so `preview_url` is n
 
 ---
 
+## Get a Scheduled Post
+
+Everything needed to reopen one scheduled post in an editor: the options it was scheduled with, as `PATCH` accepts them, plus signed media URLs.
+
+| | |
+|---|---|
+| **Endpoint** | `GET /api/uploadposts/schedule/<job_id>` |
+| **Authentication** | **Required**. Same as the list endpoint. |
+| **URL Param** | `job_id` &mdash; ID obtained from the list endpoint. |
+
+### Success Response `200 OK`
+
+```json
+{
+  "success": true,
+  "job_id": "a1b2c3d4e5f67890a1b2c3d4e5f67890",
+  "post_type": "video",
+  "profile_username": "my-brand",
+  "platforms": ["tiktok", "instagram", "youtube"],
+  "scheduled_date": "2025-10-05T10:30:00+00:00",
+  "original_timezone": "Europe/Madrid",
+  "form": {
+    "title": "My video",
+    "youtube_title": "My video | Full tutorial",
+    "privacy_level": "PUBLIC_TO_EVERYONE",
+    "is_aigc": "true",
+    "cover_timestamp": "4200",
+    "thumb_offset": "3500"
+  },
+  "media_urls": ["https://…signed…/video.mp4"],
+  "thumbnail_url": "https://…signed…/thumb.jpg",
+  "cover_preview_url": null,
+  "kept_files": ["thumbnail_gcs_path"],
+  "editable": true,
+  "not_editable_reason": null
+}
+```
+
+| Field | Description |
+|-------|-------------|
+| `form` | The stored upload options, limited to the keys `PATCH` can change (see [Editable fields](#editable-fields)). Values are stored as the upload endpoints received them: booleans as `"true"`/`"false"`. |
+| `media_urls` | Signed URLs of the stored video, or of the photos (up to 20). The media itself cannot be replaced by an edit. |
+| `kept_files` | Files attached at schedule time (custom thumbnail, Reels cover, first comment media). An edit keeps them as they are. |
+| `editable` / `not_editable_reason` | Whether `PATCH` will still accept changes. See [Posts that are publishing](#posts-that-are-publishing). |
+
+Errors: `401` invalid token, `404` the job does not exist or is not yours.
+
+---
+
+## Get a Scheduled Post's Thumbnail
+
+| | |
+|---|---|
+| **Endpoint** | `GET /api/uploadposts/schedule/<job_id>/thumbnail` |
+| **Authentication** | **Required**. Same as the list endpoint. |
+
+Returns `{ "job_id": "…", "thumbnail_url": "https://…" }`. A post that has no stored thumbnail yet gets one built from its media the first time it is asked for, and it is kept with the post; `thumbnail_url` is `null` when the post has no image to show. Call it only for the posts you are displaying: the list already includes the thumbnail of most posts.
+
+| Status | Meaning |
+|--------|---------|
+| `200 OK` | `thumbnail_url` set, or `null` when there is nothing to show. |
+| `202 Accepted` | Another request is building it right now. Retry after `retry_after` seconds. |
+| `429 Too Many Requests` | Too many thumbnails being built at once. Retry after `retry_after` seconds. |
+| `404 Not Found` | The job does not exist or is not yours. |
+
+---
+
 ## Cancel a Scheduled Post
 
 | | |
@@ -7285,8 +7997,33 @@ Scheduling reserves one monthly upload credit per platform at the moment the job
 |-------|------|----------|-------------|
 | `scheduled_date` | `string` | No | ISO-8601 date/time, e.g., `"2025-10-05T10:30:00Z"`. Must be in the future and within 1 year. Interpreted as UTC unless `timezone` is provided. |
 | `timezone` | `string` | No | IANA timezone identifier (e.g., `"Europe/Madrid"`, `"America/New_York"`). If provided, `scheduled_date` is interpreted in this timezone. Defaults to UTC if omitted. See [IANA Time Zone Database](https://en.wikipedia.org/wiki/List_of_tz_database_time_zones). |
-| `title` | `string` | No | New post title/caption. |
-| `caption` | `string` | No | New caption/description. |
+| `title` | `string` | No | New post title/caption, applied to every platform of the post. |
+| `caption` | `string` | No | New caption/description, applied to every platform of the post. |
+| `platform_content` | `object` | No | Per-platform text, e.g. `{"youtube": {"title": "…"}, "tiktok": {"caption": "…"}}`. Only the platforms listed change. |
+| `fields` | `object` | No | Any other upload option, keyed by the same form field names the upload endpoints take (see [Editable fields](#editable-fields)). `null` removes an option; booleans may be sent as `true`/`false`. Unknown or internal keys are ignored. |
+| `cover_image_base64` | `string` | No | New cover image (Instagram / Facebook Reels) as base64 or a data URL. `remove_cover: true` removes it. |
+
+The media of a scheduled post cannot be changed and is never uploaded again; neither can its profile or its platforms. To change those, cancel the post and schedule it again.
+
+#### Editable fields
+
+`fields` accepts the options of [Upload Video](./upload-video.md) and [Upload Photos](./upload-photo.md) by their form names, including:
+
+* **Text** (video and photo posts only): `title`, `description`, `{platform}_title`, `{platform}_description`, `{platform}_alt_text`, `first_comment`, `{platform}_first_comment`.
+* **TikTok**: `privacy_level`, `disable_comment`, `disable_duet`, `disable_stitch`, `cover_timestamp`, `is_aigc`, `brand_content_toggle`, `brand_organic_toggle`, `post_mode`, `auto_add_music`, `photo_cover_index`, `tiktok_*` (music, location, cover image URL, draft, AI label).
+* **Instagram**: `media_type`, `share_to_feed`, `share_mode`, `collaborators`, `user_tags`, `location_id`, `audio_name`, `cover_url`, `thumb_offset`, `is_ai_generated`.
+* **YouTube**: `privacyStatus`, `tags`, `categoryId`, `embeddable`, `license`, `publicStatsViewable`, `selfDeclaredMadeForKids`, `containsSyntheticMedia`, `defaultLanguage`, `defaultAudioLanguage`, `allowedCountries`, `blockedCountries`, `hasPaidProductPlacement`, `recordingDate`, `youtube_playlist_id`, `youtube_publish_at` (YouTube's own scheduled publish time, sent to YouTube as `status.publishAt`).
+* **Facebook, LinkedIn, X, Threads, Bluesky, Pinterest, Snapchat, Google Business**: `facebook_media_type`, `facebook_is_ai_generated`, `video_state`, `visibility`, `x_long_text_as_post`, `reply_settings`, `made_with_ai`, `community_id`, `tagged_user_ids[]`, `threads_topic_tag`, `pinterest_link`, `pinterest_cover_image_key_frame_time`, `snapchat_spotlight`, `gbp_*` and the other options of those platforms.
+
+When `fields` changes `title` or `description`, any stored copy of the old text (`caption`, `{platform}_caption`, `{platform}_description`, `{platform}_title` holding exactly the previous text, as an earlier `caption` edit leaves them) is rewritten to the new text, so every platform publishes it. A per-platform text that differs from the old one is a real override and is kept. On posts that include YouTube, `description` is also everyone's caption: it is kept on a title edit, unless it is identical to the old title.
+
+On text posts, `x_long_text_as_post`, `threads_long_text_as_post` and `threads_topic_tag` are editable too; the text itself is edited with the top-level `title`/`caption`.
+
+Edited values pass the same input checks as an upload (text length per platform, Instagram collaborators, X reply settings…); a rejected value answers `400` and nothing is changed.
+
+#### Posts that are publishing
+
+A post can be edited while it is pending and more than 60 seconds away from its publish time. Once the scheduler has picked it up, or within that last minute, `PATCH` answers `409` with `error_code: "scheduled_post_in_progress"` and the post is published as it was. The check is atomic: an edit never lands half-way into a publish.
 
 ### Success Response `200 OK`
 
@@ -7304,7 +8041,8 @@ Scheduling reserves one monthly upload credit per platform at the moment the job
 
 | Status | Body | Condition |
 |--------|------|-----------|
-| `400 Bad Request` | `{ "success": false, "error": "<reason>" }` | Invalid body; invalid/past date; job not editable; daily limit reached. |
+| `400 Bad Request` | `{ "success": false, "error": "<reason>" }` | Invalid body; invalid/past date; a value that does not pass the upload checks; daily limit reached. |
+| `409 Conflict` | `{ "success": false, "error": "<reason>", "error_code": "scheduled_post_in_progress" }` | The post is being published, has already run, or is due within 60 seconds. |
 | `401 Unauthorized` | &nbsp; | Invalid or missing token. |
 | `403 Forbidden` | `{ "success": false, "error": "Forbidden" }` | The job does not belong to the authenticated user, or the profile JWT does not match the job's profile. |
 | `403 Forbidden` | `{ "success": false, "message": "This calendar is read-only…", "error_code": "READONLY_CALENDAR" }` | Authenticated with a profile JWT for a profile that has `readonly_calendar: true`. |
@@ -7324,6 +8062,52 @@ curl -X PATCH "https://api.upload-post.com/api/uploadposts/schedule/JOB_ID" \
     "caption": "Updated caption"
   }'
 ```
+
+Changing the cover frame and the AI label of a scheduled video without uploading it again:
+
+```bash
+curl -X PATCH "https://api.upload-post.com/api/uploadposts/schedule/JOB_ID" \
+  -H "Content-Type: application/json" \
+  -H "Authorization: Apikey <token>" \
+  -d '{
+    "fields": {
+      "youtube_title": "New YouTube title",
+      "cover_timestamp": 4200,
+      "thumb_offset": "4200",
+      "is_aigc": true,
+      "is_ai_generated": true
+    }
+  }'
+```
+
+---
+
+## Pending Scheduled Posts Limit
+
+Each account can keep a limited number of scheduled posts waiting to be published. Once the limit is reached, new uploads with `scheduled_date` (including `add_to_queue`) and [`POST /api/uploadposts/posts/retry`](./retry-post.md) with a `job_id` and a future `scheduled_date` answer **`429 Too Many Requests`** with `error_code: "SCHEDULED_POSTS_LIMIT"`:
+
+```json
+{
+  "success": false,
+  "error": "You already have 20000 scheduled posts pending, the maximum for your plan is 20000. Wait for some to publish or delete scheduled posts you no longer need, then try again.",
+  "message": "Scheduled posts limit reached (20000 pending).",
+  "error_code": "SCHEDULED_POSTS_LIMIT",
+  "pending_scheduled_posts": 20000,
+  "max_pending_scheduled_posts": 20000
+}
+```
+
+| Plan | Max pending scheduled posts |
+|------|-----------------------------|
+| Free | 5,000 |
+| Basic | 20,000 |
+| Professional | 30,000 |
+| Advanced | 40,000 |
+| Business | 50,000 |
+
+* Only posts due **more than 15 minutes** after the request count and are checked. Immediate uploads and posts due within 15 minutes are never refused by this limit.
+* `pending_scheduled_posts` is how many you have waiting; `max_pending_scheduled_posts` is the limit for your plan.
+* To free room, wait for posts to publish or [cancel](#cancel-a-scheduled-post) the ones you no longer need. Do not retry the same request in a loop: it keeps failing until the count goes down.
 
 ---
 
@@ -7637,7 +8421,9 @@ curl -G 'https://api.upload-post.com/api/uploadposts/suggestions' \
   (`error_code: "PROFILE_NOT_FOUND"`).
 - `409 Conflict` — the token expired and the account must be reconnected
   (`"reauth_required": true`).
-- `502 Bad Gateway` — the platform rejected the lookup; its message is returned
+- `400 Bad Request` — `error_code: "invalid_parameter"`: TikTok rejected the
+  request itself (error 40002). It fails the same way on every retry.
+- `502 Bad Gateway` — the platform failed the lookup; its message is returned
   verbatim in `message`.
 
 ### Additional Notes
@@ -8106,9 +8892,9 @@ POST /api/upload_photos
 |------------|--------|----------|-----------------------------------------------------------------------------------------------|
 | user       | String | Yes      | User identifier                                                                               |
 | platform[] | Array  | Yes      | Platform(s) to upload to. Supported values: tiktok, instagram, linkedin, facebook, x, threads, pinterest, bluesky, reddit, discord, telegram, google_business, mastodon, lemmy, wordpress |
-| photos[]   | Array  | Yes      | Array of files to upload. Accepts **photos** (jpg, png, etc.). <br /> **Note:** You can also include **videos** (mp4, mov, etc.) ONLY for **Instagram** and **Threads** mixed carousels. |
+| photos[]   | Array  | Yes      | Array of files to upload, or public HTTPS URLs of the images (send each URL as a separate `photos[]` field). Accepts **photos** (jpg, png, etc.). <br /> **Note:** You can also include **videos** (mp4, mov, etc.) ONLY for **Instagram** and **Threads** mixed carousels. |
 | title      | String | Conditional | Default title/caption of the post. **Required** for Reddit. Optional for all other platforms (TikTok, Instagram, Facebook, LinkedIn, X, Threads, Bluesky, Pinterest). |
-| description    | String | No       | Optional extended text used on TikTok photo descriptions, LinkedIn commentary, Facebook descriptions, Pinterest notes, and Reddit bodies. Ignored elsewhere. |
+| description    | String | No       | Optional extended text used on LinkedIn commentary, Facebook descriptions, Pinterest notes, and Reddit bodies. Ignored elsewhere, **including TikTok**: send the TikTok photo description as `tiktok_description` (the TikTok caption is `tiktok_title`, falling back to `title`). |
 | request_id | String | No | Client-provided request identifier. If omitted, the server generates one. Returned in every response and used to track the upload via [Upload Status](./upload-status). Useful when `async_upload=true` and the HTTP response might be lost (e.g., timeout). Can also be sent as an `X-Request-Id` header. |
 | scheduled_date | String (ISO-8601) | No | Optional date/time (ISO-8601) to schedule publishing, e.g., "2024-12-31T23:45:00Z". Must be in the future (≤ 365 days). Omit for immediate upload. |
 | timezone | String (IANA) | No | Optional timezone identifier (e.g., "Europe/Madrid", "America/New_York"). If provided, `scheduled_date` is interpreted in this timezone. Defaults to UTC if omitted. See [IANA Time Zone Database](https://en.wikipedia.org/wiki/List_of_tz_database_time_zones) for valid values. |
@@ -8304,7 +9090,7 @@ Images are distributed across tweets according to the `x_thread_image_layout` pa
 | tiktok_location_name  | String  | Conditional | Display name of the place. **Required** whenever `tiktok_location_id` is sent. Needs the `location` capability. | -       |
 | tiktok_is_ai_generated | Boolean | No      | Declares the content as AI-generated. Aliases: `is_ai_generated`, `is_aigc`.                 | false   |
 | tiktok_upload_to_draft | Boolean | No      | Alias of `post_mode=MEDIA_UPLOAD`. `true` is the same draft mode — prefer `post_mode`. Also accepted as `upload_to_draft`. | false   |
-| tiktok_description or description    | String  | No       | For photo posts, used as description inside `post_info` (max 4,000 characters). | `title`   |
+| tiktok_description    | String  | No       | For photo posts, used as description inside `post_info` (max 4,000 characters). The generic `description` / `caption` fields are **not** used for TikTok; without `tiktok_description` the post has no description. | -   |
 
 Draft mode (`post_mode=MEDIA_UPLOAD`, alias `tiktok_upload_to_draft=true`) sends the photos to TikTok drafts to finish in the app. Same field on Business and standard accounts. Photo drafts may keep `title` / `description`; video drafts do not.
 
@@ -8356,7 +9142,7 @@ When TikTok's daily active-user cap is hit, a `DIRECT_POST` is retried as `MEDIA
 | media_type | String | No | Type of media ("IMAGE" or "STORIES"). Automatically handles CAROUSEL/REELS logic if mixed media is detected. | "IMAGE" |
 | collaborators | String | No | Comma-separated list of collaborator usernames. | - |
 | user_tags | String | No | Users to tag on the photo. **Photo posts require x/y coordinates** — see below. | - |
-| location_id | String | No | Instagram location ID (Facebook Page location / place id). Applied to single images and to the carousel as a whole; ignored for Stories, which Instagram does not allow to be tagged with a location. | - |
+| location_id | String | No | Numeric ID of the Facebook Page or Place to tag as the Instagram location (e.g. `110184922344060`). A non-numeric value such as a place name is ignored: the post is published without a location and the response includes a `warnings` entry. Applied to single images and to the carousel as a whole; ignored for Stories, which Instagram does not allow to be tagged with a location. | - |
 | is_ai_generated | Boolean | No | Set to `true` to self-disclose the media as AI-generated. Instagram shows an "AI info" label under the account name. For carousels the label applies to the whole post. It cannot be added or removed after publishing. | false |
 | instagram_alt_text | String or JSON list | No | Alt text per image, max 1,000 characters per item. | - |
 
@@ -8386,10 +9172,10 @@ The global `description` field is ignored for Instagram uploads (title serves as
 
 | Name | Type | Required | Description | Default |
 |---|---|---|---|---|
-| threads_title | String | No | Specific title for the Threads post. Fallbacks to `title`. | `title` |
+| threads_title | String | No | The text of the Threads post (Threads has one text per post, no separate title or description). Fallbacks to `title`. | `title` |
 | threads_thread_media_layout | String | No | Comma-separated list of how many media items to include in each Threads post. Each value must be 0-20, and the total must equal the number of files. Use `0` for a text-only post in the thread (e.g., `"0,5"` makes the first post text-only and attaches all 5 media items to the second post). Example: `"5,5"` splits 10 items into 2 posts of 5 each; `"3,4,3"` splits 10 items into 3 posts. If omitted and more than 20 items are provided, defaults to auto-chunking. | auto |
 | threads_topic_tag | String | No | A topic tag for the post (1-50 characters). Cannot contain periods (.) or ampersands (&). One tag per post. Helps increase reach. | - |
-| threads_alt_text | String or `threads_alt_text[]` | No | Alt text per image, max 1,000 characters. | - |
+| threads_alt_text | String or `threads_alt_text[]` | No | Alt text, max 1,000 characters. A plain string applies to every image/video of the post; `threads_alt_text[]` (or a JSON array) sets one per item, in order. Threads shows it to screen readers and as an ALT badge for viewers who enable alt text in Threads' accessibility settings. | - |
 | threads_reply_control | String | No | Who can reply: `everyone`, `accounts_you_follow`, `mentioned_only`, `parent_post_author_only`, `followers_only` (alias `followers`). | - |
 | threads_reply_to_id | String | No | Numeric post ID to reply to. | - |
 | threads_quote_post_id | String | No | Numeric post ID to quote. | - |
@@ -8913,6 +9699,10 @@ your own system. See
   - `skipped`: The platform was never attempted because the profile has no account connected for it. The entry also carries `skipped: true` and `skip_reason: "profile_platform_not_configured"`. Skipped platforms count towards `completed`, so a request whose connected platforms all finished is reported as `completed` even if one platform was skipped. See [Unconnected platforms](./upload-video.md#unconnected-platforms).
 
 - **TikTok inbox fallback**: a TikTok result may include `"fallback_to_inbox": true`. The upload succeeded, but because of TikTok's daily active-user cap it was delivered to the account's **inbox/drafts** instead of being published live — the owner must open the TikTok app to publish it. Video drafts usually show `post_url: "Video sent to Inbox (No Public URL)"`; photo drafts have `post_url: null`, so rely on the flag. See the [reached_active_user_cap guide](/guides/reached-active-user-cap-error) for details.
+
+- **TikTok post ID released late**: TikTok only releases a video's public post ID once its moderation finishes, which can take hours. When that outlasts the publish check, the TikTok result is a success with `post_url: null`, `platform_post_id` set to TikTok's temporary publish id, and a `warnings` entry saying the ID will follow. Upload-Post keeps asking TikTok for up to 24 hours; as soon as the ID arrives, the same result in Upload Status and [Upload History](./upload-history.md) gets the real `platform_post_id` and `post_url`, the warning is removed and `post_id_resolved_late: true` is added. No new webhook is sent for that change, so read the status or history again to pick it up.
+
+- **TikTok internal errors are not republished**: when TikTok answers a publish with an internal error, Upload-Post checks the account's videos for about 2 minutes. If the video shows up, the result is a success; if not, the result is a failure with an explicit message ("TikTok received the video but answered with an internal error…") and the video is **not** published again automatically, because TikTok sometimes publishes it once moderation finishes. Check the TikTok profile before uploading it again.
 
 ## Example Request
 
@@ -9976,7 +10766,7 @@ POST /api/upload
 | Name | Type | Required | Description |
 |------|------|----------|-------------|
 | user | String | Yes | User identifier |
-| platform[] | Array | Yes | Platform(s) to upload to (e.g., "tiktok", "instagram", "linkedin", "youtube", "facebook", "twitter", "threads", "pinterest", "bluesky", "reddit", "discord", "telegram", "google_business", "mastodon", "wordpress") |
+| platform[] | Array | Yes | Platform(s) to upload to (e.g., "tiktok", "instagram", "linkedin", "youtube", "facebook", "x", "threads", "pinterest", "bluesky", "reddit", "discord", "telegram", "google_business", "mastodon", "wordpress") |
 | video | File | Yes | The video file to upload (can be a file upload or a video URL) |
 | title | String | Conditional | Default title of the video. **Required** for YouTube and Reddit. Optional for all other platforms (TikTok, Instagram, Facebook, LinkedIn, X, Threads, Bluesky, Pinterest). |
 | description | String | No | Optional extended text used only on LinkedIn commentary, Facebook descriptions, YouTube descriptions, and Pinterest notes. Ignored elsewhere. |
@@ -10177,7 +10967,7 @@ For more information about Instagram API parameters, visit the [Instagram Graph 
 | cover_image | File | No | Binary cover image file (JPEG, ≤ 8MB). Uploaded to a public URL automatically. If both `cover_image` and `cover_url` are provided, `cover_url` takes precedence. | - |
 | audio_name | String | No | Name of the audio track embedded in your video | - |
 | user_tags | String | No | Users to tag on the Reel. Accepts a comma-separated list (e.g., `"@user1, user2"`) — Instagram does **not** require coordinates for video tags. | - |
-| location_id | String | No | Instagram location ID | - |
+| location_id | String | No | Numeric ID of the Facebook Page or Place to tag as the Instagram location (e.g. `110184922344060`). A non-numeric value such as a place name is ignored: the post is published without a location and the response includes a `warnings` entry. | - |
 | thumb_offset | String | No | Timestamp offset for video thumbnail, expressed in milliseconds | - |
 | is_ai_generated | Boolean | No | Set to `true` to self-disclose the video as AI-generated. Instagram shows an "AI info" label under the account name. The label cannot be added or removed after publishing. | false |
 
@@ -10279,6 +11069,7 @@ For more information about Facebook API parameters, visit the [Facebook Graph AP
 | facebook_media_type | String | No | Type of media: `"REELS"` (short-form 9:16), `"STORIES"` (24h ephemeral), or `"VIDEO"` (normal page video, any aspect ratio, up to 4 hours) | "REELS" |
 | video_state      | String | No       | Desired state of the video ("DRAFT", "PUBLISHED")    | "PUBLISHED" |
 | thumbnail_url    | String | No       | Public URL of an image to set as the video thumbnail. Only supported when `facebook_media_type` is `"VIDEO"`. Uses the [Facebook Video Thumbnails API](https://developers.facebook.com/docs/graph-api/reference/video/thumbnails/#Creating). | -           |
+| facebook_thumbnail | File | No     | Image file (JPG/PNG, max 10 MB) to set as the video thumbnail. Only supported when `facebook_media_type` is `"VIDEO"`. Works for scheduled posts too. If both `facebook_thumbnail` and `thumbnail_url` are sent, the file takes precedence. Best-effort: if Facebook rejects the image the video is still published and the result carries `thumbnail_set: false` with the reason in `thumbnail_error`. | -           |
 | facebook_is_ai_generated | Boolean | No | AI-generated label on Reels. | - |
 | facebook_unpublished_content_type | String | No | Video only: `DRAFT`, `INLINE_CREATED`, or `ADS_POST`. `SCHEDULED` is rejected. | - |
 | facebook_no_story | Boolean | No | When `true`, do not publish a story from this post. | - |
@@ -10289,7 +11080,7 @@ Connecting Facebook only links the account; it does **not** pick a destination P
 
 Pass `facebook_page_id` on every upload. If you omit it and exactly one Page is connected, that Page is used. If several are connected, the API returns `available_pages` so you can choose. Look up ids with [Get Facebook Pages](./get-facebook-pages.md), or [pin a Page](./facebook-page.md) once — a pinned Page takes precedence over `facebook_page_id`.
 
-`facebook_media_type=VIDEO` is a normal Page video (any aspect ratio, up to 4 hours, custom `thumbnail_url`). Default is Reels. Stories ignore title and description.
+`facebook_media_type=VIDEO` is a normal Page video (any aspect ratio, up to 4 hours, custom thumbnail via `facebook_thumbnail` or `thumbnail_url`). Default is Reels. Stories ignore title and description.
 
 ### Threads
 
@@ -10297,9 +11088,9 @@ For more information about Threads API parameters, visit the [Threads API docume
 
 | Name | Type | Required | Description | Default |
 |------|------|----------|-------------|---------|
-| threads_title | String | No | Specific title for the Threads post. Fallbacks to `title`. | `title` |
+| threads_title | String | No | The text of the Threads post (Threads has one text per post, no separate title or description). Fallbacks to `title`. | `title` |
 | threads_topic_tag | String | No | A topic tag for the post (1-50 characters). Cannot contain periods (.) or ampersands (&). One tag per post. Helps increase reach. | - |
-| threads_alt_text | String or `threads_alt_text[]` | No | Alt text, max 1,000 characters. | - |
+| threads_alt_text | String or `threads_alt_text[]` | No | Alt text for the video, max 1,000 characters. Threads shows it to screen readers, not as text on the post. | - |
 | threads_reply_control | String | No | Who can reply: `everyone`, `accounts_you_follow`, `mentioned_only`, `parent_post_author_only`, `followers_only` (alias `followers`). | - |
 | threads_reply_to_id | String | No | Numeric post ID to reply to. | - |
 | threads_quote_post_id | String | No | Numeric post ID to quote. | - |
@@ -10336,6 +11127,7 @@ For more information about X API parameters, visit the [X API Post Creation docu
 | geo_place_id                 | String  | No       | Place ID for adding geographic location to the tweet                                                                                  | -           |
 | nullcast                     | Boolean | No       | Whether to publish without broadcasting (promotional/promoted-only posts)                                                             | `false`     |
 | made_with_ai                 | Boolean | No       | Disclose that the post contains AI-generated media. Also accepted via the cross-platform `is_ai_generated` alias.                     | `false`     |
+| thumbnail_url                | String (URL) | No  | Public URL of a JPG/PNG image to use as the video's preview image (X `preview_media_id`). Best-effort: if X rejects the post with the cover, the video is still published without it and the response includes a `warnings` entry explaining it. Alternative: `thumbnail` (multipart file). | -           |
 | for_super_followers_only     | Boolean | No       | Tweet exclusive for super followers                                                                                                   | `false`     |
 | community_id                 | String  | No       | Community ID for posting to specific communities                                                                                      | -           |
 | share_with_followers         | Boolean | No       | Share community post with followers                                                                                                   | `false`     |
@@ -10817,14 +11609,16 @@ Creates a new profile linked to a user on your platform.
     *   `Content-Type: application/json`
 *   **Body Parameters:**
 
-    | Name     | Type   | Required | Description                                                                 |
-    |----------|--------|----------|-----------------------------------------------------------------------------|
-    | username | String | Yes      | A unique identifier for the user on your platform (e.g., your internal ID). |
+    | Name         | Type   | Required | Description                                                                 |
+    |--------------|--------|----------|-----------------------------------------------------------------------------|
+    | username     | String | Yes      | A unique identifier for the user on your platform (e.g., your internal ID). It is the `user` value of every API call and **cannot be changed later**. Letters, numbers, `_`, `@` and `-`. |
+    | display_name | String | No       | A label shown in the dashboard instead of the username. Max 100 characters. Can be changed at any time, see [Rename a User Profile](#rename-user-profile). |
 
 *   **Example Body:**
     ```json
     {
-      "username": "your_platform_user_id_123"
+      "username": "your_platform_user_id_123",
+      "display_name": "Acme Corp"
     }
     ```
 *   **Success Response (201 Created):**
@@ -10836,7 +11630,8 @@ Creates a new profile linked to a user on your platform.
           "tiktok": ""
           // Other platforms will appear here as they are connected
         },
-        "username": "your_platform_user_id_123"
+        "username": "your_platform_user_id_123",
+        "display_name": "Acme Corp"
       },
       "success": true
     }
@@ -10845,9 +11640,10 @@ Creates a new profile linked to a user on your platform.
         *   `created_at`: Timestamp of profile creation.
         *   `social_accounts`: Object showing connected accounts (initially empty or with placeholders).
         *   `username`: The unique identifier provided.
+        *   `display_name`: The label provided, or `null` when none was sent.
     *   `success`: Indicates successful creation.
 *   **Error Responses:**
-    *   `400 Bad Request`: Missing or invalid `username`.
+    *   `400 Bad Request`: Missing or invalid `username`, or invalid `display_name` (`error_code: INVALID_DISPLAY_NAME`).
     *   `401 Unauthorized`: Invalid or missing API Key.
     *   `403 Forbidden`: Profile limit reached for the current plan (`error_code: PROFILE_LIMIT_REACHED`).
     *   `409 Conflict`: A profile with the provided `username` already exists.
@@ -10881,14 +11677,16 @@ Retrieves a list of all user profiles created under your API key.
                     }
                     // ... other connected platforms with their details
                 },
-                "username": "your_platform_user_id_1"
+                "username": "your_platform_user_id_1",
+                "display_name": "Acme Corp"
             },
             {
                 "created_at": "Fri, 02 May 2025 21:43:14 GMT",
                 "social_accounts": {
                     "tiktok": "" // Example of a platform added but not yet connected
                 },
-                "username": "your_platform_user_id_2"
+                "username": "your_platform_user_id_2",
+                "display_name": null
             }
         ],
         "success": true
@@ -10901,7 +11699,8 @@ Retrieves a list of all user profiles created under your API key.
         *   `social_accounts`: An object detailing connected social media accounts. Each key is the platform name (e.g., `facebook`, `instagram`, `tiktok`). The value can be an object with details (`username`, `handle`, `display_name`, `social_images`) or an empty string/null if not fully connected. See [Identifying a connected account](#identifying-a-connected-account).
         *   `capabilities`: On the accounts that expose it (today, `tiktok`), the list of optional features that **this particular connection** supports. See [Account capabilities](#account-capabilities).
         *   `reauth_required`: `true` when the connection's token has expired and the account must be reconnected before it can publish.
-        *   `username`: The unique identifier for the profile.
+        *   `username`: The unique identifier for the profile. This is the value you pass as `user` when publishing.
+        *   `display_name`: The profile's label in the dashboard, or `null` when it has none (the dashboard then shows the `username`). Not to be confused with `social_accounts.<platform>.display_name`, which is the connected account's own name.
     *   `success`: Indicates successful retrieval.
 *   **Error Responses:**
     *   `401 Unauthorized`: Invalid or missing API Key.
@@ -11087,7 +11886,8 @@ If the profile is found, the API will return a JSON object with the profile deta
                 },
                 "instagram": null
             },
-        "username": "specific_profile_name"
+        "username": "specific_profile_name",
+        "display_name": "Acme Corp"
     }
 }
 ```
@@ -11102,6 +11902,55 @@ If no profile is found with the specified `username`, the API will return:
     "message": "Profile not found"
 }
 ```
+
+---
+
+### Rename a User Profile {#rename-user-profile}
+
+Changes the name a profile shows in the dashboard. The `username` itself does
+**not** change: it is the `user` value of every API call, and your upload
+history, scheduled posts, analytics and integrations keep pointing at it. Rename
+as often as you like; nothing that already works needs updating.
+
+*   **Method:** `PATCH`
+*   **Endpoint**: `/api/uploadposts/users/{username}`
+*   **Headers:**
+    *   `Authorization: Apikey YOUR_API_KEY`
+    *   `Content-Type: application/json`
+*   **Body Parameters:**
+
+    | Name         | Type           | Required | Description |
+    |--------------|----------------|----------|-------------|
+    | display_name | String or null | Yes      | The new label. Leading and trailing spaces are trimmed. Max 100 characters, no line breaks. An empty string or `null` removes it, and the dashboard shows the `username` again. |
+
+    `display_name` is the only editable field. Sending anything else (including
+    `username`) returns `400` with `error_code: FIELD_NOT_EDITABLE`.
+
+*   **Example:**
+    ```bash
+    curl -X PATCH https://api.upload-post.com/api/uploadposts/users/your_platform_user_id_123 \
+      -H "Authorization: Apikey YOUR_API_KEY" \
+      -H "Content-Type: application/json" \
+      -d '{"display_name": "Acme Corp"}'
+    ```
+*   **Success Response (200 OK):**
+    ```json
+    {
+      "success": true,
+      "profile": {
+        "username": "your_platform_user_id_123",
+        "display_name": "Acme Corp"
+      }
+    }
+    ```
+*   **Error Responses:**
+    *   `400 Bad Request`: Missing `display_name` (`INVALID_REQUEST`), invalid value (`INVALID_DISPLAY_NAME`) or a field that cannot be edited (`FIELD_NOT_EDITABLE`).
+    *   `401 Unauthorized`: Invalid or missing API Key.
+    *   `404 Not Found`: No profile found with the provided `username`.
+
+You can also rename profiles from [Manage Users](https://app.upload-post.com/manage-users)
+in the dashboard (the pencil next to the profile name). Team members with access
+to the account can rename its profiles too.
 
 ---
 
@@ -11139,6 +11988,49 @@ Deletes an existing user profile and its associated data (like social connection
 
 ---
 
+### Disconnect a Social Account {#disconnect-social-account}
+
+Unlinks **one** social platform from a profile, for example to remove a user's Instagram while keeping their TikTok and YouTube connected. The profile itself and its other connections are not touched. To delete the whole profile, use [Delete User Profile](#delete-user-profile) instead.
+
+*   **Endpoint:** `/api/uploadposts/users/social`
+*   **Method:** `DELETE`
+*   **Headers:**
+    *   `Authorization: Apikey YOUR_API_KEY`, or `Authorization: Bearer PROFILE_JWT` with the profile JWT from [Generate JWT URL](#endpoint-generate-jwt-url). A profile JWT only works for the profile it was issued for.
+    *   `Content-Type: application/json`
+*   **Body Parameters:**
+
+    | Name             | Type   | Required | Description |
+    |------------------|--------|----------|-------------|
+    | profile_username | String | Yes      | The profile to disconnect the account from. |
+    | social_platform  | String | Yes      | The platform key as it appears in the profile's `social_accounts` object, e.g. `instagram`, `tiktok`, `facebook`, `youtube`, `linkedin`, `x`. |
+
+*   **Example Request:**
+    ```bash
+    curl -X DELETE https://api.upload-post.com/api/uploadposts/users/social \
+      -H "Authorization: Apikey YOUR_API_KEY" \
+      -H "Content-Type: application/json" \
+      -d '{"profile_username": "user_id_123", "social_platform": "instagram"}'
+    ```
+*   **Success Response (200 OK):**
+    ```json
+    {
+      "success": true,
+      "message": "Social platform instagram disconnected successfully from profile user_id_123"
+    }
+    ```
+    If the platform was already disconnected, the call still returns `200` with `"success": true` and a message saying so, so it is safe to retry.
+*   **What happens:**
+    *   The platform is removed from the profile's `social_accounts`. The stored credentials are deleted only when no other profile of your account still uses the same social account.
+    *   A [`social_account_disconnected`](./webhooks.md) webhook fires with `"reason": "manual_disconnect"` (if you subscribed to that event).
+    *   To connect the platform again, send the user through a new [JWT connect link](#endpoint-generate-jwt-url).
+*   **Error Responses:**
+    *   `400 Bad Request`: Body missing, not JSON, or `profile_username` / `social_platform` missing.
+    *   `401 Unauthorized`: Invalid or missing API key or token.
+    *   `403 Forbidden`: The profile JWT belongs to a different profile than `profile_username`.
+    *   `404 Not Found`: The profile does not exist, or that platform was never connected to it.
+
+---
+
 ## JWT Management
 
 Generate and validate JWTs for the secure social account linking process.
@@ -11165,11 +12057,12 @@ Generates a secure, single-use URL containing a JWT. Your user visits this URL t
     | redirect_button_text | String | No | (Optional) The text to display on the redirect button after linking. Defaults to "Logout connection". |
     | connect_title | String | No | (Optional) Custom title text for the connection page. Defaults to "Connect Social Media Accounts". |
     | connect_description | String | No | (Optional) Custom description text for the connection page. Defaults to "Connect your social media accounts to manage your posts.". |
-    | platforms    | Array   | No       | (Optional) List of platforms to show for connection. Possible values: 'tiktok', 'instagram', 'linkedin', 'youtube', 'facebook', 'x', 'threads', 'google_business'. Defaults to all supported platforms. |
+    | platforms    | Array   | No       | (Optional) List of platforms to show for connection. Possible values: 'tiktok', 'instagram', 'linkedin', 'youtube', 'facebook', 'x', 'threads', 'google_business', 'twitch'. Defaults to all supported platforms except 'twitch', which is read-only (it lists past broadcasts through [Media List](./instagram-media.md#twitch-past-broadcasts) and cannot be published to) and only appears when listed here. |
     | show_calendar | Boolean | No       | (Optional) Whether to show the calendar view on the connection page. Defaults to `true`.         |
     | readonly_calendar | Boolean | No   | (Optional) When `true`, shows only a read-only calendar view. The user cannot edit, delete, or create posts, and cannot connect or disconnect social accounts. Ideal for sharing a content calendar with end clients. Defaults to `false`. |
     | language | String | No | (Optional) Forces the language of the connection page for this profile. Supported values: `en`, `es`, `de`, `fr`, `pt`, `pl`, `tr`. When omitted, the page automatically detects the visitor's browser language and falls back to English. |
     | ui_labels | Object | No | (Optional) Flat object of i18n key → replacement string, to override individual pieces of connect-page UI text. See [Custom UI Labels](#custom-ui-labels). |
+    | connect_theme | String | No | (Optional) Forces the connection page to `light` or `dark` and hides the visitor's theme toggle. `auto` (or `null`) clears it so the page follows the visitor's own preference again. Stored on the profile: omit the key to keep the current value. |
 
 *   **Supported languages:**
 
@@ -11233,7 +12126,7 @@ Generates a secure, single-use URL containing a JWT. Your user visits this URL t
 *   **Calendar Deep Link:** If you want users to land directly on the shared calendar view, replace the path with `/connect/calendar` while keeping the token intact, e.g. `https://app.upload-post.com/connect/calendar?token=GENERATED_JWT_TOKEN`. The page will automatically fall back to `/connect` when the profile has `show_calendar` disabled. When `readonly_calendar` is `true`, the user is automatically redirected to the calendar view regardless of the URL path.
 
 *   **Error Responses:**
-    *   `400 Bad Request`: Missing or invalid `username`, or an invalid `ui_labels` payload (see [Custom UI Labels](#custom-ui-labels)).
+    *   `400 Bad Request`: Missing or invalid `username`, an invalid `ui_labels` payload (see [Custom UI Labels](#custom-ui-labels)), or a `connect_theme` other than `light`, `dark` or `auto`.
     *   `401 Unauthorized`: Invalid or missing API Key.
     *   `403 Forbidden`: Profile exists but is blocked by plan limits (`error_code: PROFILE_BLOCKED`).
     *   `404 Not Found`: No profile found with the provided `username` (`error_code: PROFILE_NOT_FOUND`).
@@ -11316,7 +12209,7 @@ The keys are the **connect page's own translation keys**, not free-form identifi
 
 #### Mobile OAuth Compatibility
 
-When users open the connection page on a mobile device (iOS or Android), the
+When users open the connection page on a mobile device (iPhone, iPad or Android), the
 operating system may intercept OAuth URLs (e.g. `instagram.com`, `accounts.google.com`)
 and open the corresponding native app instead of keeping the flow in the browser.
 Because native apps cannot handle the OAuth authorization URL, the connection fails.
@@ -11324,7 +12217,8 @@ Because native apps cannot handle the OAuth authorization URL, the connection fa
 Upload-Post automatically detects mobile browsers and routes OAuth redirects through
 a secure intermediate page (`/api/uploadposts/oauth/bounce`) that performs the
 redirect via JavaScript. This bypasses Universal Links (iOS) and App Links (Android)
-interception so the OAuth flow stays entirely in the mobile browser.
+interception so the OAuth flow stays entirely in the mobile browser. iPads are
+included even though iPadOS Safari identifies itself as a desktop Mac by default.
 
 **No action is required from API consumers** — the mobile-safe redirect is applied
 automatically when the user accesses the `access_url` on a mobile device.
@@ -11681,7 +12575,7 @@ Use `facebook_media_type=VIDEO` to upload regular videos to a Facebook Page. Nor
 - **Resolution:** Up to 4096x4096 pixels, any aspect ratio
 - **Duration:** Up to 4 hours
 - **File Size:** Up to 10 GB
-- **Thumbnails:** Custom thumbnails are supported via the `thumbnail_url` parameter. See the [Facebook Video Thumbnails API](https://developers.facebook.com/docs/graph-api/reference/video/thumbnails/#Creating).
+- **Thumbnails:** Custom thumbnails are supported for Page videos (`facebook_media_type=VIDEO`) via the `facebook_thumbnail` file or the `thumbnail_url` parameter. See the [Facebook Video Thumbnails API](https://developers.facebook.com/docs/graph-api/reference/video/thumbnails/#Creating).
 
 ## X (Twitter) Video Requirements
 
@@ -11882,7 +12776,7 @@ Every webhook request (account and per-profile) carries these headers:
 | `X-Upload-Post-Signature`   | `sha256=<hex HMAC-SHA256>` — present whenever the account has a `webhook_secret` |
 | `X-Upload-Post-Timestamp`   | Unix time (seconds) when the request was signed |
 | `X-Upload-Post-Event`       | Event name, e.g. `upload_completed` |
-| `X-Upload-Post-Delivery`    | Unique id of this delivery — use it to de-duplicate |
+| `X-Upload-Post-Delivery`    | Unique id of this delivery, for logging and tracing |
 | `User-Agent`                | `Upload-Post-Webhooks/1.0` |
 
 The signature is `HMAC_SHA256(webhook_secret, "<timestamp>.<raw body>")`.
@@ -11957,6 +12851,22 @@ You can subscribe to specific event types using the `webhook_events` object. Set
 | `social_account_connected` | Fired when a social account is connected or reconnected. |
 | `social_account_disconnected` | Fired when a social account is disconnected (manually or automatically). |
 | `social_account_reauth_required` | Fired when a social account requires re-authentication. |
+| `dm_received` | Fired when someone sends a direct message to a connected Instagram account. **Opt-in.** |
+| `comment_received` | Fired when someone comments on a post of a connected Instagram, TikTok or LinkedIn Company Page account (Threads is rolling out, see below). **Opt-in.** |
+
+`dm_received` and `comment_received` are only sent when you list them explicitly in `webhook_events`: leaving `webhook_events` empty does not turn them on, so an existing integration does not start receiving a call for every message. They are delivered only to webhooks, never to Telegram, Slack or WhatsApp.
+
+The first time you subscribe to one of them, Upload-Post asks the network to start sending that account's activity. It is in place within a few seconds of saving your settings. Accounts reconnected later are picked up again automatically.
+
+#### Which networks send them
+
+| Network | `comment_received` | `dm_received` | Notes |
+| :--- | :---: | :---: | :--- |
+| Instagram | Yes | Yes | Professional (Business or Creator) accounts. Comments on posts from private accounts are not reported by Meta. |
+| Threads | Rolling out | No | Replies to your posts. Needs the Threads permission to read replies, which Meta is still reviewing for Upload-Post, so today it works only for accounts connected with that permission. Replies on posts from private accounts are not reported. |
+| TikTok | Yes | No | New comments and replies on public posts. TikTok sends them within about five minutes. If you do not receive them, reconnect the TikTok account. |
+| LinkedIn | Yes | No | Comments on posts of a Company Page the connected member administers. Comments posted as the Page itself are not reported. Personal profiles are not supported by LinkedIn. |
+| Facebook, YouTube, X, Bluesky, Pinterest, Reddit | No | No | These networks do not offer comment notifications we can deliver today. Use [Get Post Comments](./comments) to read them. |
 
 ## Webhook Payloads
 
@@ -11967,7 +12877,9 @@ Sent when an upload process completes (whether successfully or with a failure).
 ```json
 {
   "event": "upload_completed",
+  "request_id": "f7e8d9c0b1a2...",
   "job_id": "a1b2c3d4e5f6...",
+  "external_id": "cms-post-8841",
   "user_email": "user@example.com",
   "profile_username": "your_profile_username",
   "platform": "instagram",
@@ -11990,7 +12902,9 @@ Sent when an upload process completes (whether successfully or with a failure).
 | Field | Type | Description |
 | :--- | :--- | :--- |
 | `event` | `string` | The type of event: `upload_completed`. |
+| `request_id` | `string` | The `request_id` of the upload request that produced this result. Use it to match the event with the [Upload Status](./upload-status) endpoint and with [Upload History](./upload-history). |
 | `job_id` | `string` | The persistent job identifier returned when the post was created or scheduled. Use this to correlate webhook events with your original API requests. Only present when the upload was triggered via the API with a `job_id`. |
+| `external_id` | `string` | Your own identifier for the post, exactly as you sent it when creating the upload (`external_id` field or `X-External-Id` header). Only present when the upload had one. |
 | `user_email` | `string` | The email address of the user who initiated the upload. |
 | `profile_username` | `string` | The username of the profile associated with the upload. |
 | `platform` | `string` | The social platform where the post was uploaded (e.g., `instagram`, `youtube`, `tiktok`). |
@@ -12058,6 +12972,61 @@ Sent when a social account's access token can no longer be refreshed and the use
 }
 ```
 
+### `dm_received`
+
+```json
+{
+  "event": "dm_received",
+  "user_email": "user@example.com",
+  "profile_username": "my-profile",
+  "platform": "instagram",
+  "account_id": "17841461478253980",
+  "sender": { "id": "1234567890123456" },
+  "message": {
+    "id": "aWdfZAG1faXRlbToxOklHTWVzc2FnZAUlEOjE3ODQxND...",
+    "text": "Here is my email: jane@example.com",
+    "attachments": [],
+    "reply_to": null,
+    "quick_reply_payload": null
+  },
+  "timestamp": 1792529472000,
+  "created_at": "2026-10-20T12:00:00.000000"
+}
+```
+
+`sender.id` is the person's Instagram-scoped id: the same `id` you see in the participants of [Get Conversations](./instagram-dms#get-conversations) and the `recipient_id` you pass to send them a DM. `timestamp` is Meta's, in milliseconds. Messages your own account sends are not reported.
+
+### `comment_received`
+
+```json
+{
+  "event": "comment_received",
+  "user_email": "user@example.com",
+  "profile_username": "my-profile",
+  "platform": "instagram",
+  "account_id": "17841461478253980",
+  "comment": {
+    "id": "17900000000000001",
+    "text": "POST",
+    "parent_id": null,
+    "from": { "id": "17841400000000002", "username": "a_follower" }
+  },
+  "post": { "id": "17900000000000003", "media_product_type": "REELS" },
+  "created_at": "2026-10-20T12:00:00.000000"
+}
+```
+
+The same shape is used on every network; `platform` tells you which one. `parent_id` is set when the comment is a reply to another comment. Comments made by the account itself are not reported.
+
+| Field | Instagram | TikTok | Threads | LinkedIn |
+| :--- | :--- | :--- | :--- | :--- |
+| `account_id` | Instagram professional account id | TikTok account id (`open_id`) | Threads user id | Company Page (organization) id |
+| `comment.id` | Comment id (use it with [Reply to Comment](./instagram-comments)) | Comment id | Reply id | Comment URN, `urn:li:comment:(…)` |
+| `comment.from` | `{id, username}` | `{id}`: TikTok's `unique_identifier` for the commenter | `{username}` | `{id}`: the commenter's URN |
+| `comment.url` | — | — | Link to the reply | — |
+| `post.id` | Media id, plus `media_product_type` | Video or photo post id | Id of the post that was replied to | Activity URN of the post, plus its `text` |
+| `timestamp` | — | Milliseconds | ISO 8601 | Milliseconds |
+
 ### Connection Status Event Fields
 
 | Field | Type | Description |
@@ -12073,10 +13042,11 @@ Sent when a social account's access token can no longer be refreshed and the use
 
 ## Usage Notes
 
-- **Idempotency**: While we strive to deliver each notification exactly once, you should handle potential duplicate events based on your own unique identifiers if necessary (though `post_id` or `publish_id` can serve this purpose for successful posts).
-- **Security**: Use HTTPS and [verify the signature](#verifying-signatures) of every delivery. Use `X-Upload-Post-Delivery` to de-duplicate retries.
+- **Single delivery attempt (no redelivery)**: each event is sent once. If your endpoint times out (10 seconds), refuses the connection or answers with a non-`2xx` status, that event is not retried or queued for later. Treat webhooks as a fast path and keep a fallback: poll the [Upload Status](./upload-status) endpoint or [Upload History](./upload-history) to reconcile anything you may have missed.
+- **Idempotency**: handle a possible duplicate event with your own identifiers (for successful posts, `post_id` or `publish_id` serve this purpose). `X-Upload-Post-Delivery` is unique per delivery and is useful for logging and tracing.
+- **Security**: Use HTTPS and [verify the signature](#verifying-signatures) of every delivery.
 - **Delivery pause after repeated failures**: each notification channel (webhook, Telegram, Slack, WhatsApp) has a circuit breaker. After 5 consecutive failed deliveries (timeouts, connection errors, non-2xx responses) the channel is paused for 30 minutes and then retried; one successful delivery resets the counter. Deliveries skipped while paused are not retried later, so keep your endpoint answering `2xx` within 10 seconds and process the payload asynchronously.
-- **Event Filtering**: Use the `webhook_events` field in your notification settings to subscribe only to the events you need. If not specified, all events are enabled by default.
+- **Event Filtering**: Use the `webhook_events` field in your notification settings to subscribe only to the events you need. If not specified, all events are enabled by default, except `dm_received` and `comment_received`, which you always have to list.
 - **Replacing Polling**: If you were previously polling the profile endpoint to check connection status, subscribe to `social_account_connected`, `social_account_disconnected`, and `social_account_reauth_required` events instead.
 
 
@@ -12183,7 +13153,7 @@ Send `is_ai_generated=true` with any upload request (`/api/upload`, `/api/upload
 | Platform | Native field set | Effect |
 |---|---|---|
 | TikTok (video, Direct Post) | `is_aigc` | Video is tagged "Creator labeled as AI-generated" |
-| Instagram (Reels, photos, carousels) | `is_ai_generated` | "AI info" label shown under the account name; for carousels the label applies to the whole post |
+| Instagram (Reels, photos, carousels) | `is_ai_generated` | Meta stores the flag on the post (readable as `is_ai_generated` on the media object) and decides how the "AI info" label is shown: under the account name or only in the post menu; for carousels the label applies to the whole post |
 | YouTube | `containsSyntheticMedia` | Altered/synthetic content disclosure on the video |
 | X (Twitter) | `made_with_ai` | Disclosure that the post contains AI-generated media (media posts only) |
 
@@ -12555,6 +13525,222 @@ For additional help, contact our [support team](mailto:info@upload-post.com).
 
 
 ---
+# Upload-Post CLI
+URL: https://docs.upload-post.com/guides/cli
+
+# Upload-Post CLI
+
+The official command line for [Upload-Post](https://www.upload-post.com). Publish, schedule and track posts on TikTok, Instagram, YouTube, LinkedIn, Facebook, X, Threads, Pinterest, Bluesky, Google Business, Discord, Telegram and more, from your terminal, your scripts or an AI agent.
+
+```bash
+npx @upload-post/cli post video -p my-brand --platforms tiktok,instagram,youtube \
+  -m ./clip.mp4 -t "Launch day" --wait
+```
+
+It is built on the official [`upload-post`](https://www.npmjs.com/package/upload-post) SDK and only uses endpoints documented at [docs.upload-post.com](https://docs.upload-post.com).
+
+## Install
+
+```bash
+# run it without installing
+npx @upload-post/cli --help
+
+# or install the `upload-post` command globally
+npm install -g @upload-post/cli
+upload-post --help
+```
+
+Requires Node.js 18 or newer.
+
+## Authentication
+
+Get an API key at [app.upload-post.com/api-keys](https://app.upload-post.com/api-keys), then:
+
+```bash
+upload-post login            # asks for the key, checks it, saves it
+upload-post whoami           # which account and plan the key belongs to
+```
+
+`login` stores the key in `~/.config/upload-post/config.json` (or `$XDG_CONFIG_HOME/upload-post/config.json`), readable only by you (mode `600`). It can also read the key from stdin: `echo "$KEY" | upload-post login`.
+
+The key is looked up in this order, first match wins:
+
+1. `--api-key <key>`
+2. the `UPLOAD_POST_API_KEY` environment variable
+3. the saved config file
+
+`upload-post logout` deletes the saved key.
+
+## Commands
+
+| Command | What it does |
+| --- | --- |
+| `login` / `logout` | Save or remove your API key |
+| `whoami` | Account email and plan behind the key |
+| `profiles [username]` | Your profiles and the accounts connected to each (and which need reconnecting) |
+| `post video\|photos\|text\|document` | Publish now, schedule, or add to the queue |
+| `status <request_id\|job_id>` | Per-platform result of an upload |
+| `scheduled` | Scheduled and queued posts that have not run yet |
+| `cancel <job_id>` | Cancel a scheduled/queued post (its credits are refunded) |
+| `history` | Past uploads, one row per platform |
+| `analytics <profile>` | Followers, reach, views... per platform |
+| `comments list\|reply` | Read and answer comments (Instagram, Facebook, YouTube, LinkedIn, TikTok, X, Threads, Bluesky) |
+| `dms list\|send` | Instagram direct messages |
+
+Every command has `--help` with examples, e.g. `upload-post post video --help`.
+
+### Publishing
+
+```bash
+# Video to several platforms, wait for the result
+upload-post post video -p my-brand --platforms tiktok,instagram,youtube \
+  -m ./clip.mp4 -t "Launch day" -d "Longer description for YouTube/LinkedIn" --wait
+
+# Photo carousel (local files and URLs can be mixed)
+upload-post post photos -p my-brand --platforms instagram,threads \
+  -m ./1.jpg ./2.jpg https://cdn.example.com/3.jpg -t "Behind the scenes"
+
+# Text post, scheduled in a timezone
+upload-post post text -p my-brand --platforms x,linkedin,threads -t "We just shipped" \
+  --schedule 2026-10-01T09:00:00 --timezone Europe/Madrid
+
+# Next free slot of the profile's queue
+upload-post post text -p my-brand --platforms linkedin -t "Weekly tip" --queue
+
+# LinkedIn document (PDF, PPT, PPTX, DOC, DOCX)
+upload-post post document -p my-brand -m ./deck.pdf -t "Q3 results"
+```
+
+Common options:
+
+| Option | Meaning |
+| --- | --- |
+| `-p, --profile <name>` | Profile to publish from (or `UPLOAD_POST_PROFILE`) |
+| `--platforms <list>` | Comma-separated, e.g. `tiktok,instagram,x`. X is `x` |
+| `-t, --title <text>` | Title / caption. For `text` posts, the text itself |
+| `-d, --description <text>` | Longer text used by LinkedIn, Facebook, YouTube and Pinterest |
+| `-m, --media <paths or URLs>` | The video, photos or document |
+| `--schedule <ISO 8601>` | Publish later (up to 365 days ahead) |
+| `--timezone <IANA>` | Timezone for `--schedule`; UTC by default |
+| `--queue` | Add to the next free queue slot |
+| `--first-comment <text>` | First comment after publishing |
+| `-o, --option key=value` | Any platform-specific API field (repeatable, see below) |
+| `--idempotency-key <key>` | Sending the same key again within 24 h never publishes twice |
+| `-w, --wait` | Block until every platform has a final result |
+| `--timeout <seconds>` | Limit for `--wait` (default 900) |
+| `--dry-run` | Print the exact request, send nothing |
+
+Reddit is temporarily unavailable in Upload-Post (the API answers `503 reddit_unavailable`), so the CLI refuses it up front.
+
+#### Platform-specific options
+
+Everything platform-specific goes through `--option`, with the **API field name exactly as written in the docs** ([video](https://docs.upload-post.com/api/upload-video), [photos](https://docs.upload-post.com/api/upload-photo), [text](https://docs.upload-post.com/api/upload-text), [document](https://docs.upload-post.com/api/upload-document)). Repeat it for several fields; repeat a `[]` field for arrays. Prefix a value with `@` to send a local file.
+
+```bash
+upload-post post video -p my-brand --platforms tiktok,youtube,instagram -m ./clip.mp4 -t "Demo" \
+  --option privacy_level=SELF_ONLY \
+  --option privacyStatus=unlisted \
+  --option tags[]=demo --option tags[]=launch \
+  --option media_type=REELS \
+  --option tiktok_title="Short caption for TikTok" \
+  --option thumbnail=@./thumb.jpg
+```
+
+Field names are taken as-is, so they follow the docs even where they are camelCase (YouTube's `privacyStatus`, `categoryId`...). Check what will be sent with `--dry-run` before publishing.
+
+### Tracking
+
+```bash
+upload-post status 1a2b3c4d5e            # request_id from an upload
+upload-post status 1a2b3c4d5e --wait     # keep polling until it is final
+upload-post scheduled -p my-brand
+upload-post cancel a1b2c3d4e5f6
+upload-post history --limit 20 --status failed
+```
+
+Uploads run asynchronously. Without `--wait`, `post` returns as soon as Upload-Post accepts the post and prints its `request_id`. Scheduled and queued posts return a `job_id` instead.
+
+### Analytics, comments, DMs
+
+```bash
+upload-post analytics my-brand                       # every connected platform
+upload-post analytics my-brand --platforms instagram,tiktok --json
+
+upload-post comments list -p my-brand --platform youtube --post-id dQw4w9WgXcQ
+upload-post comments reply -p my-brand --platform instagram --comment-id 1789 --message "Thanks!"
+upload-post comments reply -p my-brand --platform instagram --comment-id 1789 --message "Check your DMs" --private
+
+upload-post dms list -p my-brand
+upload-post dms send -p my-brand --recipient-id 17841400123456789 --message "Hi!"
+```
+
+## For AI agents
+
+The CLI is designed to be driven by agents such as Claude Code, Codex or Cursor, as well as by CI jobs.
+
+- **Always pass `--json`.** stdout then carries exactly one JSON document, for success and for errors alike. Progress messages go to stderr.
+- **Pass `--wait` when you publish**, so the command returns only when every platform has a final result, with the post URLs:
+
+  ```bash
+  upload-post post video -p my-brand --platforms tiktok,instagram -m ./clip.mp4 -t "Hi" --wait --json
+  ```
+
+  ```json
+  {
+    "success": true,
+    "request_id": "1a2b3c4d5e",
+    "job_id": null,
+    "upload": { "success": true, "request_id": "1a2b3c4d5e", "total_platforms": 2 },
+    "status": {
+      "status": "completed",
+      "completed": 2,
+      "total": 2,
+      "results": [
+        { "platform": "tiktok", "success": true, "post_url": "https://www.tiktok.com/@brand/video/..." },
+        { "platform": "instagram", "success": true, "post_url": "https://www.instagram.com/reel/..." }
+      ]
+    }
+  }
+  ```
+
+- **Branch on the exit code**, not on text:
+
+  | Code | Meaning |
+  | --- | --- |
+  | 0 | Success |
+  | 1 | The API returned an error, or could not be reached |
+  | 2 | Invalid command line (unknown flag, missing option, bad value) |
+  | 3 | No API key, or the key was rejected (HTTP 401) |
+  | 4 | The post finished but at least one platform failed |
+  | 5 | `--wait` timed out; the upload keeps running, check it with `status` |
+
+- **Errors** keep the API's own `message`, plus the HTTP status and the full response:
+
+  ```json
+  { "success": false, "error": { "message": "Invalid API key", "code": "http_401", "exit_code": 3, "status": 401, "response": { "success": false, "message": "Invalid API key" } } }
+  ```
+
+- **Retrying is safe with `--idempotency-key`.** If a publish times out, rerun it with the same key instead of posting twice.
+- **Use `--dry-run`** to show a user exactly what will be published before doing it.
+- Authenticate with `UPLOAD_POST_API_KEY` in the environment rather than `--api-key`, so the key does not end up in shell history or logs. Set `UPLOAD_POST_PROFILE` to skip `--profile`.
+- Start with `upload-post profiles --json` to find profile names and the platforms connected to each. An account with `reauth_required: true` has to be reconnected in the dashboard before it can publish.
+
+## Environment variables
+
+| Variable | Purpose |
+| --- | --- |
+| `UPLOAD_POST_API_KEY` | API key |
+| `UPLOAD_POST_PROFILE` | Default profile for `post`, `comments` and `dms` |
+| `UPLOAD_POST_BASE_URL` | API base URL (default `https://api.upload-post.com/api`) |
+| `XDG_CONFIG_HOME` | Where the config directory lives (default `~/.config`) |
+
+## Links
+
+- npm: [@upload-post/cli](https://www.npmjs.com/package/@upload-post/cli)
+- Source: [github.com/Upload-Post/upload-post-cli](https://github.com/Upload-Post/upload-post-cli)
+
+
+---
 # Connecting Accounts
 URL: https://docs.upload-post.com/guides/connecting-accounts
 
@@ -12722,6 +13908,130 @@ Text only (`platform[]=listmonk`). `listmonk_title` sets the campaign subject; t
 
 
 ---
+# Use Upload-Post with CrewAI
+URL: https://docs.upload-post.com/guides/crewai
+
+# Use Upload-Post with CrewAI
+
+[CrewAI](https://docs.crewai.com) agents can use tools from remote MCP servers.
+Connect them to the hosted [Upload-Post MCP server](./mcp-server-integration.md)
+and your crew can publish, schedule and analyze posts on TikTok, Instagram,
+YouTube, LinkedIn, Facebook, X, Threads, Pinterest, Bluesky and more, with nearly
+60 tools.
+
+- **Endpoint:** `https://mcp.upload-post.com/mcp` (Streamable HTTP)
+- **Auth:** `Authorization: ApiKey <UPLOAD_POST_API_KEY>`
+
+## Installation
+
+```bash
+pip install crewai 'crewai-tools[mcp]'
+```
+
+## API key
+
+Generate a key in the [Upload-Post dashboard](https://app.upload-post.com) under
+**API Keys**, connect your social accounts to a profile, then export it together
+with the key for your LLM provider:
+
+```bash
+export UPLOAD_POST_API_KEY="your-upload-post-api-key"
+export OPENAI_API_KEY="your-openai-api-key"
+```
+
+## Example: `mcps` on the agent
+
+The simplest option is to declare the server on the agent. CrewAI connects,
+loads the tools and closes the connection for you.
+
+```python
+import os
+
+from crewai import Agent, Crew, Task
+from crewai.mcp import MCPServerHTTP
+
+social_manager = Agent(
+    role="Social media manager",
+    goal="Publish posts through Upload-Post and confirm they went live",
+    backstory=(
+        "You manage social accounts with Upload-Post. You always call list_users "
+        "first to find the profile, and after an upload you poll get_status with "
+        "the returned request_id until it finishes."
+    ),
+    mcps=[
+        MCPServerHTTP(
+            url="https://mcp.upload-post.com/mcp",
+            headers={"Authorization": f"ApiKey {os.environ['UPLOAD_POST_API_KEY']}"},
+            streamable=True,
+            cache_tools_list=True,
+        ),
+    ],
+)
+
+publish = Task(
+    description=(
+        "List my Upload-Post profiles, then post 'Hello from CrewAI!' to X and "
+        "LinkedIn from the first profile."
+    ),
+    expected_output="The profile used, the request_id and the final status per platform.",
+    agent=social_manager,
+)
+
+result = Crew(agents=[social_manager], tasks=[publish]).kickoff()
+print(result)
+```
+
+## Example: `MCPServerAdapter`
+
+If you want to manage the connection yourself, or reuse the same tools across
+several agents, use `MCPServerAdapter` from `crewai-tools` as a context manager:
+
+```python
+import os
+
+from crewai import Agent, Crew, Task
+from crewai_tools import MCPServerAdapter
+
+server_params = {
+    "url": "https://mcp.upload-post.com/mcp",
+    "transport": "streamable-http",
+    "headers": {"Authorization": f"ApiKey {os.environ['UPLOAD_POST_API_KEY']}"},
+}
+
+with MCPServerAdapter(server_params, connect_timeout=60) as upload_post_tools:
+    publisher = Agent(
+        role="Video publisher",
+        goal="Publish videos to short-form platforms",
+        backstory="You publish videos with Upload-Post and verify them with get_status.",
+        tools=upload_post_tools,
+    )
+    task = Task(
+        description=(
+            "Publish https://example.com/launch.mp4 to TikTok and Instagram from my "
+            "first Upload-Post profile with the caption 'We just launched!'."
+        ),
+        expected_output="The request_id and the final status per platform.",
+        agent=publisher,
+    )
+    print(Crew(agents=[publisher], tasks=[task]).kickoff())
+```
+
+## Uploads are asynchronous
+
+`upload_video`, `upload_photos` and `upload_text` return a `request_id` right
+away while the post is delivered to each platform in the background. The agent
+should call `get_status` with that `request_id` until it reports success or
+failure. Scheduled or queued posts return a `job_id` instead: check them with
+`get_job_status` or `list_scheduled`. See [Async uploads](./async-uploads.md).
+
+## Links
+
+- [Upload-Post MCP server guide](./mcp-server-integration.md): auth modes, full tool list, upload parameters
+- [CrewAI: MCP servers as tools](https://docs.crewai.com/en/mcp/overview)
+- [Upload-Post API reference](../api/reference.md)
+
+
+---
 # API Error Handling: Upload Endpoints
 URL: https://docs.upload-post.com/guides/error-handling
 
@@ -12811,6 +14121,629 @@ Here are common error status codes and their meanings:
 
 
 ---
+# GitHub Action
+URL: https://docs.upload-post.com/guides/github-action
+
+# GitHub Action
+
+Publish or schedule social media posts from a GitHub workflow with [Upload-Post](https://www.upload-post.com).
+One step posts to **TikTok, Instagram, YouTube, LinkedIn, Facebook, X, Threads, Pinterest, Bluesky,
+Discord, Telegram and Google Business Profile**.
+
+Typical uses:
+
+- announce a new release on X, LinkedIn and Bluesky
+- publish a video as soon as it is pushed to a folder of the repository
+- schedule posts from a workflow form or from a file kept in the repository
+
+Built on the official [`upload-post`](https://www.npmjs.com/package/upload-post) SDK.
+
+## Setup
+
+1. Create an account at [upload-post.com](https://www.upload-post.com), create a **profile** and connect
+   your social accounts to it in [Manage Users](https://app.upload-post.com/manage-users).
+   The profile name is what you pass as `profile`.
+2. Create an API key in [API Keys](https://app.upload-post.com/api-keys).
+3. In your repository, go to **Settings → Secrets and variables → Actions → New repository secret**,
+   name it `UPLOAD_POST_API_KEY` and paste the key. Or with the GitHub CLI:
+
+   ```bash
+   gh secret set UPLOAD_POST_API_KEY
+   ```
+
+Never write the key in the workflow file. The action masks it in the logs.
+
+## Examples
+
+### Announce a release
+
+```yaml
+name: Announce release
+on:
+  release:
+    types: [published]
+
+permissions:
+  contents: read
+
+jobs:
+  announce:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: Upload-Post/upload-post-action@v1
+        with:
+          api-key: ${{ secrets.UPLOAD_POST_API_KEY }}
+          profile: my-brand
+          platforms: x, linkedin, bluesky, threads
+          text: |
+            ${{ github.event.repository.name }} ${{ github.event.release.tag_name }} is out!
+            ${{ github.event.release.html_url }}
+```
+
+### Publish a new video pushed to a folder
+
+Runs when a video lands in `videos/`, uploads the file from the repository and waits for the post URLs.
+
+```yaml
+name: Publish new video
+on:
+  push:
+    branches: [main]
+    paths: ['videos/**.mp4']
+
+permissions:
+  contents: read
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 2
+          lfs: true   # if your videos are stored with Git LFS
+
+      - name: Find the video added by this push
+        id: video
+        run: |
+          file=$(git diff --name-only --diff-filter=A HEAD~1 HEAD -- 'videos/*.mp4' | head -n 1)
+          echo "path=$file" >> "$GITHUB_OUTPUT"
+
+      - uses: Upload-Post/upload-post-action@v1
+        if: steps.video.outputs.path != ''
+        id: post
+        with:
+          api-key: ${{ secrets.UPLOAD_POST_API_KEY }}
+          profile: my-brand
+          type: video
+          platforms: tiktok, instagram, youtube
+          media: ${{ steps.video.outputs.path }}
+          text: ${{ github.event.head_commit.message }}
+          wait: true
+          extra: |
+            {"privacyStatus": "public", "youtube_title": "New video"}
+
+      - run: echo '${{ steps.post.outputs.post-urls }}'
+```
+
+### Schedule a post by hand
+
+```yaml
+name: Schedule a post
+on:
+  workflow_dispatch:
+    inputs:
+      text:
+        description: Post text
+        required: true
+      when:
+        description: Publish at (ISO-8601, e.g. 2026-12-31T18:00:00)
+        required: true
+      platforms:
+        description: Platforms
+        default: x, linkedin
+
+permissions:
+  contents: read
+
+jobs:
+  schedule:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: Upload-Post/upload-post-action@v1
+        id: post
+        with:
+          api-key: ${{ secrets.UPLOAD_POST_API_KEY }}
+          profile: my-brand
+          platforms: ${{ inputs.platforms }}
+          text: ${{ inputs.text }}
+          scheduled-date: ${{ inputs.when }}
+          timezone: Europe/Madrid
+
+      - run: echo "Scheduled as job ${{ steps.post.outputs.job-id }}"
+```
+
+### Schedule posts from a file in the repository
+
+Keep a `social/posts.json` in the repository and schedule every entry when it changes:
+
+```json
+[
+  { "text": "Webinar tomorrow at 17:00 CET", "platforms": "x,linkedin", "date": "2026-11-03T09:00:00" },
+  { "text": "Webinar starts in one hour", "platforms": "x,bluesky", "date": "2026-11-04T16:00:00" }
+]
+```
+
+```yaml
+name: Schedule posts from file
+on:
+  push:
+    branches: [main]
+    paths: ['social/posts.json']
+
+permissions:
+  contents: read
+
+jobs:
+  read:
+    runs-on: ubuntu-latest
+    outputs:
+      posts: ${{ steps.read.outputs.posts }}
+    steps:
+      - uses: actions/checkout@v7
+      - id: read
+        run: echo "posts=$(jq -c . social/posts.json)" >> "$GITHUB_OUTPUT"
+
+  schedule:
+    needs: read
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        post: ${{ fromJSON(needs.read.outputs.posts) }}
+    steps:
+      - uses: Upload-Post/upload-post-action@v1
+        with:
+          api-key: ${{ secrets.UPLOAD_POST_API_KEY }}
+          profile: my-brand
+          platforms: ${{ matrix.post.platforms }}
+          text: ${{ matrix.post.text }}
+          scheduled-date: ${{ matrix.post.date }}
+          timezone: Europe/Madrid
+```
+
+Each run schedules every entry again, so remove the posts that are already scheduled from the file
+(or list them in [Scheduled Posts](https://docs.upload-post.com/api/schedule-posts)).
+
+### Photos, documents and the queue
+
+```yaml
+      # Carousel from repository files and a URL
+      - uses: Upload-Post/upload-post-action@v1
+        with:
+          api-key: ${{ secrets.UPLOAD_POST_API_KEY }}
+          profile: my-brand
+          type: photos
+          platforms: instagram, threads, bluesky
+          text: Behind the scenes
+          media: |
+            images/1.jpg
+            images/2.jpg
+            https://cdn.example.com/3.jpg
+
+      # A PDF on LinkedIn, in the next free slot of the queue
+      - uses: Upload-Post/upload-post-action@v1
+        with:
+          api-key: ${{ secrets.UPLOAD_POST_API_KEY }}
+          profile: my-brand
+          type: document
+          text: Our 2026 report
+          media: reports/2026.pdf
+          add-to-queue: true
+```
+
+## Inputs
+
+| Input | Required | Default | Description |
+|---|---|---|---|
+| `api-key` | yes | | Upload-Post API key. Pass it from a secret: `${{ secrets.UPLOAD_POST_API_KEY }}`. |
+| `profile` | yes | | Upload-Post profile whose connected accounts publish the post. |
+| `platforms` | yes, except `document` | | Comma-separated: `tiktok`, `instagram`, `youtube`, `linkedin`, `facebook`, `x`, `threads`, `pinterest`, `bluesky`, `discord`, `telegram`, `google_business`. `document` defaults to `linkedin`. |
+| `type` | no | `text` | `text`, `video`, `photos` or `document`. |
+| `text` | for `text` and `document` | | Post text / caption (the API's `title`). |
+| `title` | no | | Alias of `text`. |
+| `media` | for `video`, `photos`, `document` | | Public URLs or paths relative to the repository root (local files are uploaded). Separate with commas or new lines. One item for `video` and `document`. |
+| `scheduled-date` | no | | ISO-8601 date/time to publish at. Omit to publish now. |
+| `timezone` | no | UTC | IANA timezone for `scheduled-date`, e.g. `America/New_York`. |
+| `add-to-queue` | no | `false` | Use the next free slot of the profile's [queue](https://docs.upload-post.com/api/queue-system). Not combinable with `scheduled-date`. |
+| `first-comment` | no | | Comment posted right after publishing (Instagram, Facebook, Threads, Bluesky, X, YouTube, LinkedIn, TikTok). |
+| `wait` | no | `false` | Wait until every platform has finished and fill `post-urls`. Ignored for scheduled and queued posts. |
+| `wait-timeout` | no | `900` | Seconds to wait when `wait` is `true`. |
+| `extra` | no | | JSON object with more parameters from the API reference (see below). |
+
+Which platforms accept which type: text posts go to LinkedIn, X, Facebook, Threads, Bluesky, Discord,
+Telegram and Google Business; photos to every platform except YouTube; documents to LinkedIn only.
+
+### `extra`
+
+Any documented parameter of the endpoint behind the chosen `type`, with the name used in the API reference:
+[video](https://docs.upload-post.com/api/upload-video), [photos](https://docs.upload-post.com/api/upload-photo),
+[text](https://docs.upload-post.com/api/upload-text), [document](https://docs.upload-post.com/api/upload-document).
+Unknown names are rejected before anything is sent, so a typo fails the step instead of being ignored.
+Values can be strings, numbers, booleans, arrays or objects. For file parameters such as `thumbnail`,
+a repository path is uploaded as a file.
+
+Example for a `video` post:
+
+```yaml
+          extra: |
+            {
+              "facebook_page_id": "123456789",
+              "pinterest_board_id": "987654321",
+              "target_linkedin_page_id": "107579166",
+              "privacyStatus": "unlisted",
+              "privacy_level": "SELF_ONLY",
+              "x_title": "Shorter text just for X",
+              "external_id": "release-${{ github.event.release.tag_name }}"
+            }
+```
+
+## Outputs
+
+| Output | Description |
+|---|---|
+| `request-id` | `request_id` of an immediate post. Check it later with [Upload Status](https://docs.upload-post.com/api/upload-status). |
+| `job-id` | `job_id` of a scheduled or queued post. |
+| `status` | `pending` (accepted, not waited for), `scheduled`, `completed` or `failed`. With `wait` and a timeout, the last status seen. |
+| `post-urls` | JSON object of post URLs by platform, e.g. `{"x":"https://x.com/..."}`. Filled when the result is known (`wait: true`). |
+
+With `wait: true` the step also writes a job summary with the result of every platform.
+
+## Errors
+
+The step fails with the message returned by the API, for example an invalid key, a platform the plan does
+not include (the message links to the upgrade page) or the monthly limit being reached. With `wait: true`
+it also fails when a platform fails, and names the platforms that were already published so a re-run
+does not post twice there. Platforms the profile has no account for are reported as skipped and do not
+fail the step.
+
+Immediate posts are processed in the background by Upload-Post, so without `wait` the step finishes as
+soon as the post is accepted.
+
+## Links
+
+- [API reference](https://docs.upload-post.com/api/reference)
+- [Upload Status](https://docs.upload-post.com/api/upload-status)
+- [Scheduled posts](https://docs.upload-post.com/api/schedule-posts)
+- [Profiles and connected accounts](https://docs.upload-post.com/api/user-profiles)
+- [Pricing](https://www.upload-post.com/pricing)
+
+## Links
+
+- Source: [github.com/Upload-Post/upload-post-action](https://github.com/Upload-Post/upload-post-action)
+
+
+---
+# Use Upload-Post with Google ADK
+URL: https://docs.upload-post.com/guides/google-adk
+
+# Use Upload-Post with Google ADK
+
+Google's [Agent Development Kit (ADK)](https://adk.dev) loads MCP tools through
+`McpToolset`. Connect it to the hosted
+[Upload-Post MCP server](./mcp-server-integration.md) and your agent gets nearly
+60 tools to publish, schedule and analyze posts on TikTok, Instagram, YouTube,
+LinkedIn, Facebook, X, Threads, Pinterest, Bluesky and more.
+
+- **Endpoint:** `https://mcp.upload-post.com/mcp` (Streamable HTTP)
+- **Auth:** `Authorization: ApiKey <UPLOAD_POST_API_KEY>`
+
+## Installation
+
+```bash
+pip install "google-adk[mcp]"
+```
+
+## API key
+
+Generate a key in the [Upload-Post dashboard](https://app.upload-post.com) under
+**API Keys**, connect your social accounts to a profile, then export it together
+with your Gemini key:
+
+```bash
+export UPLOAD_POST_API_KEY="your-upload-post-api-key"
+export GOOGLE_API_KEY="your-gemini-api-key"
+```
+
+## Example
+
+Create an agent package (`social_agent/__init__.py` containing
+`from . import agent`, and `social_agent/agent.py`):
+
+```python
+# social_agent/agent.py
+import os
+
+from google.adk.agents import LlmAgent
+from google.adk.tools.mcp_tool import McpToolset
+from google.adk.tools.mcp_tool.mcp_session_manager import StreamableHTTPConnectionParams
+
+root_agent = LlmAgent(
+    model="gemini-flash-latest",
+    name="social_media_manager",
+    instruction=(
+        "You publish social media posts through Upload-Post. Call list_users first "
+        "to find the profile and its connected accounts. After an upload, poll "
+        "get_status with the returned request_id until it finishes."
+    ),
+    tools=[
+        McpToolset(
+            connection_params=StreamableHTTPConnectionParams(
+                url="https://mcp.upload-post.com/mcp",
+                headers={"Authorization": f"ApiKey {os.environ['UPLOAD_POST_API_KEY']}"},
+                timeout=30,
+            ),
+            # Optional: expose only the tools this agent needs.
+            tool_filter=[
+                "list_users",
+                "upload_text",
+                "upload_video",
+                "upload_photos",
+                "get_status",
+                "list_scheduled",
+            ],
+        )
+    ],
+)
+```
+
+Run it from the parent directory with the dev UI or the CLI:
+
+```bash
+adk web      # then pick social_media_manager in the browser
+adk run social_agent
+```
+
+Try a prompt such as: *"List my Upload-Post profiles, then post 'Hello from
+Google ADK!' to X and LinkedIn from the first profile and tell me the final
+status."*
+
+ADK recommends defining `McpToolset` synchronously in `agent.py`, as above, for
+agents you deploy.
+
+## Uploads are asynchronous
+
+`upload_video`, `upload_photos` and `upload_text` return a `request_id` right
+away while the post is delivered to each platform in the background. The agent
+should call `get_status` with that `request_id` until it reports success or
+failure. Scheduled or queued posts return a `job_id` instead: check them with
+`get_job_status` or `list_scheduled`. See [Async uploads](./async-uploads.md).
+
+## Links
+
+- [Upload-Post MCP server guide](./mcp-server-integration.md): auth modes, full tool list, upload parameters
+- [Google ADK: MCP tools](https://adk.dev/tools-custom/mcp-tools/)
+- [Upload-Post API reference](../api/reference.md)
+
+
+---
+# LangChain
+URL: https://docs.upload-post.com/guides/langchain
+
+# LangChain
+
+LangChain tools for [Upload-Post](https://www.upload-post.com): let an agent
+publish, schedule and track social media posts on **TikTok, Instagram, YouTube,
+LinkedIn, Facebook, X, Threads, Pinterest, Bluesky, Discord, Telegram,
+Google Business** and more, with a single API.
+
+Built on the official [`upload-post`](https://pypi.org/project/upload-post/)
+Python SDK.
+
+## Installation
+
+```bash
+pip install -U langchain-upload-post
+```
+
+## Credentials
+
+Create an account at [upload-post.com](https://www.upload-post.com), connect
+your social accounts to a profile, and generate an API key in the
+[dashboard](https://app.upload-post.com). Then set:
+
+```bash
+export UPLOAD_POST_API_KEY="your-api-key"
+export UPLOAD_POST_PROFILE="my-profile"   # optional: default profile to post from
+```
+
+Both values can also be passed explicitly:
+`UploadPostToolkit(api_key="...", profile="my-profile")`.
+
+## Tools
+
+| Tool | Name | What it does |
+| --- | --- | --- |
+| `UploadPostVideo` | `upload_post_video` | Publish or schedule a video from a public URL |
+| `UploadPostPhotos` | `upload_post_photos` | Publish or schedule one or more photos / a carousel from public URLs |
+| `UploadPostText` | `upload_post_text` | Publish or schedule a text post |
+| `UploadPostStatus` | `upload_post_status` | Status of an upload by `request_id` or `job_id` |
+| `UploadPostScheduledPosts` | `upload_post_scheduled_posts` | List scheduled posts |
+| `UploadPostHistory` | `upload_post_history` | Upload history, filterable by platform, status, profile and date |
+| `UploadPostListProfiles` | `upload_post_list_profiles` | Profiles and their connected social accounts |
+| `UploadPostAnalytics` | `upload_post_analytics` | Account analytics per platform |
+
+`UploadPostToolkit` returns all of them sharing one API client.
+`UploadPostToolkit(read_only=True)` returns only the five tools that never
+publish anything.
+
+## Use with an agent
+
+```python
+# pip install -U langchain-upload-post "langchain[anthropic]"
+from langchain.agents import create_agent
+
+from langchain_upload_post import UploadPostToolkit
+
+tools = UploadPostToolkit(profile="my-profile").get_tools()
+
+agent = create_agent(
+    model="anthropic:claude-sonnet-4-6",
+    tools=tools,
+    system_prompt=(
+        "You manage social media through Upload-Post. Check the connected "
+        "accounts before publishing and confirm the platforms with the user."
+    ),
+)
+
+result = agent.invoke(
+    {
+        "messages": [
+            {
+                "role": "user",
+                "content": (
+                    "Post https://example.com/launch.mp4 to TikTok and Instagram "
+                    "tomorrow at 18:00 Madrid time with the caption "
+                    "'We just launched!' and then show me my scheduled posts."
+                ),
+            }
+        ]
+    }
+)
+print(result["messages"][-1].content)
+```
+
+## Use a tool directly
+
+```python
+from langchain_upload_post import UploadPostText, UploadPostStatus
+
+text = UploadPostText(profile="my-profile")
+print(text.invoke({"text": "Hello from LangChain!", "platforms": ["x", "linkedin"]}))
+
+status = UploadPostStatus()
+print(status.invoke({"request_id": "..."}))
+```
+
+Every tool returns the API response as a JSON string. API errors are returned
+to the model as the tool result (instead of raising) so the agent can react to
+them.
+
+### Platform-specific options
+
+The publish tools expose the common fields (caption, description, schedule,
+queue, first comment). Any other field documented in the
+[Upload-Post API reference](https://docs.upload-post.com/api/reference) can be
+passed through `platform_options`:
+
+```python
+from langchain_upload_post import UploadPostVideo
+
+UploadPostVideo(profile="my-profile").invoke(
+    {
+        "video": "https://example.com/clip.mp4",
+        "platforms": ["youtube", "tiktok"],
+        "title": "Behind the scenes",
+        "platform_options": {
+            "privacyStatus": "unlisted",       # YouTube
+            "tags": ["bts", "making-of"],      # YouTube
+            "privacy_level": "SELF_ONLY",      # TikTok
+            "tiktok_title": "BTS #makingof",   # per-platform caption
+        },
+    }
+)
+```
+
+### Local files (off by default)
+
+By default the publish tools only accept **public http(s) URLs** for media: a
+local path is rejected with an error the model can read. This stops a model
+(or a prompt injection) from uploading arbitrary files from the machine the
+agent runs on.
+
+If you run the agent in a trusted, single-user environment and want it to
+publish files from disk, turn local paths on explicitly:
+
+```python
+UploadPostToolkit(allow_local_files=True)
+# or per tool / per wrapper:
+UploadPostVideo(allow_local_files=True)
+UploadPostAPIWrapper(allow_local_files=True)
+```
+
+## Use the hosted MCP server (LangChain and LangGraph)
+
+Instead of the toolkit above you can load the hosted
+[Upload-Post MCP server](./mcp-server-integration.md) with
+[`langchain-mcp-adapters`](https://github.com/langchain-ai/langchain-mcp-adapters).
+You get every tool the server exposes (nearly 60: comments, DMs, analytics,
+queue, FFmpeg and more), not only the eight in the toolkit. The tools are
+regular LangChain tools, so they work with `create_agent` and inside any
+LangGraph graph.
+
+```bash
+pip install -U langchain-mcp-adapters "langchain[anthropic]"
+```
+
+```python
+import asyncio
+import os
+
+from langchain.agents import create_agent
+from langchain_mcp_adapters.client import MultiServerMCPClient
+
+async def main() -> None:
+    client = MultiServerMCPClient(
+        {
+            "upload_post": {
+                "transport": "http",  # Streamable HTTP ("streamable_http" also works)
+                "url": "https://mcp.upload-post.com/mcp",
+                "headers": {
+                    "Authorization": f"ApiKey {os.environ['UPLOAD_POST_API_KEY']}"
+                },
+            }
+        }
+    )
+    tools = await client.get_tools()
+
+    agent = create_agent(
+        model="anthropic:claude-sonnet-4-6",
+        tools=tools,
+        system_prompt=(
+            "You publish social media posts through Upload-Post. Call list_users "
+            "first to find the profile. After an upload, poll get_status with the "
+            "returned request_id until it finishes."
+        ),
+    )
+    result = await agent.ainvoke(
+        {
+            "messages": [
+                {
+                    "role": "user",
+                    "content": (
+                        "List my Upload-Post profiles, then post 'Hello from "
+                        "LangGraph!' to X and LinkedIn from the first profile."
+                    ),
+                }
+            ]
+        }
+    )
+    print(result["messages"][-1].content)
+
+asyncio.run(main())
+```
+
+MCP tools are async-only, so call the agent with `ainvoke` / `astream`.
+Uploads are asynchronous: `upload_*` tools return a `request_id` that the agent
+checks with `get_status` (see [Async uploads](./async-uploads.md)).
+
+## Links
+
+- Package: [langchain-upload-post on PyPI](https://pypi.org/project/langchain-upload-post/)
+- Source: [github.com/Upload-Post/langchain-upload-post](https://github.com/Upload-Post/langchain-upload-post)
+- Other agent frameworks: see [AI agent frameworks](./mcp-server-integration.md#use-it-from-an-agent-framework).
+
+
+---
 # Limit of uploads
 URL: https://docs.upload-post.com/guides/limit-of-uploads
 
@@ -12832,7 +14765,7 @@ Recommended and enforced daily caps
 | Instagram          |                       50 |
 | TikTok             |                       15 |
 | LinkedIn           |                      150 |
-| YouTube            |                       10 |
+| YouTube            |                       30 |
 | Facebook           |                       25 |
 | X (Twitter)        |              See per-plan table below |
 | Threads            |                       50 |
@@ -12877,6 +14810,96 @@ What else the verifier checks
 - Duplicate/similar content within 48h (per account/network) to reduce spam risk and shadow bans.
 - Mention limits to avoid spammy behavior (e.g., excessive mentions or repeating the same handle too frequently).
 - Media and content sanity checks evolve over time to align with network guidelines.
+
+
+---
+# Use Upload-Post with LlamaIndex
+URL: https://docs.upload-post.com/guides/llamaindex
+
+# Use Upload-Post with LlamaIndex
+
+[LlamaIndex](https://developers.llamaindex.ai) turns MCP server tools into
+regular LlamaIndex tools with the `llama-index-tools-mcp` package. Point it at
+the hosted [Upload-Post MCP server](./mcp-server-integration.md) and your agent
+gets nearly 60 tools to publish, schedule and analyze posts on TikTok,
+Instagram, YouTube, LinkedIn, Facebook, X, Threads, Pinterest, Bluesky and more.
+
+- **Endpoint:** `https://mcp.upload-post.com/mcp` (Streamable HTTP)
+- **Auth:** `Authorization: ApiKey <UPLOAD_POST_API_KEY>`
+
+## Installation
+
+```bash
+pip install llama-index-tools-mcp llama-index-llms-openai
+```
+
+## API key
+
+Generate a key in the [Upload-Post dashboard](https://app.upload-post.com) under
+**API Keys**, connect your social accounts to a profile, then export it together
+with the key for your LLM provider:
+
+```bash
+export UPLOAD_POST_API_KEY="your-upload-post-api-key"
+export OPENAI_API_KEY="your-openai-api-key"
+```
+
+## Example
+
+```python
+import asyncio
+import os
+
+from llama_index.core.agent.workflow import FunctionAgent
+from llama_index.llms.openai import OpenAI
+from llama_index.tools.mcp import BasicMCPClient, McpToolSpec
+
+async def main() -> None:
+    client = BasicMCPClient(
+        "https://mcp.upload-post.com/mcp",
+        headers={"Authorization": f"ApiKey {os.environ['UPLOAD_POST_API_KEY']}"},
+    )
+    tool_spec = McpToolSpec(
+        client=client,
+        # Optional: expose only the tools this agent needs.
+        allowed_tools=["list_users", "upload_text", "upload_video", "get_status"],
+    )
+    tools = await tool_spec.to_tool_list_async()
+
+    agent = FunctionAgent(
+        tools=tools,
+        llm=OpenAI(model="gpt-4.1"),
+        system_prompt=(
+            "You publish social media posts through Upload-Post. Call list_users "
+            "first to find the profile and its connected accounts. After an upload, "
+            "poll get_status with the returned request_id until it finishes."
+        ),
+    )
+
+    response = await agent.run(
+        "List my Upload-Post profiles, then post 'Hello from LlamaIndex!' to X and "
+        "LinkedIn from the first profile and tell me the final status."
+    )
+    print(response)
+
+asyncio.run(main())
+```
+
+Drop `allowed_tools` to load every tool the server exposes.
+
+## Uploads are asynchronous
+
+`upload_video`, `upload_photos` and `upload_text` return a `request_id` right
+away while the post is delivered to each platform in the background. The agent
+should call `get_status` with that `request_id` until it reports success or
+failure. Scheduled or queued posts return a `job_id` instead: check them with
+`get_job_status` or `list_scheduled`. See [Async uploads](./async-uploads.md).
+
+## Links
+
+- [Upload-Post MCP server guide](./mcp-server-integration.md): auth modes, full tool list, upload parameters
+- [LlamaIndex: using MCP tools](https://developers.llamaindex.ai/python/framework/module_guides/mcp/llamaindex_mcp/)
+- [Upload-Post API reference](../api/reference.md)
 
 
 ---
@@ -12971,6 +14994,99 @@ For additional help with your Make integration, contact our [support team](mailt
 
 
 ---
+# Use Upload-Post with Mastra
+URL: https://docs.upload-post.com/guides/mastra
+
+# Use Upload-Post with Mastra
+
+[Mastra](https://mastra.ai) connects TypeScript agents to MCP servers through
+`MCPClient`. Point it at the hosted
+[Upload-Post MCP server](./mcp-server-integration.md) and your agent gets nearly
+60 tools to publish, schedule and analyze posts on TikTok, Instagram, YouTube,
+LinkedIn, Facebook, X, Threads, Pinterest, Bluesky and more.
+
+- **Endpoint:** `https://mcp.upload-post.com/mcp` (Streamable HTTP)
+- **Auth:** `Authorization: ApiKey <UPLOAD_POST_API_KEY>`
+
+## Installation
+
+```bash
+npm install @mastra/core @mastra/mcp
+```
+
+## API key
+
+Generate a key in the [Upload-Post dashboard](https://app.upload-post.com) under
+**API Keys**, connect your social accounts to a profile, then add it to your
+`.env` together with the key for your model provider:
+
+```bash
+UPLOAD_POST_API_KEY=your-upload-post-api-key
+OPENAI_API_KEY=your-openai-api-key
+```
+
+## Example
+
+```ts
+
+const mcp = new MCPClient({
+  id: 'upload-post',
+  servers: {
+    uploadPost: {
+      url: new URL('https://mcp.upload-post.com/mcp'),
+      requestInit: {
+        headers: {
+          Authorization: `ApiKey ${process.env.UPLOAD_POST_API_KEY}`,
+        },
+      },
+    },
+  },
+});
+
+const agent = new Agent({
+  id: 'social-media-manager',
+  name: 'Social media manager',
+  instructions:
+    'You publish social media posts through Upload-Post. Call list_users first to ' +
+    'find the profile and its connected accounts. After an upload, poll get_status ' +
+    'with the returned request_id until it finishes.',
+  model: 'openai/gpt-4.1',
+  tools: await mcp.listTools(),
+});
+
+const result = await agent.generate(
+  "List my Upload-Post profiles, then post 'Hello from Mastra!' to X and LinkedIn " +
+    'from the first profile and tell me the final status.',
+);
+console.log(result.text);
+
+await mcp.disconnect();
+```
+
+`listTools()` namespaces each tool with the server name (for example
+`uploadPost_upload_text`), so it never collides with tools from other servers.
+
+If each request should run with a different Upload-Post key (for example, one
+key per end customer), build the client per request and pass the tools as
+toolsets instead: `agent.generate(prompt, { toolsets: await mcp.listToolsets() })`.
+
+## Uploads are asynchronous
+
+`upload_video`, `upload_photos` and `upload_text` return a `request_id` right
+away while the post is delivered to each platform in the background. The agent
+should call `get_status` with that `request_id` until it reports success or
+failure. Scheduled or queued posts return a `job_id` instead: check them with
+`get_job_status` or `list_scheduled`. See [Async uploads](./async-uploads.md).
+
+## Links
+
+- [Upload-Post MCP server guide](./mcp-server-integration.md): auth modes, full tool list, upload parameters
+- [Mastra: MCPClient reference](https://mastra.ai/reference/tools/mcp-client)
+- Using the Vercel AI SDK directly? See [Vercel AI SDK](./vercel-ai-sdk.md).
+- [Upload-Post API reference](../api/reference.md)
+
+
+---
 # MCP Server (ChatGPT / Claude / Cursor)
 URL: https://docs.upload-post.com/guides/mcp-server-integration
 
@@ -12978,7 +15094,7 @@ URL: https://docs.upload-post.com/guides/mcp-server-integration
 
 Upload-Post ships an official **Model Context Protocol (MCP)** server. Connect it to ChatGPT, claude.ai, Claude Desktop, Claude Code, Cursor, or any other MCP-compatible AI agent and your assistant can publish, schedule, analyze and manage social media on your behalf — without writing any code.
 
-The server exposes **50 tools** across the public Upload-Post API, OAuth connectors, media staging, and the hosted Upload Studio.
+The server exposes **nearly 60 tools** across the public Upload-Post API, OAuth connectors, media staging, and the hosted Upload Studio.
 
 - **Hosted endpoint:** `https://mcp.upload-post.com/mcp`
 - **Source:** [github.com/Upload-Post/upload-post-mcp](https://github.com/Upload-Post/upload-post-mcp) (MIT)
@@ -12997,7 +15113,7 @@ Authorization: ApiKey YOUR_UPLOAD_POST_API_KEY
 
 `Authorization: Bearer YOUR_UPLOAD_POST_API_KEY` is also accepted, for clients that only allow Bearer tokens.
 
-### 2. OAuth 2.1 (claude.ai Custom Connectors, ChatGPT, any "Add via URL" client)
+### 2. OAuth 2.1 (the official Claude connector, the ChatGPT plugin, any "Add via URL" client)
 
 Clients that don't accept custom headers can connect via the standard OAuth flow — no API key copying required. The server implements:
 
@@ -13017,53 +15133,84 @@ You can view and revoke active OAuth connectors at any time from **Connected App
 2. Open the **API Keys** section.
 3. Generate a new key and copy it.
 
-## Connect claude.ai (Custom Connector)
+## Connect Claude (official connector)
 
-Go to **Settings → Connectors → Add custom connector** in claude.ai and paste:
+Upload-Post is an official connector in Claude's connector directory, available in claude.ai, Claude Desktop and Claude Cowork:
+
+1. Open [Upload-Post in the Claude directory](https://claude.ai/directory/upload-post), or in Claude go to **Customize → Connectors**, browse the directory and search for *Upload-Post*.
+2. Click **Connect** and sign in with your Upload-Post account (OAuth).
+
+There is no URL to paste. On Team and Enterprise, an owner may need to allow the connector first in **Organization settings**.
+
+<details>
+<summary>Add it manually as a custom connector</summary>
+
+In claude.ai or Claude Desktop, open **Customize → Connectors**, click **+ Add**, then **Add custom connector**, paste this URL and click **Continue**:
 
 ```
 https://mcp.upload-post.com/mcp
 ```
 
-claude.ai will:
+Custom connectors work on every Claude plan, and the Free plan allows one. On Team and Enterprise, an owner adds the connector first in **Organization settings**.
+
+</details>
+
+Either way, Claude will:
 
 1. Discover the OAuth metadata at `/.well-known/oauth-protected-resource`.
 2. Dynamically register itself via `/register` (no manual client ID needed).
 3. Open `app.upload-post.com/oauth/authorize` in a popup so you can log in and approve.
 4. Exchange the returned authorization code for an access token, and store it.
 
-That's it — 50 tools become available inside claude.ai with zero local configuration. Revoke any time from **Connected Apps**.
+That's it: the Upload-Post tools become available inside Claude with zero local configuration. Revoke any time from **Connected Apps**.
+
+In Claude Code, add the server with your API key ([see below](#connect-claude-desktop--claude-code--cursor)) or install the official Upload-Post plugin from the Claude directory.
 
 ## Connect ChatGPT
 
-Upload-Post is a reviewed app in the **ChatGPT app directory**, so the fastest path is to add it from ChatGPT itself:
+Upload-Post is a plugin reviewed by OpenAI, listed in ChatGPT's **Plugins** (formerly Apps), so the fastest path is to install it from ChatGPT itself:
 
-1. Open the [Upload-Post app in ChatGPT](https://chatgpt.com/plugins/plugin_asdk_app_6a1fed02ff5c8191b4060c5807221f26) — or search for *Upload-Post* under **Apps**.
-2. Click **Connect** and sign in with your Upload-Post account (OAuth).
+1. Open the [Upload-Post plugin in ChatGPT](https://chatgpt.com/plugins/plugin_asdk_app_6a1fed02ff5c8191b4060c5807221f26), or search for *Upload-Post* in **Plugins**.
+2. Click **Install**, then **Connect**, and sign in with your Upload-Post account (OAuth).
 
-No Developer mode and no URL to paste. After approval, ChatGPT can call the Upload-Post tools and open the Upload Studio component for browser-based media uploads.
+There is no URL to paste. After approval, ChatGPT can call the Upload-Post tools and open the Upload Studio component for browser-based media uploads. OpenAI decides which plugins each plan, workspace and region can use; in a Business or Enterprise workspace an admin may need to allow it first.
 
 <details>
-<summary>Add it manually as a custom MCP connector</summary>
+<summary>Add it manually as a custom MCP server</summary>
 
-You can still wire the server up by hand — useful for workspaces where the directory listing is not available:
+You can also add the server by hand as a custom plugin. Custom MCP servers get full access, including write actions, on Business, Enterprise and Edu workspaces, on the web:
 
-1. In ChatGPT on the web, enable **Developer mode** under **Settings → Apps → Advanced settings** (Plus, Pro, Business, Enterprise or Edu).
-2. In **Apps**, click **Create app** and paste the hosted endpoint:
+1. In ChatGPT on the web, open **Plugins** and click **+**.
+2. Choose **Add custom MCP server** and paste the hosted endpoint:
 
 ```
 https://mcp.upload-post.com/mcp
 ```
 
-3. Set **Authentication** to **OAuth** and authorize.
+3. Set **Authentication** to **OAuth**, tick **I understand and want to continue**, click **Create as a plugin** and authorize.
 
 </details>
 
-Either way ChatGPT uses the same OAuth flow as claude.ai.
+Either way ChatGPT uses the same OAuth flow as Claude.
+
+### OpenAI dots
+
+A dot, OpenAI's always-on agent in ChatGPT, uses the plugins you install and connect. Install Upload-Post as above, then open your dot's profile, go to **Customize → Plugins**, select Upload-Post and review its permissions: permission to read data does not include permission to post. In **Customize → Custom rules**, a rule set to **Ask before taking action** makes the dot ask before it publishes. Dots are included with ChatGPT Pro (outside the EEA, Switzerland and the UK) and Business Premium, and Enterprise and Edu workspaces can enable a beta.
 
 :::note Upload Studio is ChatGPT-only
 The Studio widget is built on the ChatGPT Apps SDK, so the server only advertises `open_upload_studio` to ChatGPT. In claude.ai, Claude Desktop, Claude Code, Cursor and other clients the tool is hidden. To publish a file from your computer there, give the assistant a public HTTPS URL of the file, or upload it from the [dashboard](https://app.upload-post.com). Clients that can run HTTP requests themselves (Claude Code, Cursor, scripts) can also stage the file with `create_media_upload` → PUT → `complete_media_upload` and pass the returned `media_url` to `upload_video`.
 :::
+
+## Connect Perplexity Computer
+
+In Perplexity, open **Plugins** in the sidebar (or **Customize → Connectors** if you don't see Plugins yet), then **Add custom → Connector → Add MCP connector** and choose **Remote**:
+
+- **Name:** Upload-Post
+- **MCP Server URL:** `https://mcp.upload-post.com/mcp`
+- **Transport:** Streamable HTTP
+- **Authentication:** OAuth, or API key with your Upload-Post API key
+
+Tick the acknowledgement box and click **Add**, then click the Upload-Post card to sign in. On Enterprise, an admin has to allow members to add custom connectors.
 
 ## Connect Claude Desktop / Claude Code / Cursor
 
@@ -13082,7 +15229,14 @@ Add the following entry to your MCP config (`~/.claude/mcp.json`, `~/.cursor/mcp
 }
 ```
 
-Restart your client. You should see 50 `upload-post` tools become available.
+Restart your client. You should see the `upload-post` tools become available.
+
+In Claude Code you can register it with one command instead:
+
+```bash
+claude mcp add --transport http upload-post https://mcp.upload-post.com/mcp \
+  --header "Authorization: ApiKey YOUR_UPLOAD_POST_API_KEY"
+```
 
 ## What the agent can do
 
@@ -13102,6 +15256,25 @@ Restart your client. You should see 50 `upload-post` tools become available.
 | Studio        | `open_upload_studio` (ChatGPT only) |
 
 Async uploads return a `request_id`; the agent polls `get_status` until `success: true`.
+
+## Use it from an agent framework
+
+Agent frameworks connect to the same hosted endpoint over Streamable HTTP and
+send the API key in the `Authorization: ApiKey <key>` header. Each guide has
+installation steps and a runnable example that lists your profiles and
+publishes a post.
+
+| Framework | Language | Connects with | Guide |
+|-----------|----------|---------------|-------|
+| OpenAI Agents SDK | Python, TypeScript | `MCPServerStreamableHttp`, `HostedMCPTool` | [OpenAI Agents SDK](./openai-agents-sdk.md) |
+| CrewAI | Python | `MCPServerHTTP` in `mcps=`, `MCPServerAdapter` | [CrewAI](./crewai.md) |
+| Mastra | TypeScript | `MCPClient` | [Mastra](./mastra.md) |
+| Google ADK | Python | `McpToolset` + `StreamableHTTPConnectionParams` | [Google ADK](./google-adk.md) |
+| Pydantic AI | Python | `MCPToolset` | [Pydantic AI](./pydantic-ai.md) |
+| LlamaIndex | Python | `BasicMCPClient` + `McpToolSpec` | [LlamaIndex](./llamaindex.md) |
+| smolagents | Python | `MCPClient` | [smolagents](./smolagents.md) |
+| LangChain / LangGraph | Python | `MultiServerMCPClient` (`langchain-mcp-adapters`) | [LangChain](./langchain.md#use-the-hosted-mcp-server-langchain-and-langgraph) |
+| Vercel AI SDK | TypeScript | Native tools package `@upload-post/ai-sdk` | [Vercel AI SDK](./vercel-ai-sdk.md) |
 
 ## Upload tool parameters
 
@@ -13276,19 +15449,32 @@ Hosted AI clients do not reliably hand local file paths to MCP tools. Upload-Pos
 
 The staging object is not the durable source of truth. The normal Upload-Post upload/scheduler flow downloads the temporary URL and stores the media in the existing durable storage path before publishing or scheduling. This keeps the existing `/api/upload` behavior unchanged.
 
-Staged objects expire after 24 hours whether they were used or not. Clients can also call `delete_media_upload` to remove an unused object earlier.
+Staged objects expire after 24 hours whether they were used or not. Once the upload call that used a staged file returns, the media is already copied to durable storage, so clients can call `delete_media_upload` right away to clean up. It is optional: completed files don't count towards the in-progress limit below.
 
 ### Media staging limits
 
-These limits are separate from normal social upload quotas and protect only the temporary browser-to-R2 ingest path.
+These limits are separate from normal social upload quotas and apply only to the temporary browser-to-R2 staging path. Publishing from a public URL, or uploading the file directly to `/api/upload`, `/api/upload_photos` and the other upload endpoints, is not affected.
 
-| Plan | Uploads / month | Max file size | Monthly ingest | Pending uploads |
-|------|-----------------|---------------|----------------|-----------------|
-| Free / default | 10 | 250 MB | 2 GB | 3 |
-| Basic / Premium | 100 | 500 MB | 25 GB | 10 |
-| Professional / Pro | 500 | 1 GB | 100 GB | 50 |
-| Advanced | 2,000 | 2 GB | 500 GB | 200 |
-| Business | 10,000 | 5 GB | 2 TB | 1,000 |
+| Plan | Staged files / month | Max file size | Monthly staging volume | Uploads in progress at once |
+|------|----------------------|---------------|------------------------|-----------------------------|
+| Free / default | 20 | 250 MB | 2 GB | 3 |
+| Basic / Premium | 1,000 | 500 MB | 25 GB | 10 |
+| Professional / Pro | 5,000 | 1 GB | 100 GB | 50 |
+| Advanced | 20,000 | 2 GB | 500 GB | 200 |
+| Business | 100,000 | 5 GB | 2 TB | 1,000 |
+
+What each limit counts:
+
+- **Uploads in progress at once**: uploads created with `create_media_upload` that have not been completed with `complete_media_upload` yet. Completed files never hold a slot, so you can stage and publish a 10-image carousel and immediately stage the next one. An unfinished upload stops holding its slot when its signed `PUT` URL expires, 15 minutes after it was created, or as soon as you call `delete_media_upload`.
+- **Staged files / month** and **Monthly staging volume**: every file completed this calendar month (UTC), including files you already deleted or that expired. Abandoned uploads that were never completed and files rejected on completion don't count. Both reset on the 1st of the month.
+
+When a limit is hit, `create_media_upload` returns `429` with an `error_code` and a message that says what to do:
+
+| `error_code` | Meaning | Extra fields |
+|--------------|---------|--------------|
+| `STAGING_UPLOADS_IN_PROGRESS` | Too many uploads created but not completed. Complete or delete them, or wait for the oldest one's `PUT` URL to expire. | `in_progress`, `pending_limit`, `next_slot_at`, `retry_after_seconds` and a `Retry-After` header |
+| `STAGING_MONTHLY_FILES_LIMIT` | Monthly staged file count reached. | `usage`, `limits`, `resets_at` |
+| `STAGING_MONTHLY_BYTES_LIMIT` | Monthly staging volume reached. | `usage`, `limits`, `resets_at` |
 
 ## Production deployment notes
 
@@ -13355,7 +15541,7 @@ For single-user setups (no hosted server), you can run the MCP locally via `npx`
 }
 ```
 
-Both modes expose the same 50 tools.
+Both modes expose the same tools.
 
 ## Need assistance?
 
@@ -13369,6 +15555,10 @@ URL: https://docs.upload-post.com/guides/n8n-integration
 # n8n Integration
 
 Upload-Post provides seamless integration with n8n for automated video publishing workflows. This guide walks you through connecting your Upload-Post account with n8n.
+
+:::tip
+Upload-Post also has a verified n8n community node, `n8n-nodes-upload-post`. Search for "Upload-Post" in the n8n nodes panel, or install it from **Settings → Community Nodes**. The steps below use the HTTP Request node, which works the same way against the API.
+:::
 
 ## Getting Started with Upload-Post
 
@@ -13548,6 +15738,244 @@ This workflow is available as a template: [View template on n8n.io](https://n8n.
 ## Need Assistance?
 
 For additional help with your n8n integration, contact our [support team](mailto:info@upload-post.com).
+
+
+---
+# Use Upload-Post with the OpenAI Agents SDK
+URL: https://docs.upload-post.com/guides/openai-agents-sdk
+
+# Use Upload-Post with the OpenAI Agents SDK
+
+The [OpenAI Agents SDK](https://openai.github.io/openai-agents-python/) can load
+tools from any remote MCP server. Point it at the hosted
+[Upload-Post MCP server](./mcp-server-integration.md) and your agent gets nearly
+60 tools to publish, schedule and analyze posts on TikTok, Instagram, YouTube,
+LinkedIn, Facebook, X, Threads, Pinterest, Bluesky and more.
+
+- **Endpoint:** `https://mcp.upload-post.com/mcp` (Streamable HTTP)
+- **Auth:** `Authorization: ApiKey <UPLOAD_POST_API_KEY>`
+
+The SDK offers two ways to use it:
+
+| Option | Where tool calls run | Use it when |
+| --- | --- | --- |
+| `MCPServerStreamableHttp` | Your process connects to the MCP server | Any model provider, full control over the connection |
+| `HostedMCPTool` | OpenAI's Responses API calls the server | You use OpenAI Responses models and want fewer round trips |
+
+## Installation
+
+```bash
+pip install openai-agents
+```
+
+## API key
+
+Generate a key in the [Upload-Post dashboard](https://app.upload-post.com) under
+**API Keys**, connect your social accounts to a profile, then export it:
+
+```bash
+export UPLOAD_POST_API_KEY="your-upload-post-api-key"
+export OPENAI_API_KEY="your-openai-api-key"
+```
+
+## Example: Streamable HTTP server
+
+```python
+import asyncio
+import os
+
+from agents import Agent, Runner
+from agents.mcp import MCPServerStreamableHttp
+
+async def main() -> None:
+    async with MCPServerStreamableHttp(
+        name="Upload-Post",
+        params={
+            "url": "https://mcp.upload-post.com/mcp",
+            "headers": {"Authorization": f"ApiKey {os.environ['UPLOAD_POST_API_KEY']}"},
+            "timeout": 30,
+        },
+        cache_tools_list=True,
+        max_retry_attempts=3,
+    ) as upload_post:
+        agent = Agent(
+            name="Social media manager",
+            instructions=(
+                "You publish social media posts through Upload-Post. Call list_users "
+                "first to find the profile and its connected accounts. After an upload, "
+                "poll get_status with the returned request_id until it finishes."
+            ),
+            mcp_servers=[upload_post],
+        )
+        result = await Runner.run(
+            agent,
+            "List my Upload-Post profiles, then post 'Hello from the OpenAI Agents SDK!' "
+            "to X and LinkedIn from the first profile and tell me the final status.",
+        )
+        print(result.final_output)
+
+asyncio.run(main())
+```
+
+To expose only a subset of tools, pass a filter:
+
+```python
+from agents.mcp import create_static_tool_filter
+
+MCPServerStreamableHttp(
+    name="Upload-Post",
+    params={...},
+    tool_filter=create_static_tool_filter(
+        allowed_tool_names=["list_users", "upload_text", "upload_video", "get_status"]
+    ),
+)
+```
+
+## Example: hosted MCP tool
+
+With `HostedMCPTool` the OpenAI Responses API connects to Upload-Post for you.
+The API key travels in the `headers` field of the tool configuration.
+
+```python
+import asyncio
+import os
+
+from agents import Agent, HostedMCPTool, Runner
+
+async def main() -> None:
+    agent = Agent(
+        name="Social media manager",
+        instructions="Publish posts through Upload-Post and check their status with get_status.",
+        tools=[
+            HostedMCPTool(
+                tool_config={
+                    "type": "mcp",
+                    "server_label": "upload_post",
+                    "server_url": "https://mcp.upload-post.com/mcp",
+                    "headers": {"Authorization": f"ApiKey {os.environ['UPLOAD_POST_API_KEY']}"},
+                    "require_approval": "never",
+                }
+            )
+        ],
+    )
+    result = await Runner.run(
+        agent,
+        "Publish the video https://example.com/launch.mp4 to TikTok and Instagram "
+        "from my first Upload-Post profile with the caption 'We just launched!'.",
+    )
+    print(result.final_output)
+
+asyncio.run(main())
+```
+
+Set `"require_approval": "always"` if you want a human to confirm each tool call
+before anything is published.
+
+## TypeScript
+
+The JavaScript SDK (`npm install @openai/agents`) has the same two options.
+`MCPServerStreamableHttp` takes the header through `requestInit`:
+
+```ts
+
+const uploadPost = new MCPServerStreamableHttp({
+  name: 'Upload-Post',
+  url: 'https://mcp.upload-post.com/mcp',
+  requestInit: {
+    headers: { Authorization: `ApiKey ${process.env.UPLOAD_POST_API_KEY}` },
+  },
+});
+
+const agent = new Agent({
+  name: 'Social media manager',
+  instructions: 'Publish posts through Upload-Post and check their status with get_status.',
+  mcpServers: [uploadPost],
+});
+
+try {
+  await uploadPost.connect();
+  const result = await run(
+    agent,
+    "List my Upload-Post profiles and post 'Hello from the Agents SDK!' to X from the first one.",
+  );
+  console.log(result.finalOutput);
+} finally {
+  await uploadPost.close();
+}
+```
+
+For the hosted variant use `hostedMcpTool({ serverLabel: 'upload_post', serverUrl: 'https://mcp.upload-post.com/mcp', headers: { Authorization: 'ApiKey ...' } })`.
+
+## Uploads are asynchronous
+
+`upload_video`, `upload_photos` and `upload_text` return a `request_id` right
+away while the post is delivered to each platform in the background. The agent
+should call `get_status` with that `request_id` until it reports success or
+failure. Scheduled or queued posts return a `job_id` instead: check them with
+`get_job_status` or `list_scheduled`. See [Async uploads](./async-uploads.md).
+
+## Links
+
+- [Upload-Post MCP server guide](./mcp-server-integration.md): auth modes, full tool list, upload parameters
+- [OpenAI Agents SDK: MCP](https://openai.github.io/openai-agents-python/mcp/) (Python) and [MCP guide](https://openai.github.io/openai-agents-js/guides/mcp/) (TypeScript)
+- [Upload-Post API reference](../api/reference.md)
+
+
+---
+# OpenStory
+URL: https://docs.upload-post.com/guides/openstory
+
+# OpenStory
+
+[OpenStory](https://openstory.so) is an open-source AI film studio for making five-minute films with consistent characters. It has Upload-Post built in: once your team adds an Upload-Post API key, a **Publish to social…** option appears in the Download menu and sends your rendered cut to every connected platform in one step.
+
+Supported platforms: **TikTok, Instagram, YouTube, Facebook, LinkedIn, X, Threads and Bluesky**.
+
+## Setup
+
+1. **Create an Upload-Post account** at [app.upload-post.com](https://app.upload-post.com/register). The free plan is enough to try it.
+2. **Create a profile and connect your accounts** on the [Manage Users](https://app.upload-post.com/manage-users) page. See [Connecting accounts](./connecting-accounts.md) if a platform asks for extra steps.
+3. **Copy your API key** from the [API Keys](https://app.upload-post.com/api-keys) page.
+4. **Add it to OpenStory** under **Settings → API Keys → Publishing**. The key is stored for your team and validated when you save it.
+
+Teams without a key see no publishing option at all, so nothing changes until you add one.
+
+## Publish a film
+
+1. Render your film. The publish option is enabled once the current cut has a finished render.
+2. Open the **Download** menu (toolbar or theatre view) and choose **Publish to social…**.
+3. Pick the Upload-Post **profile**. Only the platforms connected to that profile are listed.
+4. Write a **caption** and, optionally, a **description**. The caption limit adapts to the strictest platform you selected (for example 280 characters when X is included).
+5. Choose visibility: YouTube defaults to **private**; TikTok uses your account default unless you pick **Only me**.
+6. **Review** exactly what will be posted, then click **Publish**.
+
+The dialog then follows each platform and shows a link to the post, **skipped** for a platform with no connected account, or the platform's error message.
+
+## How it behaves
+
+| Behavior | Details |
+| :-- | :-- |
+| No duplicates | Each publish has a deterministic request id sent as an [idempotency key](../api/upload-video.md). Double clicks, retries and reopened dialogs resume the existing post instead of sending a new one. |
+| Unconfirmed posts | If Upload-Post doesn't confirm a submission (timeout, dropped connection, 5xx), the dialog keeps checking the same request and never offers to publish again. |
+| AI labels | OpenStory films are AI-generated, so posts are sent with `is_ai_generated`. See [AI content labeling](./ai-content-labeling.md). |
+| Async upload | OpenStory passes the render by URL with `async_upload=true`; Upload-Post fetches the MP4 itself. Track it in your [upload history](https://app.upload-post.com/dashboard) or with the [status endpoint](../api/upload-status.md). |
+
+## Self-hosting OpenStory
+
+Upload-Post downloads the render from its URL, so that URL must be reachable from the internet. On a self-hosted instance, serve renders from public storage or a CDN. A render that only exists on `localhost` is refused with a clear message before anything is sent.
+
+## Troubleshooting
+
+- **"Publish to social…" is missing**: add the key under **Settings → API Keys → Publishing**, then reload.
+- **The option is disabled**: the current cut has no finished render yet.
+- **A platform is not listed**: connect it to the selected profile on [Manage Users](https://app.upload-post.com/manage-users).
+- **A platform failed**: the error comes from the platform. Common cases are covered in [Error handling](./error-handling.md).
+
+## Learn more
+
+- [OpenStory on GitHub](https://github.com/openstory-so/openstory)
+- [Upload-Post + OpenStory](https://www.upload-post.com/openstory-integration/)
+- [Upload video API](../api/upload-video.md)
 
 
 ---
@@ -14199,6 +16627,99 @@ Full list in the [Upload Video reference](../api/upload-video.md#youtube):
 
 
 ---
+# Use Upload-Post with Pydantic AI
+URL: https://docs.upload-post.com/guides/pydantic-ai
+
+# Use Upload-Post with Pydantic AI
+
+[Pydantic AI](https://pydantic.dev/docs/ai/) agents use MCP servers as
+toolsets. Register the hosted
+[Upload-Post MCP server](./mcp-server-integration.md) and your agent gets nearly
+60 tools to publish, schedule and analyze posts on TikTok, Instagram, YouTube,
+LinkedIn, Facebook, X, Threads, Pinterest, Bluesky and more.
+
+- **Endpoint:** `https://mcp.upload-post.com/mcp` (Streamable HTTP)
+- **Auth:** `Authorization: ApiKey <UPLOAD_POST_API_KEY>`
+
+## Installation
+
+```bash
+pip install "pydantic-ai-slim[mcp,openai]"
+```
+
+(or `pip install pydantic-ai` for every optional group).
+
+## API key
+
+Generate a key in the [Upload-Post dashboard](https://app.upload-post.com) under
+**API Keys**, connect your social accounts to a profile, then export it together
+with the key for your model provider:
+
+```bash
+export UPLOAD_POST_API_KEY="your-upload-post-api-key"
+export OPENAI_API_KEY="your-openai-api-key"
+```
+
+## Example
+
+```python
+import asyncio
+import os
+
+from pydantic_ai import Agent
+from pydantic_ai.mcp import MCPToolset
+
+upload_post = MCPToolset(
+    "https://mcp.upload-post.com/mcp",
+    headers={"Authorization": f"ApiKey {os.environ['UPLOAD_POST_API_KEY']}"},
+)
+
+agent = Agent(
+    "openai:gpt-5.2",
+    toolsets=[upload_post],
+    instructions=(
+        "You publish social media posts through Upload-Post. Call list_users first "
+        "to find the profile and its connected accounts. After an upload, poll "
+        "get_status with the returned request_id until it finishes."
+    ),
+)
+
+async def main() -> None:
+    async with agent:  # opens the MCP connection once for the whole block
+        result = await agent.run(
+            "List my Upload-Post profiles, then post 'Hello from Pydantic AI!' to X "
+            "and LinkedIn from the first profile and tell me the final status."
+        )
+        print(result.output)
+
+asyncio.run(main())
+```
+
+If you also connect other MCP servers, prefix the tool names to avoid clashes:
+`MCPToolset(...).prefixed("upload_post")`.
+
+:::note Pydantic AI v1
+`MCPToolset` is the Pydantic AI v2 API. On v1 the equivalent class is
+`MCPServerStreamableHTTP` from `pydantic_ai.mcp`, which takes the same `url` and
+`headers` arguments.
+:::
+
+## Uploads are asynchronous
+
+`upload_video`, `upload_photos` and `upload_text` return a `request_id` right
+away while the post is delivered to each platform in the background. The agent
+should call `get_status` with that `request_id` until it reports success or
+failure. Scheduled or queued posts return a `job_id` instead: check them with
+`get_job_status` or `list_scheduled`. See [Async uploads](./async-uploads.md).
+
+## Links
+
+- [Upload-Post MCP server guide](./mcp-server-integration.md): auth modes, full tool list, upload parameters
+- [Pydantic AI: MCP client](https://pydantic.dev/docs/ai/mcp/client/)
+- [Upload-Post API reference](../api/reference.md)
+
+
+---
 # Rate Limits & Polling Best Practices
 URL: https://docs.upload-post.com/guides/rate-limits
 
@@ -14225,13 +16746,14 @@ The per-minute window depends on your plan, and grows with the number of profile
 | Plan | Requests / minute | Requests / 10 minutes |
 |------|------------------|-----------------------|
 | Free | 60 | 300 |
+| Basic | 60 | 300 |
 | Professional | 100 | 500 |
 | Advanced | 200 | 1,000 |
 | Business | 500 | 2,500 |
 
 Example: an Advanced account with 100 profiles gets 200 + 100 × 2 = **400 requests/min**. Hard ceiling: 1,000 requests/min and 5,000 requests/10 min. Requests made from the dashboard (web session) use a separate, higher allowance.
 
-The exact limit that applies to your key is always in the `X-RateLimit-Limit` header of every response. The first request after a long idle period may report the Free tier while the API resolves your plan; the following requests apply your tier.
+The exact limit that applies to your key is always in the `X-RateLimit-Limit` header of every response. The first request after a long idle period may report the Free/Basic tier while the API resolves your plan; the following requests apply your tier.
 
 ## Upload Status Polling
 
@@ -14271,6 +16793,17 @@ The status endpoint uses internal caching. Here is how often the status value is
 
 **Key takeaway:** Polling faster than every 5 seconds for non-terminal states is unnecessary — the cache refreshes every 2–3 seconds. For terminal states (`completed`/`failed`), the result is cached for 5 minutes, so subsequent polls are fast.
 
+### Read Caches (comments and post analytics)
+
+Other read endpoints that would otherwise call the social platform on every request are cached per account and query string. Only successful responses are cached:
+
+| Endpoint | Cache TTL | Notes |
+|----------|-----------|-------|
+| [`GET /api/uploadposts/comments`](../api/comments#list-comments) | 60 seconds | Cleared when the same account creates, deletes or moderates a comment through Upload-Post, so your own writes show up at once. On X, the mentions page behind it is also kept 120 seconds per X account. |
+| [`GET /api/uploadposts/post-analytics?platform_post_id=`](../api/get-analytics#get-apiuploadpostspost-analyticsplatform_post_id) | 5 minutes | X posts older than 7 days are refreshed from X at most once a week. |
+
+Polling these faster than their TTL returns the same response and only spends your rate limit.
+
 ### Alternative: Use Webhooks
 
 Instead of polling, configure a [webhook](../api/webhooks) to receive a `POST` notification when the upload completes. This is more efficient for high-volume integrations:
@@ -14292,6 +16825,9 @@ The API prevents duplicate uploads using idempotency keys and rate limiting:
 
 - **Same content to same platform**: If you submit an identical upload (same user, platform, and content hash) within a short window, the API returns the existing request instead of creating a duplicate.
 - **Idempotency-Key header**: Send a unique `Idempotency-Key` or `X-Idempotency-Key` header to ensure exactly-once processing, even across retries.
+  - The key is scoped to your account and the upload type (video, photo or text) and lasts 24 hours from the first request.
+  - Resending the same key returns the original job (`idempotent_replay`), even if the body changed.
+  - If two requests with the same key arrive at the same time, only one creates the upload. The other waits briefly for it and, if the first request is still being processed, gets `409` with code `IDEMPOTENCY_KEY_IN_USE`. Retry it after a few seconds and it returns the original job.
 
 ### Daily Upload Caps (per platform per account)
 
@@ -14302,15 +16838,32 @@ Each social account has a daily hard cap based on platform limits. Exceeding the
 | Instagram | 50 |
 | TikTok | 15 |
 | LinkedIn | 150 |
-| YouTube | 10 |
+| YouTube | 30 |
 | Facebook | 25 |
-| X (Twitter) | 50 |
+| X (Twitter) | Per plan: Free/Basic 10 · Professional 20 · Advanced/Business 30 |
 | Threads | 50 |
 | Pinterest | 20 |
 | Reddit | unavailable (`reddit_unavailable`) |
 | Bluesky | 25 videos / 10 GB (video quota) |
 
 These are rolling 24-hour windows per social account, not per API key.
+
+### Pending Scheduled Posts
+
+Each account can keep a limited number of scheduled posts waiting to be published: Free 5,000 · Basic 20,000 · Professional 30,000 · Advanced 40,000 · Business 50,000. When the limit is reached, uploads with `scheduled_date` (or `add_to_queue`) and `job_id` retries with a future date return **HTTP 429** with `error_code: "SCHEDULED_POSTS_LIMIT"`, `pending_scheduled_posts` and `max_pending_scheduled_posts`. Only posts due more than 15 minutes ahead count; immediate uploads are never refused by it. Retrying does not help until some posts publish or you [cancel](../api/schedule-posts#cancel-a-scheduled-post) the ones you no longer need. See [Pending Scheduled Posts Limit](../api/schedule-posts#pending-scheduled-posts-limit).
+
+### X Replies, Edits and Reposts
+
+Writes to X outside of uploads — replies with [`comments/create`](../api/comments#create-comment), [`posts/edit`](../api/edit-post) and [`posts/repost`](../api/repost) — share one counter per X account and UTC day:
+
+| Plan | Replies + edits + reposts per X account / day |
+|------|-----------------------------------------------|
+| Free | 20 |
+| Paid plans | 200 |
+
+Over the cap they return **HTTP 429** with `error_code: "x_daily_write_limit"`, `limit`, `retry_after` and a `Retry-After` header (seconds until 00:00 UTC). A write that X refuses is not counted. This counter is separate from the upload caps above: replying a lot never blocks your scheduled posts.
+
+Reading X post analytics by tweet ID also has a daily budget (5,000 distinct X posts per account per UTC day; `429` `daily_limit`). See [Post analytics by platform ID](../api/get-analytics#get-apiuploadpostspost-analyticsplatform_post_id).
 
 ### Monthly API Usage
 
@@ -14426,6 +16979,108 @@ team to **request an increase in our daily user quota** for the old route.
 Unfortunately, the timeline for this increase is determined by TikTok, and we cannot expedite their internal review process. We appreciate your patience as we work to resolve this for good.
 
 Thank you for your understanding. We are committed to providing a reliable service and are doing everything we can to support our growing community.
+
+
+---
+# Use Upload-Post with smolagents
+URL: https://docs.upload-post.com/guides/smolagents
+
+# Use Upload-Post with smolagents
+
+Hugging Face [smolagents](https://huggingface.co/docs/smolagents) loads tools
+from MCP servers with `MCPClient`. Connect it to the hosted
+[Upload-Post MCP server](./mcp-server-integration.md) and your agent gets nearly
+60 tools to publish, schedule and analyze posts on TikTok, Instagram, YouTube,
+LinkedIn, Facebook, X, Threads, Pinterest, Bluesky and more.
+
+- **Endpoint:** `https://mcp.upload-post.com/mcp` (Streamable HTTP)
+- **Auth:** `Authorization: ApiKey <UPLOAD_POST_API_KEY>`
+
+## Installation
+
+```bash
+pip install "smolagents[mcp]" "mcp<2"
+```
+
+:::note
+Pin `mcp<2`: smolagents loads MCP servers through `mcpadapt`, which still imports
+the MCP Python SDK 1.x client. With `mcp` 2.x installed, opening the connection
+fails with `ImportError: cannot import name 'streamablehttp_client'`.
+:::
+
+## API key
+
+Generate a key in the [Upload-Post dashboard](https://app.upload-post.com) under
+**API Keys**, connect your social accounts to a profile, then export it together
+with your Hugging Face token (or the key of whichever model provider you use):
+
+```bash
+export UPLOAD_POST_API_KEY="your-upload-post-api-key"
+export HF_TOKEN="your-hugging-face-token"
+```
+
+## Example
+
+The server parameters are passed to the MCP SDK's Streamable HTTP client, so the
+API key goes in `headers`:
+
+```python
+import os
+
+from smolagents import InferenceClientModel, MCPClient, ToolCallingAgent
+
+server_parameters = {
+    "url": "https://mcp.upload-post.com/mcp",
+    "transport": "streamable-http",
+    "headers": {"Authorization": f"ApiKey {os.environ['UPLOAD_POST_API_KEY']}"},
+}
+
+with MCPClient(server_parameters, structured_output=True) as tools:
+    agent = ToolCallingAgent(tools=tools, model=InferenceClientModel())
+    result = agent.run(
+        "List my Upload-Post profiles, then post 'Hello from smolagents!' to X and "
+        "LinkedIn from the first profile. Poll get_status with the returned "
+        "request_id and tell me the final status."
+    )
+    print(result)
+```
+
+`CodeAgent` works the same way (`CodeAgent(tools=tools, model=...)`), and so does
+`ToolCollection.from_mcp(server_parameters, trust_remote_code=True)` if you
+prefer the tool-collection API.
+
+## Uploads are asynchronous
+
+`upload_video`, `upload_photos` and `upload_text` return a `request_id` right
+away while the post is delivered to each platform in the background. The agent
+should call `get_status` with that `request_id` until it reports success or
+failure. Scheduled or queued posts return a `job_id` instead: check them with
+`get_job_status` or `list_scheduled`. See [Async uploads](./async-uploads.md).
+
+## Load the tools from the Hugging Face Hub
+
+If you prefer native smolagents tools over MCP, the Upload-Post tools are published on the Hub in the [Upload-Post tools for smolagents](https://huggingface.co/collections/upload-post/upload-post-tools-for-smolagents-6abce770ec47a0a6225f6f86) collection:
+
+```python
+# pip install smolagents upload-post
+from smolagents import CodeAgent, InferenceClientModel, ToolCollection
+
+# Reads UPLOAD_POST_API_KEY (and optionally UPLOAD_POST_PROFILE) from the environment
+tools = ToolCollection.from_hub(
+    "upload-post/upload-post-tools-for-smolagents-6abce770ec47a0a6225f6f86",
+    trust_remote_code=True,
+)
+agent = CodeAgent(tools=[*tools.tools], model=InferenceClientModel())
+agent.run("List my Upload-Post profiles")
+```
+
+You can also load a single tool, for example `load_tool("upload-post/upload-post-text-tool", trust_remote_code=True)`. Source: [github.com/Upload-Post/upload-post-smolagents](https://github.com/Upload-Post/upload-post-smolagents).
+
+## Links
+
+- [Upload-Post MCP server guide](./mcp-server-integration.md): auth modes, full tool list, upload parameters
+- [smolagents: tools from an MCP server](https://huggingface.co/docs/smolagents/tutorials/tools#use-tools-from-an-mcp-server)
+- [Upload-Post API reference](../api/reference.md)
 
 
 ---
@@ -14565,6 +17220,140 @@ With the user profiles created and accounts linked, explore the other API refere
 
 
 ---
+# Vercel AI SDK
+URL: https://docs.upload-post.com/guides/vercel-ai-sdk
+
+# Vercel AI SDK
+
+[Upload-Post](https://www.upload-post.com) tools for the [Vercel AI SDK](https://ai-sdk.dev).
+They let an AI agent publish videos, photos and text to TikTok, Instagram,
+YouTube, LinkedIn, Facebook, X, Threads, Pinterest, Bluesky, Discord and Telegram,
+schedule posts, check their status, and read analytics.
+
+The tools are built on the official [`upload-post`](https://www.npmjs.com/package/upload-post)
+SDK and work with AI SDK 6 and 7.
+
+## Installation
+
+```bash
+npm install @upload-post/ai-sdk ai zod
+```
+
+Get an API key at [app.upload-post.com/api-keys](https://app.upload-post.com/api-keys)
+and connect your social accounts to a profile. Then set the key:
+
+```bash
+UPLOAD_POST_API_KEY=your-api-key
+```
+
+## Usage
+
+```ts
+
+const { text } = await generateText({
+  model: 'openai/gpt-5-mini',
+  tools: uploadPostTools(),
+  stopWhen: isStepCount(5),
+  prompt:
+    'Publish https://example.com/launch.mp4 to TikTok and Instagram for my profile "acme" with a catchy caption, then tell me the request id.',
+});
+
+console.log(text);
+```
+
+`uploadPostTools()` returns every tool. They share one API client and go
+straight into `tools` of `generateText`, `streamText` or a `ToolLoopAgent`.
+
+## Tools
+
+| Tool | What it does |
+| --- | --- |
+| `uploadVideo` | Publish a video by public URL, now, at a date, or in the next queue slot |
+| `uploadPhotos` | Publish one or more images (carousel) by public URL |
+| `uploadText` | Publish a text post (X, LinkedIn, Facebook, Threads, Bluesky, Discord, Telegram) |
+| `getUploadStatus` | Progress and per-platform result of an upload (`request_id`) or scheduled post (`job_id`) |
+| `listScheduledPosts` | Posts scheduled or queued for the future, filterable by profile and date range |
+| `cancelScheduledPost` | Cancel a scheduled post and refund its credits |
+| `getUploadHistory` | Past uploads with post URLs and error messages |
+| `listProfiles` | Profiles and the social accounts connected to each |
+| `getAnalytics` | Account analytics (followers, impressions, reach…) per platform |
+
+Uploads run asynchronously by default: `uploadVideo` and `uploadPhotos` return a
+`request_id` straight away, and the agent calls `getUploadStatus` to follow them.
+Scheduled and queued posts return a `job_id`.
+
+## Options
+
+```ts
+uploadPostTools({
+  apiKey: 'your-api-key',  // default: process.env.UPLOAD_POST_API_KEY
+  profile: 'acme',          // pin every tool to one Upload-Post profile
+  needsApproval: true,      // ask a human before publishing or cancelling
+});
+```
+
+- **`apiKey`**: falls back to the `UPLOAD_POST_API_KEY` environment variable.
+- **`profile`**: without it, the model passes the profile username (`user`) on
+  each call and can find it with `listProfiles`. With it, the `user` input
+  disappears, every call uses this profile, and the listing tools only return
+  its data. This is the safe choice for a multi-tenant app: give each end user
+  a toolset pinned to their own profile.
+- **`needsApproval`**: turns on AI SDK
+  [tool approval](https://ai-sdk.dev/docs/ai-sdk-core/tools-and-tool-calling)
+  for `uploadVideo`, `uploadPhotos`, `uploadText` and `cancelScheduledPost`.
+  Read-only tools never ask.
+- **`client`**: pass your own `new UploadPost(key)` instance (or a mock in tests).
+
+### Individual tools
+
+Every tool is also exported on its own and takes the same options:
+
+```ts
+
+const tools = {
+  uploadVideo: uploadVideo({ profile: 'acme' }),
+  getUploadStatus: getUploadStatus(),
+};
+```
+
+## Media must be public URLs
+
+The tools accept `http(s)` URLs only, for videos, images, covers and
+thumbnails. Local file paths are rejected on purpose: the model writes these
+values, and the underlying SDK would read any path it received from disk
+and upload it. To publish a local file, upload it to your storage first or
+call the [`upload-post`](https://www.npmjs.com/package/upload-post) SDK directly.
+
+## Platform options
+
+The upload tools take the most useful per-network settings as nested objects,
+for example:
+
+```json
+{
+  "videoUrl": "https://example.com/clip.mp4",
+  "platforms": ["tiktok", "youtube", "x"],
+  "title": "Behind the scenes",
+  "platformTitles": { "x": "Behind the scenes 🎬" },
+  "tiktok": { "privacyLevel": "PUBLIC_TO_EVERYONE" },
+  "youtube": { "privacyStatus": "unlisted", "tags": ["bts"] },
+  "scheduledDate": "2026-12-01T10:00:00",
+  "timezone": "Europe/Madrid"
+}
+```
+
+The full parameter reference is in the Upload-Post API docs:
+[upload video](https://docs.upload-post.com/api/upload-video),
+[upload photos](https://docs.upload-post.com/api/upload-photo),
+[upload text](https://docs.upload-post.com/api/upload-text).
+
+## Links
+
+- Source: [github.com/Upload-Post/upload-post-ai-sdk](https://github.com/Upload-Post/upload-post-ai-sdk)
+- Prefer MCP? The AI SDK can also connect to the hosted [Upload-Post MCP server](./mcp-server-integration.md) with its MCP client.
+
+
+---
 # X Links Add-on
 URL: https://docs.upload-post.com/guides/x-links-addon
 
@@ -14582,19 +17371,23 @@ The **X Links add-on** lets you keep URLs in your X posts instead of having them
 ## What it does
 
 When the add-on is active, parseable URLs are **no longer stripped** from your X posts —
-captions, titles, and `first_comment` keep their links. This applies across every X path
-(video, photo, text, scheduled, and retried posts).
+captions, titles, and `first_comment` keep their links. This applies across every X path:
+video, photo, text, scheduled and retried posts, and also replies created with
+[`POST /api/uploadposts/comments/create`](../api/comments.md#create-comment) and edits made with
+[`POST /api/uploadposts/posts/edit`](../api/edit-post.md). Without the add-on (or once its quota is
+used up), links are removed from replies and edits too, the response carries a `warnings` array, and
+a reply or edit whose text was only links is refused with `400` `x_links_not_allowed`.
 
-Only posts that actually contain a link consume the add-on's quota. Normal link-free X posts
-are unaffected and never count against it.
+Only posts that actually contain a link consume the add-on's quota (a reply or an edit that keeps
+a link counts as one link-post). Normal link-free X posts are unaffected and never count against it.
 
 ## Price
 
-| Plan | Price | Billing |
+| Plan | Monthly billing | Annual billing |
 | --- | --- | --- |
-| X Links add-on | **$19/month (USD)** or **€18/month (EUR)** | Monthly only |
+| X Links add-on | **$19/month (USD)** or **€18/month (EUR)** | **$152/year (USD)** or **€144/year (EUR)** |
 
-There is no annual option for this add-on yet.
+The add-on bills on the same interval as your base subscription: monthly plans pay monthly, annual plans pay annually.
 
 ## Quota: 50 link-posts per month
 
@@ -14844,7 +17637,7 @@ Comments are available for Instagram, Facebook, YouTube, LinkedIn and TikTok; DM
 
 Upload-Post ships an official, open-source **Model Context Protocol (MCP)** server, hosted at `https://mcp.upload-post.com/mcp`. Connect it to ChatGPT, claude.ai, Claude Desktop, Claude Code, Cursor, or any MCP-compatible agent, and your assistant can publish, schedule and analyze social media without you writing a REST client.
 
-It supports both API key auth and OAuth 2.1 with PKCE, so agents can authorize on their own. In ChatGPT it is also available as a reviewed app in the app directory — [add Upload-Post in ChatGPT](https://chatgpt.com/plugins/plugin_asdk_app_6a1fed02ff5c8191b4060c5807221f26) in one click, no Developer mode needed. See the [MCP Server guide](./guides/mcp-server-integration.md).
+It supports both API key auth and OAuth 2.1 with PKCE, so agents can authorize on their own. In ChatGPT it is also available as a plugin reviewed by OpenAI: [install Upload-Post in ChatGPT](https://chatgpt.com/plugins/plugin_asdk_app_6a1fed02ff5c8191b4060c5807221f26) from Plugins, with no URL to paste, and in Claude it is an official connector: [add Upload-Post to Claude](https://claude.ai/directory/upload-post) from the connector directory. See the [MCP Server guide](./guides/mcp-server-integration.md).
 
 ## API-First Approach
 
@@ -15343,7 +18136,7 @@ reconnecting it from Manage Users ends the pause early.
 | `publish_limit` | Instagram | "Daily publishing limit reached" (Instagram's 24-hour rolling API publishing limit) | 30 min |
 | `identity_confirmation` | Facebook | "Confirm your identity before you can publish as this Page" — only when the Facebook login manages a single Page (the verdict is per Page) | 24 h (email sent) |
 | `permission_denied` | YouTube | "You do not have permission to perform this action" | 24 h (email sent) |
-| `spam_risk_*` | TikTok | TikTok anti-spam verdicts, see [TikTok Spam-Risk Errors](#tiktok-spam-risk) | 1 h – 7 days |
+| `spam_risk_user_banned_from_posting`, `spam_risk_too_many_posts` | TikTok | Account-level TikTok anti-spam verdicts, see [TikTok Spam-Risk Errors](#tiktok-spam-risk). Post-level `spam_risk` / `spam_risk_text` never pause the account | 1 h – 7 days |
 
 Instagram Stories are exempt from the `spam_restricted` pause (Meta's spam block
 is feed-only and stories keep working), but **not** from the quota pauses
@@ -15386,6 +18179,11 @@ These errors occur when your account is connected but requires additional config
 | "X rejected this reply (403)... not permitted to reply to this author on X's Pay-Per-Use tier" | X (Twitter) | Reply to an author the account has engaged with (this is a platform restriction, not a session error — reconnecting won't help) |
 | `error_code: "tiktok_reconnect_required"` | TikTok | The TikTok connection cannot serve this endpoint. [Reconnect the account](#tiktok-reconnect-required) |
 | `error_code: "platform_not_supported"` | Various | That network cannot answer this question yet. [What it means](#platform-not-supported) |
+| `error_code: "facebook_reauth_required"` (HTTP 401, [Profile Facebook Page](/api/facebook-page)) | Facebook | The Facebook session expired or was revoked. Reconnect Facebook from [Manage Users](https://app.upload-post.com/manage-users) |
+| `error_code: "facebook_permission_denied"` (HTTP 403, [Profile Facebook Page](/api/facebook-page)) | Facebook | The connection lacks a permission to list its Pages. Reconnect Facebook granting every requested permission |
+| `error_code: "invalid_parameter"` (HTTP 400, TikTok error 40002) | TikTok | TikTok refused the request itself (a deleted comment, a `post_id` that is not one of the account's videos, `pin` on a reply). Fix the request; retrying fails the same way |
+| `error_code: "x_links_not_allowed"` (HTTP 400) | X (Twitter) | A [reply](/api/comments#create-comment) or [edit](/api/edit-post) contained only links, which are removed without the [X Links add-on](/guides/x-links-addon). Add some text or enable the add-on |
+| `error_type: "post_not_owned"` (HTTP 403, [post analytics](/api/get-analytics#get-apiuploadpostspost-analyticsplatform_post_id)) | X (Twitter) | Analytics by tweet ID are only served for tweets published by one of your connected X accounts |
 
 ### TikTok: `tiktok_reconnect_required` {#tiktok-reconnect-required}
 
@@ -15503,7 +18301,7 @@ These errors occur when your media doesn't meet the platform's requirements for 
 | Error Message | Platform | Solution |
 |---------------|----------|----------|
 | "Unsupported image size" | Various | Use supported dimensions |
-| "Invalid image aspect ratio" | Instagram | Use ratio between 4:5 and 1.91:1 |
+| "Invalid image aspect ratio" | Instagram | Use a ratio between 2:3 and 1.91:1 |
 | "Video longer than 2 minutes" | X (Twitter) | Shorten video or upgrade X account |
 | "TikTok rejected the media format" | TikTok | Use MP4/MOV format |
 | "One or more tags are invalid" | Various | Remove special characters from tags |
@@ -15547,11 +18345,11 @@ See [Character Limits](./character-limits) for every platform's caps.
 ### Instagram Aspect Ratio Guidelines
 
 - **Square**: 1:1
-- **Portrait**: 4:5 (recommended for Feed)
+- **Portrait**: 4:5, 3:4 or 2:3 (published at their own ratio)
 - **Landscape**: 1.91:1
 - **Stories/Reels**: 9:16
 
-Images outside the 4:5 to 1.91:1 range will be rejected.
+Feed images outside the 2:3 to 1.91:1 range are padded to fit before they are sent to Instagram.
 
 :::tip
 For best results, use **1080x1350 pixels (4:5 ratio)** for Instagram feed posts.
@@ -15581,6 +18379,9 @@ These errors occur when you've hit posting limits or the platform is experiencin
 | "Temporary issue. We retried 4 times but it still failed" | Instagram | Platform issue - retry later |
 | "Fatal" / "Unexpected error" | Various | Platform issue - retry later |
 | "Rate limit reached" | Various | Wait before making more requests |
+| `error_code: "x_daily_write_limit"` (HTTP 429) | X (Twitter) | The X account reached its daily cap of replies, edits and reposts (20 Free, 200 paid, per UTC day). Wait `Retry-After` seconds. [Details](/guides/rate-limits#x-replies-edits-and-reposts) |
+| `error_type: "daily_limit"` (HTTP 429, post analytics) | X (Twitter) | Daily budget of live X post reads spent. Wait `retry_after` seconds (00:00 UTC) |
+| "Scheduled posts limit reached (N pending)." (`SCHEDULED_POSTS_LIMIT`, HTTP 429) | All | The account has the maximum number of pending scheduled posts for its plan. Wait for some to publish or cancel the ones you no longer need. [Details](/api/schedule-posts#pending-scheduled-posts-limit) |
 
 ### Platform Daily Limits
 
@@ -15595,13 +18396,15 @@ These errors occur when you've hit posting limits or the platform is experiencin
 
 ### TikTok Spam-Risk Errors {#tiktok-spam-risk}
 
-TikTok enforces per-account anti-spam caps on API posting. These are **rolling 24-hour limits on your TikTok account**, not an Upload-Post restriction — no retry or reconnect can lift them early.
+TikTok enforces per-account anti-spam caps on API posting. These are **rolling 24-hour limits on your TikTok account**, not an Upload-Post restriction — no retry or reconnect can lift them early. TikTok can also flag a single post (`spam_risk`, `spam_risk_text`): that is a verdict on the post, not on the account.
 
 | Error | What it means | How to fix |
 |-------|---------------|------------|
 | `spam_risk_too_many_pending_share` | Your TikTok account has reached the cap of **5 unpublished (pending) inbox drafts in 24 hours**. This happens when videos are sent to the TikTok inbox but never published from the app. | Open the TikTok app and **publish or discard your pending drafts** (Inbox → System notifications), then wait for the 24h window to roll. |
 | `spam_risk_too_many_posts` | Your TikTok account reached its daily API posting cap (typically **~15 posts per day per account**; the exact number varies per creator). | Wait for the rolling 24h window. Spread posts across the day or across accounts. |
 | `spam_risk_user_banned_from_posting` | TikTok has banned this account from posting via API. | Contact TikTok support from the affected account. |
+| `spam_risk` | TikTok's Trust & Safety team flagged **this post** as risky. TikTok sends no further detail. The result carries `error_code: "content_rejected"`, `failure_stage: "platform_api"`; the account is not restricted. | Don't retry the same post as is (TikTok asks not to). Change the video, caption or hashtags, or post it from the TikTok app to see if TikTok flags anything there. |
+| `spam_risk_text` | TikTok flagged **the caption** of this post as risky/spammy. Same `error_code: "content_rejected"`, `failure_stage: "platform_api"`; the account is not restricted. | Edit the caption and try again. |
 
 **Upload-Post parks restricted accounts.** After one of these verdicts, Upload-Post stops sending that TikTok account to TikTok for a while and answers new uploads immediately with `error_code: "account_restricted"`, `failure_stage: "precheck"`, `restriction_reason`, `restricted_until` and `retry_after_seconds` (the credit is refunded). Windows: `spam_risk_user_banned_from_posting` → 7 days, `spam_risk_too_many_posts` → 1 hour (TikTok's limit is rolling, so we only pause long enough to stop retries). Post-level verdicts (`spam_risk_text`, `spam_risk`) and the inbox-draft backlog (`spam_risk_too_many_pending_share`) never park the account — fix the text / publish the drafts and retry. The account owner also receives an email when the account is parked, and reconnecting the TikTok account in Upload-Post clears the pause (for example after TikTok support lifted the restriction). Don't re-queue a parked account before `restricted_until`: the request will not reach TikTok anyway.
 
@@ -15815,7 +18618,7 @@ Upload-Post enforces platform hard caps using a rolling 24-hour window to protec
 | LinkedIn | 150 posts |
 | YouTube | 30 videos |
 | Facebook | 25 posts |
-| X (Twitter) | 50 posts |
+| X (Twitter) | 10 posts (Free/Basic) · 20 (Professional) · 30 (Advanced/Business) |
 | Threads | 50 posts |
 | Pinterest | 20 pins |
 | Reddit | unavailable (`reddit_unavailable`) |
@@ -16138,7 +18941,9 @@ This passes the binary data from a previous node (like a Google Drive trigger) a
 
 ### Where do I find the Upload-Post n8n community node?
 
-Currently, Upload-Post integration is done via the standard **HTTP Request node**. We provide:
+Upload-Post has a verified n8n community node, `n8n-nodes-upload-post`. Search for "Upload-Post" in the n8n nodes panel, or install it from **Settings → Community Nodes**. Because it is verified by n8n, it does not need unverified packages to be enabled.
+
+You can also call the API with the standard **HTTP Request node**. We provide:
 
 - [Complete JSON node configuration](/guides/n8n-integration#complete-json-node-configuration)
 - [Example workflow template on n8n.io](https://n8n.io/workflows/2894-upload-to-instagram-tiktok-and-youtube-from-google-drive/)
@@ -16486,7 +19291,7 @@ All paid plans include **unlimited uploads** (unlimited API upload calls per mon
 | **FFmpeg video editor API** | 30 min/mo | 300 min/mo | 1,000 min/mo | 3,000 min/mo | 10,000 min/mo |
 | **AI Shorts Uploader** | 10 analyses/mo | 100 analyses/mo | 300 analyses/mo | 600 analyses/mo | 1,000 analyses/mo |
 
-Annual billing is ~40% cheaper than monthly. The Free plan requires no credit card. Check your current plan and usage with [`GET /api/uploadposts/me`](../api/current-user.md).
+Annual billing saves up to 33% vs. monthly (Basic and Professional; about 20% on Advanced and Business). The Free plan requires no credit card. Check your current plan and usage with [`GET /api/uploadposts/me`](../api/current-user.md).
 
 ### Add-ons
 
@@ -16507,7 +19312,7 @@ Upload-Post enforces hard caps per connected social account to protect accounts 
 | Instagram | 50 |
 | TikTok | 15 |
 | LinkedIn | 150 |
-| YouTube | 10 |
+| YouTube | 30 |
 | Facebook | 25 |
 | X (Twitter) | Per plan: Free/Basic 10 · Professional 20 · Advanced/Business 30 |
 | Threads | 50 |

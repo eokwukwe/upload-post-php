@@ -345,12 +345,14 @@ The client also supports:
 - `getHistory()` (use `HistoryQueryData` for platform, status, profile, request/job, external-id, and date filters)
 - `getAnalytics()`, `getTotalImpressions()`, `getPostAnalytics()` (optionally filtered by platform), and `getPlatformMetrics()`
 - `getTikTokTrendingMusic()`, `searchTikTokMusic()`, and `getTikTokLocations()` for TikTok music and place pickers
+- `getTikTokPublishingSettings()`, `getInstagramPublishingLimit()`, `getThreadsPublishingLimit()`, and `getAudience()` for current-platform publishing and audience limits
 - `listScheduled()` (use `ScheduledPostsQueryData` for profile, date-range, limit, and offset filters), `editScheduled()`, and `cancelScheduled()`
 - `getQueueSettings()`, `updateQueueSettings()`, `getQueuePreview()`, `markQueueSlotFull()`, `unmarkQueueSlotFull()`, and `getNextAvailableSlot()`
 - `listUsers()`, `getUser()`, `createUser()`, `deleteUser()`, `generateJwt()`, and `validateJwt()`
 - `getUserPreferences()`, `updateUserPreferences()`, `getNotificationConfig()`, `updateNotificationConfig()`, `deleteNotificationConfig()`, `configureNotifications()`, and `configureWebhook()`
 - `getPostComments()`, `createComment()`, `deleteComment()`, and `actOnComment()`
 - Page/location helpers for Facebook, LinkedIn, Pinterest, and Google Business
+- Pinterest board and section management, Google Business reviews, and YouTube thumbnail updates
 
 ### Comments
 
@@ -469,6 +471,10 @@ Current response types:
 | `getTotalImpressions()` | `TotalImpressionsResponse` | `success`, `profile_username`, `start_date`, `end_date`, `total_impressions`, `metrics`, `per_platform`, `per_day`, `platforms_filter` |
 | `getTikTokTrendingMusic()`, `searchTikTokMusic()` | `TikTokMusicResponse` | `success`, typed tracks, and search catalog metadata |
 | `getTikTokLocations()` | `TikTokLocationsResponse` | `success`, `query`, and typed location results |
+| `getTikTokPublishingSettings()` | `TikTokPublishingSettingsResponse` | Account privacy options, duration limit, and comment/duet/stitch restrictions |
+| `getInstagramPublishingLimit()` | `InstagramPublishingLimitResponse` | Quota usage, remaining posts, reset window, and cache metadata |
+| `getThreadsPublishingLimit()` | `ThreadsPublishingLimitResponse` | Post and reply quota windows |
+| `getAudience()` | `AudienceResponse` | Audience demographics, activity, follower history, profile actions, and benchmarks |
 | `getMedia()` | `MediaResponse` | `success`, `media` |
 | `listScheduled()` | `ScheduledPostsResponse` | `scheduled_posts`, `total`, `limit`, `offset` |
 | `editScheduled()` | `ScheduledPostResponse` | `success`, `job_id`, `external_id`, `scheduled_date`, `title`, `caption` |
@@ -488,8 +494,13 @@ Current response types:
 | `getLinkedinPages()` | `LinkedinPagesResponse` | `success`, `pages` |
 | `getLinkedinPage()` | `LinkedinPagesResponse` | `success`, `pages`, `selected_page_id`, `selected_page_name` |
 | `getPinterestBoards()` | `PinterestBoardsResponse` | `success`, `boards`, `pinterest_account_used` |
+| `getPinterestBoardSections()` | `PinterestBoardSectionsResponse` | `success`, `board_id`, `sections`, `profile` |
 | `getGoogleBusinessLocations()` | `GoogleBusinessLocationsResponse` | `success`, `locations` |
 | `getGoogleBusinessLocation()` | `GoogleBusinessLocationsResponse` | `success`, `locations`, `selected_location_id`, `selected_location_name` |
+| `getGoogleBusinessReviews()` | `GoogleBusinessReviewsResponse` | `success`, typed reviews, rating summary, and pagination token |
+| `getGoogleBusinessReviewsBatch()` | `GenericResponse` | Batch review lookup response |
+| `replyToGoogleBusinessReview()` | `GoogleBusinessReviewReplyResponse` | `success`, and the published reply |
+| `setYoutubeThumbnail()` | `YoutubeThumbnailResponse` | `success`, `video_id`, dimensions, and thumbnail variants |
 
 `GenericResponse` remains available for custom/raw integrations. Analytics, platform metrics, and total impressions expose dedicated response DTOs while retaining `raw` access through `get()` and `toArray()`.
 

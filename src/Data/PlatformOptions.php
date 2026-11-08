@@ -253,6 +253,17 @@ final readonly class PlatformOptions
      */
     public static function fromArray(array $data): self
     {
+        $isAigc = $data['is_aigc']
+            ?? $data['tiktok_is_ai_generated']
+            ?? $data['is_ai_generated']
+            ?? null;
+        $postMode = $data['post_mode'] ?? null;
+        $uploadToDraft = self::boolOrNull($data['tiktok_upload_to_draft'] ?? $data['upload_to_draft'] ?? null);
+
+        if ($postMode === null && $uploadToDraft === true) {
+            $postMode = 'MEDIA_UPLOAD';
+        }
+
         return new self(
             disable_comment: self::boolOrNull($data['disable_comment'] ?? null),
             brand_content_toggle: self::boolOrNull($data['brand_content_toggle'] ?? null),
@@ -261,8 +272,8 @@ final readonly class PlatformOptions
             disable_duet: self::boolOrNull($data['disable_duet'] ?? null),
             disable_stitch: self::boolOrNull($data['disable_stitch'] ?? null),
             cover_timestamp: self::intStringOrNull($data['cover_timestamp'] ?? null),
-            is_aigc: self::boolOrNull($data['is_aigc'] ?? null),
-            post_mode: self::stringOrNull($data['post_mode'] ?? null),
+            is_aigc: self::boolOrNull($isAigc),
+            post_mode: self::stringOrNull($postMode),
             auto_add_music: self::boolOrNull($data['auto_add_music'] ?? null),
             photo_cover_index: self::intOrNull($data['photo_cover_index'] ?? null),
             disable_inbox_fallback: self::boolOrNull($data['disable_inbox_fallback'] ?? null),
@@ -1367,7 +1378,8 @@ final readonly class PlatformOptions
                 ->field('is_aigc', $this->is_aigc);
         } else {
             $p->field('auto_add_music', $this->auto_add_music)
-                ->field('photo_cover_index', $this->photo_cover_index);
+                ->field('photo_cover_index', $this->photo_cover_index)
+                ->field('is_aigc', $this->is_aigc);
         }
 
         return $p;

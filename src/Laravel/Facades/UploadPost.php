@@ -14,16 +14,22 @@ use Softgeng\UploadPost\Data\GenerateJwtData;
 use Softgeng\UploadPost\Data\HistoryQueryData;
 use Softgeng\UploadPost\Data\NotificationConfigData;
 use Softgeng\UploadPost\Data\Responses\ActionResponse;
+use Softgeng\UploadPost\Data\Responses\AudienceResponse;
 use Softgeng\UploadPost\Data\Responses\AnalyticsResponse;
 use Softgeng\UploadPost\Data\Responses\CommentsResponse;
 use Softgeng\UploadPost\Data\Responses\FacebookPagesResponse;
+use Softgeng\UploadPost\Data\Responses\GenericResponse;
 use Softgeng\UploadPost\Data\Responses\GoogleBusinessLocationsResponse;
+use Softgeng\UploadPost\Data\Responses\GoogleBusinessReviewReplyResponse;
+use Softgeng\UploadPost\Data\Responses\GoogleBusinessReviewsResponse;
 use Softgeng\UploadPost\Data\Responses\HistoryResponse;
+use Softgeng\UploadPost\Data\Responses\InstagramPublishingLimitResponse;
 use Softgeng\UploadPost\Data\Responses\JwtResponse;
 use Softgeng\UploadPost\Data\Responses\LinkedinPagesResponse;
 use Softgeng\UploadPost\Data\Responses\MediaResponse;
 use Softgeng\UploadPost\Data\Responses\NotificationConfigResponse;
 use Softgeng\UploadPost\Data\Responses\PinterestBoardsResponse;
+use Softgeng\UploadPost\Data\Responses\PinterestBoardSectionsResponse;
 use Softgeng\UploadPost\Data\Responses\PlatformMetricsResponse;
 use Softgeng\UploadPost\Data\Responses\PostAnalyticsResponse;
 use Softgeng\UploadPost\Data\Responses\QueueNextSlotResponse;
@@ -33,13 +39,16 @@ use Softgeng\UploadPost\Data\Responses\QueueSlotFullResponse;
 use Softgeng\UploadPost\Data\Responses\ScheduledPostResponse;
 use Softgeng\UploadPost\Data\Responses\ScheduledPostsResponse;
 use Softgeng\UploadPost\Data\Responses\StatusResponse;
+use Softgeng\UploadPost\Data\Responses\ThreadsPublishingLimitResponse;
 use Softgeng\UploadPost\Data\Responses\TikTokLocationsResponse;
 use Softgeng\UploadPost\Data\Responses\TikTokMusicResponse;
+use Softgeng\UploadPost\Data\Responses\TikTokPublishingSettingsResponse;
 use Softgeng\UploadPost\Data\Responses\TotalImpressionsResponse;
 use Softgeng\UploadPost\Data\Responses\UploadResponse;
 use Softgeng\UploadPost\Data\Responses\UserPreferencesResponse;
 use Softgeng\UploadPost\Data\Responses\UserProfilesResponse;
 use Softgeng\UploadPost\Data\Responses\UserResponse;
+use Softgeng\UploadPost\Data\Responses\YoutubeThumbnailResponse;
 use Softgeng\UploadPost\Data\ScheduledPostsQueryData;
 use Softgeng\UploadPost\Data\UploadDocumentData;
 use Softgeng\UploadPost\Data\UploadPhotosData;
@@ -105,6 +114,18 @@ use Softgeng\UploadPost\UploadPostClient;
  * @method static TikTokMusicResponse getTikTokTrendingMusic(string $profile, ?string $genre = null, ?string $countryCode = null, ?string $dateRange = null)
  * @method static TikTokMusicResponse searchTikTokMusic(string $profile, ?string $q = null, ?string $genre = null, ?string $countryCode = null, ?string $dateRange = null, ?int $limit = null)
  * @method static TikTokLocationsResponse getTikTokLocations(string $profile, string $q)
+ * @method static TikTokPublishingSettingsResponse getTikTokPublishingSettings(string $profile)
+ * @method static InstagramPublishingLimitResponse getInstagramPublishingLimit(string $profile, ?bool $refresh = null)
+ * @method static ThreadsPublishingLimitResponse getThreadsPublishingLimit(string $user, ?bool $refresh = null)
+ * @method static AudienceResponse getAudience(string $user, ?string $startDate = null, ?string $endDate = null, ?string $benchmarkCategory = null, string $platform = 'tiktok')
+ * @method static ActionResponse createPinterestBoard(string $user, string $name, ?string $description = null, ?string $privacy = null)
+ * @method static PinterestBoardSectionsResponse getPinterestBoardSections(string $boardId, string $profile)
+ * @method static ActionResponse createPinterestBoardSection(string $boardId, string $user, string $name)
+ * @method static GoogleBusinessReviewsResponse getGoogleBusinessReviews(string $user, array<string, mixed> $query = [])
+ * @method static GenericResponse getGoogleBusinessReviewsBatch(array<string, mixed> $query = [])
+ * @method static GoogleBusinessReviewReplyResponse replyToGoogleBusinessReview(string $user, string $comment, ?string $reviewName = null, ?string $reviewId = null, ?string $locationId = null)
+ * @method static ActionResponse deleteGoogleBusinessReviewReply(string $user, ?string $reviewName = null, ?string $reviewId = null, ?string $locationId = null)
+ * @method static YoutubeThumbnailResponse setYoutubeThumbnail(string $user, string $videoId, string|object|null $thumbnail = null, ?string $thumbnailUrl = null)
  */
 final class UploadPost extends Facade
 {

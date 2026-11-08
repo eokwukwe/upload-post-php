@@ -9,21 +9,28 @@ use Softgeng\UploadPost\Data\CommonUploadData;
 use Softgeng\UploadPost\Data\CreateCommentData;
 use Softgeng\UploadPost\Data\DeleteCommentData;
 use Softgeng\UploadPost\Data\GenerateJwtData;
+use Softgeng\UploadPost\Data\GoogleBusinessReviewReplyData;
+use Softgeng\UploadPost\Data\GoogleBusinessReviewerData;
 use Softgeng\UploadPost\Data\HistoryQueryData;
 use Softgeng\UploadPost\Data\NotificationConfigData;
 use Softgeng\UploadPost\Data\PlatformOptions;
 use Softgeng\UploadPost\Data\Responses\ActionResponse;
+use Softgeng\UploadPost\Data\Responses\AudienceResponse;
 use Softgeng\UploadPost\Data\Responses\CommentsResponse;
 use Softgeng\UploadPost\Data\Responses\FacebookPagesResponse;
 use Softgeng\UploadPost\Data\Responses\GenericResponse;
 use Softgeng\UploadPost\Data\Responses\GoogleBusinessLocationsResponse;
+use Softgeng\UploadPost\Data\Responses\GoogleBusinessReviewsResponse;
+use Softgeng\UploadPost\Data\Responses\GoogleBusinessReviewReplyResponse;
 use Softgeng\UploadPost\Data\Responses\HistoryResponse;
+use Softgeng\UploadPost\Data\Responses\InstagramPublishingLimitResponse;
 use Softgeng\UploadPost\Data\Responses\JwtResponse;
 use Softgeng\UploadPost\Data\Responses\LinkedinPagesResponse;
 use Softgeng\UploadPost\Data\Responses\ListResponse;
 use Softgeng\UploadPost\Data\Responses\MediaResponse;
 use Softgeng\UploadPost\Data\Responses\NotificationConfigResponse;
 use Softgeng\UploadPost\Data\Responses\PinterestBoardsResponse;
+use Softgeng\UploadPost\Data\Responses\PinterestBoardSectionsResponse;
 use Softgeng\UploadPost\Data\Responses\PlatformMetricsResponse;
 use Softgeng\UploadPost\Data\Responses\PostAnalyticsResponse;
 use Softgeng\UploadPost\Data\Responses\QueueNextSlotResponse;
@@ -34,13 +41,16 @@ use Softgeng\UploadPost\Data\Responses\ResourceListResponse;
 use Softgeng\UploadPost\Data\Responses\ScheduledPostResponse;
 use Softgeng\UploadPost\Data\Responses\ScheduledPostsResponse;
 use Softgeng\UploadPost\Data\Responses\StatusResponse;
+use Softgeng\UploadPost\Data\Responses\ThreadsPublishingLimitResponse;
 use Softgeng\UploadPost\Data\Responses\TikTokLocationsResponse;
 use Softgeng\UploadPost\Data\Responses\TikTokMusicResponse;
+use Softgeng\UploadPost\Data\Responses\TikTokPublishingSettingsResponse;
 use Softgeng\UploadPost\Data\Responses\TotalImpressionsResponse;
 use Softgeng\UploadPost\Data\Responses\UploadResponse;
 use Softgeng\UploadPost\Data\Responses\UserPreferencesResponse;
 use Softgeng\UploadPost\Data\Responses\UserProfilesResponse;
 use Softgeng\UploadPost\Data\Responses\UserResponse;
+use Softgeng\UploadPost\Data\Responses\YoutubeThumbnailResponse;
 use Softgeng\UploadPost\Data\ScheduledPostsQueryData;
 use Softgeng\UploadPost\Data\TikTokLocationData;
 use Softgeng\UploadPost\Data\TikTokMusicTrackData;
@@ -49,6 +59,8 @@ use Softgeng\UploadPost\Data\UploadPhotosData;
 use Softgeng\UploadPost\Data\UploadTextData;
 use Softgeng\UploadPost\Data\UploadVideoData;
 use Softgeng\UploadPost\Data\YoutubeSubtitleData;
+use Softgeng\UploadPost\Data\YoutubeThumbnailData;
+use Softgeng\UploadPost\Data\ThreadsPublishingQuotaData;
 use Softgeng\UploadPost\Enums\FacebookUnpublishedContentType;
 use Softgeng\UploadPost\Enums\GoogleBusinessCtaType;
 use Softgeng\UploadPost\Enums\GoogleBusinessMediaCategory;
@@ -716,6 +728,117 @@ test('Instagram share mode and YouTube license enums serialize to API values', f
             'share_mode' => 'TRIAL_REELS_SHARE_TO_FOLLOWERS_IF_LIKED',
             'license' => 'creativeCommon',
         ]);
+});
+
+test('TikTok photo AI and draft aliases serialize through canonical fields', function (): void {
+    $common = new CommonUploadData(user: 'profile', platforms: [Platform::TikTok], title: 'Photo');
+
+    $photo = new UploadPhotosData(
+        photos: ['https://example.com/photo.jpg'],
+        common: $common,
+        options: new PlatformOptions(is_aigc: true),
+    );
+
+    expect(array_column($photo->toMultipart()->all(), 'contents', 'name'))
+        ->toHaveKey('is_aigc', 'true')
+        ->and(PlatformOptions::fromArray(['tiktok_is_ai_generated' => true])->toArray())
+        ->toHaveKey('is_aigc', true)
+        ->and(PlatformOptions::fromArray(['is_ai_generated' => true])->toArray())
+        ->toHaveKey('is_aigc', true)
+        ->and(PlatformOptions::fromArray(['tiktok_upload_to_draft' => true])->toArray())
+        ->toHaveKey('post_mode', 'MEDIA_UPLOAD')
+        ->and(PlatformOptions::fromArray(['upload_to_draft' => true])->toArray())
+        ->toHaveKey('post_mode', 'MEDIA_UPLOAD')
+        ->and(PlatformOptions::fromArray(['upload_to_draft' => 'false'])->toArray())
+        ->not->toHaveKey('post_mode');
+});
+
+test('current-platform helper responses expose documented fields', function (): void {
+    $settings = TikTokPublishingSettingsResponse::fromArray([
+        'success' => true,
+        'privacy_level_options' => ['PUBLIC_TO_EVERYONE', 123],
+        'max_video_post_duration_sec' => '600',
+        'comment_disabled' => false,
+        'duet_disabled' => 'true',
+        'stitch_disabled' => false,
+    ]);
+
+    expect($settings->success)->toBeTrue()
+        ->and($settings->privacy_level_options)->toBe(['PUBLIC_TO_EVERYONE'])
+        ->and($settings->max_video_post_duration_sec)->toBe(600)
+        ->and($settings->duet_disabled)->toBeTrue();
+
+    expect(InstagramPublishingLimitResponse::fromArray([
+        'quota_usage' => '12',
+        'quota_total' => 50,
+        'remaining' => 38,
+        'limit_reached' => false,
+    ])->remaining)->toBe(38);
+
+    expect(ThreadsPublishingLimitResponse::fromArray([
+        'posts' => ['used' => 10],
+        'replies' => ['remaining' => 997],
+    ])->posts)->toBeInstanceOf(ThreadsPublishingQuotaData::class)
+        ->and(ThreadsPublishingLimitResponse::fromArray([
+            'posts' => ['used' => 10],
+            'replies' => ['remaining' => 997],
+        ])->posts?->used)->toBe(10);
+
+    $audience = AudienceResponse::fromArray([
+        'platform' => 'tiktok',
+        'range' => ['start_date' => '2026-08-01'],
+        'activity_by_hour' => [['hour' => '9']],
+        'benchmark_categories' => ['EDUCATION_AND_TRAINING', 123],
+    ]);
+
+    expect($audience->platform)->toBe('tiktok')
+        ->and($audience->range)->toBe(['start_date' => '2026-08-01'])
+        ->and($audience->activity_by_hour)->toBe([['hour' => '9']])
+        ->and($audience->benchmark_categories)->toBe(['EDUCATION_AND_TRAINING']);
+
+    $reviews = GoogleBusinessReviewsResponse::fromArray([
+        'reviews' => [[
+            'name' => 'accounts/1/reviews/1',
+            'reviewer' => ['displayName' => 'Jane Doe'],
+            'starRating' => 'FIVE',
+            'comment' => 'Great',
+            'reviewReply' => ['comment' => 'Thanks!', 'updateTime' => '2026-07-02T09:00:00Z'],
+        ]],
+        'averageRating' => '4.7',
+        'totalReviewCount' => '128',
+        'nextPageToken' => 'next',
+    ]);
+
+    expect($reviews->reviews[0]->name)->toBe('accounts/1/reviews/1')
+        ->and($reviews->reviews[0]->reviewer)->toBeInstanceOf(GoogleBusinessReviewerData::class)
+        ->and($reviews->reviews[0]->reviewer?->display_name)->toBe('Jane Doe')
+        ->and($reviews->reviews[0]->review_reply)->toBeInstanceOf(GoogleBusinessReviewReplyData::class)
+        ->and($reviews->reviews[0]->review_reply?->update_time)->toBe('2026-07-02T09:00:00Z')
+        ->and($reviews->average_rating)->toBe(4.7)
+        ->and($reviews->total_review_count)->toBe(128);
+
+    expect(PinterestBoardSectionsResponse::fromArray([
+        'board_id' => 'board-1',
+        'sections' => [['id' => 'section-1', 'name' => 'Recipes']],
+    ])->sections[0]->id)->toBe('section-1');
+
+    $thumbnail = YoutubeThumbnailResponse::fromArray([
+        'video_id' => 'video-1',
+        'width' => '1280',
+        'height' => 720,
+        'thumbnails' => ['default' => ['url' => 'https://example.com/thumb.jpg']],
+    ]);
+
+    expect($thumbnail->video_id)->toBe('video-1')
+        ->and($thumbnail->width)->toBe(1280)
+        ->and($thumbnail->height)->toBe(720)
+        ->and($thumbnail->thumbnails['default'])->toBeInstanceOf(YoutubeThumbnailData::class)
+        ->and($thumbnail->thumbnails['default']->url)->toBe('https://example.com/thumb.jpg');
+
+    expect(GoogleBusinessReviewReplyResponse::fromArray([
+        'success' => true,
+        'reply' => ['comment' => 'Thanks!'],
+    ])->reply['comment'])->toBe('Thanks!');
 });
 
 test('explicit current platform options round trip without an additional fields bag', function (): void {

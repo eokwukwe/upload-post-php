@@ -21,16 +21,22 @@ use Softgeng\UploadPost\Data\GenerateJwtData;
 use Softgeng\UploadPost\Data\HistoryQueryData;
 use Softgeng\UploadPost\Data\NotificationConfigData;
 use Softgeng\UploadPost\Data\Responses\ActionResponse;
+use Softgeng\UploadPost\Data\Responses\AudienceResponse;
 use Softgeng\UploadPost\Data\Responses\AnalyticsResponse;
 use Softgeng\UploadPost\Data\Responses\CommentsResponse;
 use Softgeng\UploadPost\Data\Responses\FacebookPagesResponse;
+use Softgeng\UploadPost\Data\Responses\GenericResponse;
 use Softgeng\UploadPost\Data\Responses\GoogleBusinessLocationsResponse;
+use Softgeng\UploadPost\Data\Responses\GoogleBusinessReviewReplyResponse;
+use Softgeng\UploadPost\Data\Responses\GoogleBusinessReviewsResponse;
 use Softgeng\UploadPost\Data\Responses\HistoryResponse;
+use Softgeng\UploadPost\Data\Responses\InstagramPublishingLimitResponse;
 use Softgeng\UploadPost\Data\Responses\JwtResponse;
 use Softgeng\UploadPost\Data\Responses\LinkedinPagesResponse;
 use Softgeng\UploadPost\Data\Responses\MediaResponse;
 use Softgeng\UploadPost\Data\Responses\NotificationConfigResponse;
 use Softgeng\UploadPost\Data\Responses\PinterestBoardsResponse;
+use Softgeng\UploadPost\Data\Responses\PinterestBoardSectionsResponse;
 use Softgeng\UploadPost\Data\Responses\PlatformMetricsResponse;
 use Softgeng\UploadPost\Data\Responses\PostAnalyticsResponse;
 use Softgeng\UploadPost\Data\Responses\QueueNextSlotResponse;
@@ -40,13 +46,16 @@ use Softgeng\UploadPost\Data\Responses\QueueSlotFullResponse;
 use Softgeng\UploadPost\Data\Responses\ScheduledPostResponse;
 use Softgeng\UploadPost\Data\Responses\ScheduledPostsResponse;
 use Softgeng\UploadPost\Data\Responses\StatusResponse;
+use Softgeng\UploadPost\Data\Responses\ThreadsPublishingLimitResponse;
 use Softgeng\UploadPost\Data\Responses\TikTokLocationsResponse;
 use Softgeng\UploadPost\Data\Responses\TikTokMusicResponse;
+use Softgeng\UploadPost\Data\Responses\TikTokPublishingSettingsResponse;
 use Softgeng\UploadPost\Data\Responses\TotalImpressionsResponse;
 use Softgeng\UploadPost\Data\Responses\UploadResponse;
 use Softgeng\UploadPost\Data\Responses\UserPreferencesResponse;
 use Softgeng\UploadPost\Data\Responses\UserProfilesResponse;
 use Softgeng\UploadPost\Data\Responses\UserResponse;
+use Softgeng\UploadPost\Data\Responses\YoutubeThumbnailResponse;
 use Softgeng\UploadPost\Data\ScheduledPostsQueryData;
 use Softgeng\UploadPost\Data\UploadDocumentData;
 use Softgeng\UploadPost\Data\UploadPhotosData;
@@ -55,6 +64,8 @@ use Softgeng\UploadPost\Data\UploadVideoData;
 use Softgeng\UploadPost\Exceptions\UploadPostConnectionException;
 use Softgeng\UploadPost\Exceptions\UploadPostException;
 use Softgeng\UploadPost\Exceptions\UploadPostValidationException;
+use Softgeng\UploadPost\Support\Media;
+use Softgeng\UploadPost\Support\MultipartPayload;
 use Softgeng\UploadPost\Support\UploadPostConfig;
 use Softgeng\UploadPost\Testing\UploadPostFake;
 use Throwable;
@@ -284,6 +295,63 @@ final readonly class UploadPostClient
             'profile' => $profile,
             'q' => $q,
         ]));
+    }
+
+    public function getTikTokPublishingSettings(string $profile): TikTokPublishingSettingsResponse
+    {
+        $this->requireNonBlank($profile, 'profile');
+
+        return TikTokPublishingSettingsResponse::fromArray(
+            $this->get('/uploadposts/tiktok/settings', ['profile' => $profile])
+        );
+    }
+
+    public function getInstagramPublishingLimit(string $profile, ?bool $refresh = null): InstagramPublishingLimitResponse
+    {
+        $this->requireNonBlank($profile, 'profile');
+
+        return InstagramPublishingLimitResponse::fromArray(
+            $this->get('/uploadposts/instagram/publishing_limit', $this->clean([
+                'profile' => $profile,
+                'refresh' => $refresh,
+            ]))
+        );
+    }
+
+    public function getThreadsPublishingLimit(string $user, ?bool $refresh = null): ThreadsPublishingLimitResponse
+    {
+        $this->requireNonBlank($user, 'user');
+
+        return ThreadsPublishingLimitResponse::fromArray(
+            $this->get('/uploadposts/threads/publishing_limit', $this->clean([
+                'user' => $user,
+                'refresh' => $refresh,
+            ]))
+        );
+    }
+
+    public function getAudience(
+        string $user,
+        ?string $startDate = null,
+        ?string $endDate = null,
+        ?string $benchmarkCategory = null,
+        string $platform = 'tiktok',
+    ): AudienceResponse {
+        $this->requireNonBlank($user, 'user');
+        $this->requireNonBlank($platform, 'platform');
+        $startDate = $startDate === null ? null : trim($startDate);
+        $endDate = $endDate === null ? null : trim($endDate);
+        $this->validateAudienceDates($startDate, $endDate);
+
+        return AudienceResponse::fromArray(
+            $this->get('/uploadposts/audience', $this->clean([
+                'platform' => $platform,
+                'user' => $user,
+                'start_date' => $startDate,
+                'end_date' => $endDate,
+                'benchmark_category' => $benchmarkCategory,
+            ]))
+        );
     }
 
     public function listScheduled(?ScheduledPostsQueryData $query = null): ScheduledPostsResponse
@@ -607,11 +675,157 @@ final readonly class UploadPostClient
         );
     }
 
+    public function createPinterestBoard(
+        string $user,
+        string $name,
+        ?string $description = null,
+        ?string $privacy = null,
+    ): ActionResponse {
+        $this->requireNonBlank($user, 'user');
+        $this->requireNonBlank($name, 'name');
+
+        if ($privacy !== null) {
+            $privacy = strtoupper(trim($privacy));
+
+            if (! in_array($privacy, ['PUBLIC', 'PROTECTED'], true)) {
+                throw new InvalidArgumentException('privacy must be PUBLIC or PROTECTED.');
+            }
+        }
+
+        return ActionResponse::fromArray($this->post('/uploadposts/pinterest/boards', $this->clean([
+            'user' => $user,
+            'name' => $name,
+            'description' => $description,
+            'privacy' => $privacy,
+        ])));
+    }
+
+    public function getPinterestBoardSections(string $boardId, string $profile): PinterestBoardSectionsResponse
+    {
+        $this->requireNonBlank($boardId, 'boardId');
+        $this->requireNonBlank($profile, 'profile');
+
+        return PinterestBoardSectionsResponse::fromArray(
+            $this->get('/uploadposts/pinterest/boards/'.rawurlencode($boardId).'/sections', ['profile' => $profile])
+        );
+    }
+
+    public function createPinterestBoardSection(string $boardId, string $user, string $name): ActionResponse
+    {
+        $this->requireNonBlank($boardId, 'boardId');
+        $this->requireNonBlank($user, 'user');
+        $this->requireNonBlank($name, 'name');
+
+        if (mb_strlen($name) > 180) {
+            throw new InvalidArgumentException('name must be 180 characters or fewer.');
+        }
+
+        return ActionResponse::fromArray($this->post(
+            '/uploadposts/pinterest/boards/'.rawurlencode($boardId).'/sections',
+            ['user' => $user, 'name' => $name]
+        ));
+    }
+
     public function getGoogleBusinessLocations(?string $profile = null): GoogleBusinessLocationsResponse
     {
         return GoogleBusinessLocationsResponse::fromArray(
             $this->get('/uploadposts/google-business/locations', $this->clean(['profile' => $profile]))
         );
+    }
+
+    public function getGoogleBusinessReviews(string $user, array $query = []): GoogleBusinessReviewsResponse
+    {
+        $this->requireNonBlank($user, 'user');
+
+        return GoogleBusinessReviewsResponse::fromArray(
+            $this->get('/uploadposts/google-business/reviews', $this->clean([
+                'user' => $user,
+                ...array_diff_key($query, ['user' => true]),
+            ]))
+        );
+    }
+
+    /** @param array<string, mixed> $query */
+    public function getGoogleBusinessReviewsBatch(array $query = []): GenericResponse
+    {
+        return GenericResponse::fromArray($this->get('/uploadposts/google-business/reviews/batch', $query));
+    }
+
+    public function replyToGoogleBusinessReview(
+        string $user,
+        string $comment,
+        ?string $reviewName = null,
+        ?string $reviewId = null,
+        ?string $locationId = null,
+    ): GoogleBusinessReviewReplyResponse {
+        $this->requireNonBlank($user, 'user');
+        $this->requireNonBlank($comment, 'comment');
+        $this->validateReviewTarget($reviewName, $reviewId, $locationId);
+
+        return GoogleBusinessReviewReplyResponse::fromArray($this->put('/uploadposts/google-business/reviews/reply', $this->clean([
+            'user' => $user,
+            'comment' => $comment,
+            'review_name' => $reviewName,
+            'review_id' => $reviewId,
+            'location_id' => $locationId,
+        ])));
+    }
+
+    public function deleteGoogleBusinessReviewReply(
+        string $user,
+        ?string $reviewName = null,
+        ?string $reviewId = null,
+        ?string $locationId = null,
+    ): ActionResponse {
+        $this->requireNonBlank($user, 'user');
+        $this->validateReviewTarget($reviewName, $reviewId, $locationId);
+
+        return ActionResponse::fromArray($this->delete('/uploadposts/google-business/reviews/reply', $this->clean([
+            'user' => $user,
+            'review_name' => $reviewName,
+            'review_id' => $reviewId,
+            'location_id' => $locationId,
+        ])));
+    }
+
+    public function setYoutubeThumbnail(
+        string $user,
+        string $videoId,
+        string|object|null $thumbnail = null,
+        ?string $thumbnailUrl = null,
+    ): YoutubeThumbnailResponse {
+        $this->requireNonBlank($user, 'user');
+        $this->requireNonBlank($videoId, 'videoId');
+
+        if (($thumbnail === null) === ($thumbnailUrl === null || trim($thumbnailUrl) === '')) {
+            throw new InvalidArgumentException('Exactly one of thumbnail or thumbnailUrl is required.');
+        }
+
+        if (is_string($thumbnail) && preg_match('/^https?:\/\//i', trim($thumbnail)) === 1) {
+            throw new InvalidArgumentException('thumbnail must be a local file input; use thumbnailUrl for URLs.');
+        }
+
+        if ($thumbnailUrl !== null && preg_match('/^https?:\/\//i', trim($thumbnailUrl)) !== 1) {
+            throw new InvalidArgumentException('thumbnailUrl must be an absolute HTTP(S) URL.');
+        }
+
+        if ($thumbnail !== null) {
+            $media = Media::from($thumbnail);
+            $media->validate('thumbnail');
+
+            $payload = new MultipartPayload;
+            $payload->field('user', $user)->field('video_id', $videoId)->media('thumbnail', $media);
+
+            return YoutubeThumbnailResponse::fromArray(
+                $this->multipart('/uploadposts/youtube/thumbnail', $payload->all())
+            );
+        }
+
+        return YoutubeThumbnailResponse::fromArray($this->post('/uploadposts/youtube/thumbnail', [
+            'user' => $user,
+            'video_id' => $videoId,
+            'thumbnail_url' => $thumbnailUrl,
+        ]));
     }
 
     public function getGoogleBusinessLocation(string $profileUsername): GoogleBusinessLocationsResponse
@@ -724,6 +938,15 @@ final readonly class UploadPostClient
      * @param  array<string, mixed>  $body
      * @return array<string, mixed>
      */
+    private function put(string $endpoint, array $body = []): array
+    {
+        return $this->send(fn () => $this->http(withRetry: false)->asJson()->put($endpoint, $body));
+    }
+
+    /**
+     * @param  array<string, mixed>  $body
+     * @return array<string, mixed>
+     */
     private function patch(string $endpoint, array $body = []): array
     {
         return $this->send(fn () => $this->http(withRetry: false)->asJson()->patch($endpoint, $body));
@@ -782,6 +1005,38 @@ final readonly class UploadPostClient
     {
         if (trim($value) === '') {
             throw new InvalidArgumentException("{$field} is required.");
+        }
+    }
+
+    private function validateReviewTarget(?string $reviewName, ?string $reviewId, ?string $locationId): void
+    {
+        $hasReviewName = trim((string) $reviewName) !== '';
+        $hasReviewPair = trim((string) $reviewId) !== '' && trim((string) $locationId) !== '';
+
+        if ($hasReviewName xor $hasReviewPair) {
+            return;
+        }
+
+        throw new InvalidArgumentException('Provide either reviewName or reviewId and locationId, not both.');
+    }
+
+    private function validateAudienceDates(?string $startDate, ?string $endDate): void
+    {
+        foreach (['startDate' => $startDate, 'endDate' => $endDate] as $field => $value) {
+            if ($value === null || trim($value) === '') {
+                continue;
+            }
+
+            $date = trim($value);
+            $parsed = DateTimeImmutable::createFromFormat('!Y-m-d', $date);
+            $errors = DateTimeImmutable::getLastErrors();
+
+            if ($parsed === false
+                || ($errors !== false && ($errors['warning_count'] > 0 || $errors['error_count'] > 0))
+                || $parsed->format('Y-m-d') !== $date
+            ) {
+                throw new InvalidArgumentException("{$field} must be a valid ISO 8601 date.");
+            }
         }
     }
 

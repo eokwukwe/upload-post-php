@@ -14,9 +14,18 @@ use Softgeng\UploadPost\Data\HistoryQueryData;
 use Softgeng\UploadPost\Data\NotificationConfigData;
 use Softgeng\UploadPost\Data\Responses\PlatformMetricsResponse;
 use Softgeng\UploadPost\Data\Responses\PostAnalyticsResponse;
+use Softgeng\UploadPost\Data\Responses\AudienceResponse;
+use Softgeng\UploadPost\Data\Responses\GoogleBusinessReviewsResponse;
+use Softgeng\UploadPost\Data\Responses\GoogleBusinessReviewReplyResponse;
+use Softgeng\UploadPost\Data\Responses\GenericResponse;
+use Softgeng\UploadPost\Data\Responses\InstagramPublishingLimitResponse;
+use Softgeng\UploadPost\Data\Responses\PinterestBoardSectionsResponse;
+use Softgeng\UploadPost\Data\Responses\ThreadsPublishingLimitResponse;
 use Softgeng\UploadPost\Data\Responses\TikTokLocationsResponse;
 use Softgeng\UploadPost\Data\Responses\TikTokMusicResponse;
+use Softgeng\UploadPost\Data\Responses\TikTokPublishingSettingsResponse;
 use Softgeng\UploadPost\Data\Responses\TotalImpressionsResponse;
+use Softgeng\UploadPost\Data\Responses\YoutubeThumbnailResponse;
 use Softgeng\UploadPost\Data\ScheduledPostsQueryData;
 use Softgeng\UploadPost\Data\UploadDocumentData;
 use Softgeng\UploadPost\Data\UploadPhotosData;
@@ -148,6 +157,96 @@ it('calls TikTok music and location endpoints with documented query parameters',
             'profile' => 'profile',
             'q' => 'Museo del Prado',
         ]);
+});
+
+it('calls the current-platform helper endpoints', function (): void {
+    $http = new HttpFactory;
+    $client = uploadPostClientWithFake($http);
+
+    expect($client->getTikTokPublishingSettings('profile'))->toBeInstanceOf(TikTokPublishingSettingsResponse::class)
+        ->and($client->getInstagramPublishingLimit('profile', true))->toBeInstanceOf(InstagramPublishingLimitResponse::class)
+        ->and($client->getThreadsPublishingLimit('profile', true))->toBeInstanceOf(ThreadsPublishingLimitResponse::class)
+        ->and($client->getAudience('profile', ' 2026-08-01 ', ' 2026-08-30 ', 'EDUCATION_AND_TRAINING'))->toBeInstanceOf(AudienceResponse::class)
+        ->and($client->getGoogleBusinessReviews('profile', ['pageSize' => 20]))->toBeInstanceOf(GoogleBusinessReviewsResponse::class)
+        ->and($client->getGoogleBusinessReviewsBatch(['user' => 'profile', 'location_ids' => ['location-1']]))->toBeInstanceOf(GenericResponse::class)
+        ->and($client->replyToGoogleBusinessReview('profile', 'Thanks!', reviewName: 'accounts/1/reviews/1'))->toBeInstanceOf(GoogleBusinessReviewReplyResponse::class)
+        ->and($client->deleteGoogleBusinessReviewReply('profile', reviewName: 'accounts/1/reviews/1'))->toBeInstanceOf(\Softgeng\UploadPost\Data\Responses\ActionResponse::class)
+        ->and($client->createPinterestBoard('profile', 'Recipes'))->toBeInstanceOf(\Softgeng\UploadPost\Data\Responses\ActionResponse::class)
+        ->and($client->getPinterestBoardSections('board-1', 'profile'))->toBeInstanceOf(PinterestBoardSectionsResponse::class)
+        ->and($client->createPinterestBoardSection('board-1', 'profile', 'Breakfast'))->toBeInstanceOf(\Softgeng\UploadPost\Data\Responses\ActionResponse::class)
+        ->and($client->setYoutubeThumbnail('profile', 'video-1', thumbnailUrl: 'https://example.com/thumb.jpg'))->toBeInstanceOf(YoutubeThumbnailResponse::class)
+        ->and($client->setYoutubeThumbnail('profile', 'video-2', thumbnail: __FILE__))->toBeInstanceOf(YoutubeThumbnailResponse::class);
+
+    $http->assertSent(fn ($request): bool => $request->method() === 'GET'
+        && str_contains((string) $request->url(), '/uploadposts/tiktok/settings')
+        && requestQuery((string) $request->url()) === ['profile' => 'profile']);
+    $http->assertSent(fn ($request): bool => $request->method() === 'GET'
+        && str_contains((string) $request->url(), '/uploadposts/instagram/publishing_limit')
+        && requestQuery((string) $request->url()) === ['profile' => 'profile', 'refresh' => '1']);
+    $http->assertSent(fn ($request): bool => $request->method() === 'GET'
+        && str_contains((string) $request->url(), '/uploadposts/threads/publishing_limit')
+        && requestQuery((string) $request->url()) === ['user' => 'profile', 'refresh' => '1']);
+    $http->assertSent(fn ($request): bool => $request->method() === 'GET'
+        && str_contains((string) $request->url(), '/uploadposts/audience')
+        && requestQuery((string) $request->url()) === [
+            'platform' => 'tiktok',
+            'user' => 'profile',
+            'start_date' => '2026-08-01',
+            'end_date' => '2026-08-30',
+            'benchmark_category' => 'EDUCATION_AND_TRAINING',
+        ]);
+    $http->assertSent(fn ($request): bool => $request->method() === 'GET'
+        && str_contains((string) $request->url(), '/uploadposts/google-business/reviews')
+        && requestQuery((string) $request->url()) === ['user' => 'profile', 'pageSize' => '20']);
+    $http->assertSent(fn ($request): bool => $request->method() === 'GET'
+        && str_contains((string) $request->url(), '/uploadposts/google-business/reviews/batch')
+        && requestQuery((string) $request->url()) === ['user' => 'profile', 'location_ids' => ['location-1']]);
+    $http->assertSent(fn ($request): bool => $request->method() === 'PUT'
+        && str_ends_with((string) $request->url(), '/uploadposts/google-business/reviews/reply')
+        && $request->data() === ['user' => 'profile', 'comment' => 'Thanks!', 'review_name' => 'accounts/1/reviews/1']);
+    $http->assertSent(fn ($request): bool => $request->method() === 'DELETE'
+        && str_ends_with((string) $request->url(), '/uploadposts/google-business/reviews/reply')
+        && $request->data() === ['user' => 'profile', 'review_name' => 'accounts/1/reviews/1']);
+    $http->assertSent(fn ($request): bool => $request->method() === 'POST'
+        && str_ends_with((string) $request->url(), '/uploadposts/pinterest/boards')
+        && $request->data() === ['user' => 'profile', 'name' => 'Recipes']);
+    $http->assertSent(fn ($request): bool => $request->method() === 'GET'
+        && str_contains((string) $request->url(), '/uploadposts/pinterest/boards/board-1/sections')
+        && requestQuery((string) $request->url()) === ['profile' => 'profile']);
+    $http->assertSent(fn ($request): bool => $request->method() === 'POST'
+        && str_ends_with((string) $request->url(), '/uploadposts/pinterest/boards/board-1/sections')
+        && $request->data() === ['user' => 'profile', 'name' => 'Breakfast']);
+    $http->assertSent(fn ($request): bool => $request->method() === 'POST'
+        && str_contains((string) $request->url(), '/uploadposts/youtube/thumbnail')
+        && $request->data() === [
+            'user' => 'profile',
+            'video_id' => 'video-1',
+            'thumbnail_url' => 'https://example.com/thumb.jpg',
+        ]);
+});
+
+it('validates helper endpoint identifiers and exclusive inputs', function (): void {
+    $client = uploadPostClientWithFake(new HttpFactory);
+
+    expect(fn (): mixed => $client->getTikTokPublishingSettings(' '))
+        ->toThrow(InvalidArgumentException::class, 'profile is required.')
+        ->and(fn (): mixed => $client->getAudience('profile', '2026-02-30'))
+        ->toThrow(InvalidArgumentException::class, 'startDate must be a valid ISO 8601 date.')
+        ->and(fn (): mixed => $client->replyToGoogleBusinessReview('profile', 'Thanks!'))
+        ->toThrow(InvalidArgumentException::class, 'Provide either reviewName or reviewId and locationId, not both.')
+        ->and(fn (): mixed => $client->replyToGoogleBusinessReview('profile', 'Thanks!', 'accounts/1/reviews/1', 'review-1', 'location-1'))
+        ->toThrow(InvalidArgumentException::class, 'Provide either reviewName or reviewId and locationId, not both.')
+        ->and(fn (): mixed => $client->setYoutubeThumbnail('profile', 'video-1'))
+        ->toThrow(InvalidArgumentException::class, 'Exactly one of thumbnail or thumbnailUrl is required.')
+        ->and(fn (): mixed => $client->setYoutubeThumbnail('profile', 'video-1', thumbnail: 'https://example.com/thumb.jpg'))
+        ->toThrow(InvalidArgumentException::class, 'thumbnail must be a local file input; use thumbnailUrl for URLs.')
+        ->and(fn (): mixed => $client->setYoutubeThumbnail('profile', 'video-1', thumbnailUrl: 'not-a-url'))
+        ->toThrow(InvalidArgumentException::class, 'thumbnailUrl must be an absolute HTTP(S) URL.');
+
+    expect(fn (): mixed => $client->createPinterestBoard('profile', 'Recipes', privacy: 'SECRET'))
+        ->toThrow(InvalidArgumentException::class, 'privacy must be PUBLIC or PROTECTED.')
+        ->and(fn (): mixed => $client->createPinterestBoardSection('board-1', 'profile', str_repeat('x', 181)))
+        ->toThrow(InvalidArgumentException::class, 'name must be 180 characters or fewer.');
 });
 
 it('calls upload endpoints', function (): void {
