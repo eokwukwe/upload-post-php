@@ -65,6 +65,7 @@ it('sends idempotency keys with the documented upload types', function (): void 
         idempotency_key: 'idem-text',
     ));
     $client->uploadDocument(new UploadDocumentData(
+        platforms: ['linkedin'],
         document: 'https://example.com/document.pdf',
         user: 'profile',
         title: 'Document',

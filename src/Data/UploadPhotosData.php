@@ -49,8 +49,11 @@ final readonly class UploadPhotosData
      */
     public static function fromArray(array $data): self
     {
+        $photos = $data['photos'] ?? $data['photo'] ?? [];
+        unset($data['photo']);
+
         return new self(
-            photos: self::mediaListFrom($data['photos'] ?? $data['photo'] ?? []),
+            photos: self::mediaListFrom($photos),
             common: self::commonFrom($data),
             options: self::optionsFrom($data),
             idempotency_key: self::stringOrNull($data['idempotency_key'] ?? null),

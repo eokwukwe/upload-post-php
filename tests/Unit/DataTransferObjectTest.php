@@ -11,6 +11,13 @@ use Softgeng\UploadPost\Data\GenerateJwtData;
 use Softgeng\UploadPost\Data\HistoryQueryData;
 use Softgeng\UploadPost\Data\NotificationConfigData;
 use Softgeng\UploadPost\Data\PlatformOptions;
+use Softgeng\UploadPost\Data\Platforms\FacebookOptions;
+use Softgeng\UploadPost\Data\Platforms\InstagramOptions;
+use Softgeng\UploadPost\Data\Platforms\LinkedInOptions;
+use Softgeng\UploadPost\Data\Platforms\ThreadsOptions;
+use Softgeng\UploadPost\Data\Platforms\TikTokOptions;
+use Softgeng\UploadPost\Data\Platforms\XOptions;
+use Softgeng\UploadPost\Data\Platforms\YouTubeOptions;
 use Softgeng\UploadPost\Data\Responses\ActionResponse;
 use Softgeng\UploadPost\Data\Responses\AudienceResponse;
 use Softgeng\UploadPost\Data\Responses\CommentsResponse;
@@ -452,11 +459,13 @@ test('request DTOs can be created from arrays', function (): void {
         'platforms' => ['youtube'],
         'title' => 'Video',
         'async_upload' => 'true',
-        'tags' => ['php'],
-        'youtube_playlist_id' => 'playlist-123',
-        'youtube_subtitles' => [
-            ['language' => 'en', 'file' => __FILE__],
-        ],
+        'options' => ['youtube' => [
+            'tags' => ['php'],
+            'youtube_playlist_id' => 'playlist-123',
+            'youtube_subtitles' => [
+                ['language' => 'en', 'file' => __FILE__],
+            ],
+        ]],
         'idempotency_key' => 'idem-video',
     ]);
     $videoContents = array_column($video->toMultipart()->all(), 'contents', 'name');
@@ -470,25 +479,26 @@ test('request DTOs can be created from arrays', function (): void {
     $text = UploadTextData::fromArray([
         'common' => ['user' => 'profile', 'platforms' => ['x'], 'title' => 'Text'],
         'link_url' => 'https://example.com',
-        'options' => ['poll_options' => ['yes', 'no'], 'poll_duration' => '60'],
+        'options' => ['x' => ['poll_options' => ['yes', 'no'], 'poll_duration' => '60']],
     ]);
 
     expect($text->common->title)->toBe('Text')
-        ->and($text->options->poll_options)->toBe(['yes', 'no'])
-        ->and($text->options->poll_duration)->toBe('60');
+        ->and($text->options->x?->poll_options)->toBe(['yes', 'no'])
+        ->and($text->options->x?->poll_duration)->toBe('60');
 
     expect(UploadPhotosData::fromArray([
         'photos' => ['https://example.com/photo.jpg'],
         'common' => new CommonUploadData(user: 'profile', platforms: ['instagram']),
-        'options' => new PlatformOptions(media_type: InstagramMediaType::Image),
-    ])->options->media_type)->toBe(InstagramMediaType::Image);
+        'options' => new PlatformOptions(instagram: new InstagramOptions(media_type: InstagramMediaType::Image)),
+    ])->options->instagram?->media_type)->toBe(InstagramMediaType::Image);
 
     expect(UploadDocumentData::fromArray([
         'document' => 'https://example.com/document.pdf',
         'user' => 'profile',
         'title' => 'Document',
-        'visibility' => 'PUBLIC',
-    ])->options->visibility)->toBe(LinkedInVisibility::Public);
+        'platforms' => ['linkedin'],
+        'options' => ['linkedin' => ['visibility' => 'PUBLIC']],
+    ])->options->linkedin?->visibility)->toBe(LinkedInVisibility::Public);
 });
 
 test('request DTOs can be converted to arrays', function (): void {
@@ -504,12 +514,14 @@ test('request DTOs can be converted to arrays', function (): void {
             async_upload: false,
         ),
         options: new PlatformOptions(
-            tags: ['php'],
-            embeddable: false,
-            youtube_playlist_id: 'playlist-123',
-            youtube_subtitles: [
-                new YouTubeSubtitleData(language: 'en', file: __FILE__),
-            ],
+            youtube: new YouTubeOptions(
+                tags: ['php'],
+                embeddable: false,
+                youtube_playlist_id: 'playlist-123',
+                youtube_subtitles: [
+                    new YouTubeSubtitleData(language: 'en', file: __FILE__),
+                ],
+            ),
         ),
         idempotency_key: 'idem-video',
     );
@@ -523,7 +535,7 @@ test('request DTOs can be converted to arrays', function (): void {
             'scheduled_date' => $scheduledDate->format(DateTimeInterface::ATOM),
             'async_upload' => false,
         ],
-        'options' => [
+        'options' => ['youtube' => [
             'tags' => ['php'],
             'embeddable' => false,
             'youtube_playlist_id' => 'playlist-123',
@@ -531,29 +543,32 @@ test('request DTOs can be converted to arrays', function (): void {
                 ['language' => 'en', 'file' => __FILE__],
             ],
         ],
+        ],
         'idempotency_key' => 'idem-video',
     ]);
 
     expect(UploadTextData::fromArray([
         'common' => ['user' => 'profile', 'platforms' => ['x'], 'title' => 'Text'],
-        'options' => ['x_long_text_as_post' => true],
+        'options' => ['x' => ['x_long_text_as_post' => true]],
     ])->toArray())->toBe([
         'common' => ['user' => 'profile', 'platforms' => ['x'], 'title' => 'Text'],
-        'options' => ['x_long_text_as_post' => true],
+        'options' => ['x' => ['x_long_text_as_post' => true]],
     ]);
 
     expect(UploadDocumentData::fromArray([
         'document' => 'https://example.com/document.pdf',
         'user' => 'profile',
         'title' => 'Document',
+        'platforms' => ['linkedin'],
         'first_comment' => 'General first comment',
-        'linkedin_first_comment' => 'LinkedIn first comment',
+        'options' => ['linkedin' => ['linkedin_first_comment' => 'LinkedIn first comment']],
     ])->toArray())->toBe([
         'document' => 'https://example.com/document.pdf',
         'user' => 'profile',
         'title' => 'Document',
+        'platforms' => ['linkedin'],
         'first_comment' => 'General first comment',
-        'linkedin_first_comment' => 'LinkedIn first comment',
+        'options' => ['linkedin' => ['linkedin_first_comment' => 'LinkedIn first comment']],
     ]);
 
     expect(NotificationConfigData::webhook('https://example.com/webhook')->toArray())->toBe([
@@ -601,35 +616,33 @@ test('request DTOs can be converted to arrays', function (): void {
 
 test('documented platform options round trip through arrays', function (): void {
     expect(PlatformOptions::fromArray([
-        'share_mode' => 'TRIAL_REELS_DONT_SHARE_TO_FOLLOWERS',
-        'thumbnail' => 'https://example.com/youtube-thumbnail.jpg',
-        'reply_to_id' => 'post-123',
-        'exclude_reply_user_ids' => ['user-1', 'user-2'],
+        'instagram' => ['share_mode' => 'TRIAL_REELS_DONT_SHARE_TO_FOLLOWERS'],
+        'x' => [
+            'reply_to_id' => 'post-123',
+            'exclude_reply_user_ids' => ['user-1', 'user-2'],
+        ],
     ])->toArray())->toBe([
-        'share_mode' => 'TRIAL_REELS_DONT_SHARE_TO_FOLLOWERS',
-        'thumbnail' => 'https://example.com/youtube-thumbnail.jpg',
-        'reply_to_id' => 'post-123',
-        'exclude_reply_user_ids' => ['user-1', 'user-2'],
+        'instagram' => ['share_mode' => 'TRIAL_REELS_DONT_SHARE_TO_FOLLOWERS'],
+        'x' => [
+            'reply_to_id' => 'post-123',
+            'exclude_reply_user_ids' => ['user-1', 'user-2'],
+        ],
     ])->and(PlatformOptions::fromArray([
-        'tiktok_location_name' => 'Lagos',
-    ])->tiktok_location_name)->toBe('Lagos');
+        'tiktok' => ['tiktok_location_name' => 'Lagos'],
+    ])->tiktok?->tiktok_location_name)->toBe('Lagos');
 });
 
 test('Facebook unpublished content type enum serializes to API values', function (): void {
     $upload = new UploadVideoData(
         video: 'https://example.com/video.mp4',
         common: new CommonUploadData(user: 'profile', platforms: [Platform::Facebook], title: 'Video'),
-        options: new PlatformOptions(
-            facebook_unpublished_content_type: FacebookUnpublishedContentType::Draft,
-        ),
+        options: new PlatformOptions(facebook: new FacebookOptions(facebook_unpublished_content_type: FacebookUnpublishedContentType::Draft)),
     );
 
-    expect((new PlatformOptions(
-        facebook_unpublished_content_type: FacebookUnpublishedContentType::InlineCreated,
-    ))->toArray())->toHaveKey('facebook_unpublished_content_type', 'INLINE_CREATED')
+    expect((new PlatformOptions(facebook: new FacebookOptions(facebook_unpublished_content_type: FacebookUnpublishedContentType::InlineCreated)))->toArray())->toHaveKey('facebook.facebook_unpublished_content_type', 'INLINE_CREATED')
         ->and(PlatformOptions::fromArray([
-            'facebook_unpublished_content_type' => 'ADS_POST',
-        ])->toArray())->toHaveKey('facebook_unpublished_content_type', 'ADS_POST')
+            'facebook' => ['facebook_unpublished_content_type' => 'ADS_POST'],
+        ])->toArray())->toHaveKey('facebook.facebook_unpublished_content_type', 'ADS_POST')
         ->and(array_column($upload->toMultipart()->all(), 'contents', 'name'))
         ->toHaveKey('facebook_unpublished_content_type', 'DRAFT');
 });
@@ -643,17 +656,17 @@ test('Instagram share mode and YouTube license enums serialize to API values', f
             title: 'Video',
         ),
         options: new PlatformOptions(
-            share_mode: InstagramShareMode::TrialReelsShareToFollowersIfLiked,
-            license: YouTubeLicense::CreativeCommon,
+            instagram: new InstagramOptions(share_mode: InstagramShareMode::TrialReelsShareToFollowersIfLiked),
+            youtube: new YouTubeOptions(license: YouTubeLicense::CreativeCommon),
         ),
     );
 
     expect((new PlatformOptions(
-        share_mode: InstagramShareMode::TrialReelsShareToFollowersIfLiked,
-        license: YouTubeLicense::CreativeCommon,
+        instagram: new InstagramOptions(share_mode: InstagramShareMode::TrialReelsShareToFollowersIfLiked),
+        youtube: new YouTubeOptions(license: YouTubeLicense::CreativeCommon),
     ))->toArray())->toMatchArray([
-        'share_mode' => 'TRIAL_REELS_SHARE_TO_FOLLOWERS_IF_LIKED',
-        'license' => 'creativeCommon',
+        'instagram' => ['share_mode' => 'TRIAL_REELS_SHARE_TO_FOLLOWERS_IF_LIKED'],
+        'youtube' => ['license' => 'creativeCommon'],
     ])
         ->and(array_column($upload->toMultipart()->all(), 'contents', 'name'))
         ->toMatchArray([
@@ -668,20 +681,20 @@ test('TikTok photo AI and draft aliases serialize through canonical fields', fun
     $photo = new UploadPhotosData(
         photos: ['https://example.com/photo.jpg'],
         common: $common,
-        options: new PlatformOptions(is_aigc: true),
+        options: new PlatformOptions(tiktok: new TikTokOptions(is_aigc: true)),
     );
 
     expect(array_column($photo->toMultipart()->all(), 'contents', 'name'))
         ->toHaveKey('is_aigc', 'true')
-        ->and(PlatformOptions::fromArray(['tiktok_is_ai_generated' => true])->toArray())
+        ->and(TikTokOptions::fromArray(['tiktok_is_ai_generated' => true])->toArray())
         ->toHaveKey('is_aigc', true)
-        ->and(PlatformOptions::fromArray(['is_ai_generated' => true])->toArray())
+        ->and(TikTokOptions::fromArray(['is_ai_generated' => true])->toArray())
         ->toHaveKey('is_aigc', true)
-        ->and(PlatformOptions::fromArray(['tiktok_upload_to_draft' => true])->toArray())
+        ->and(TikTokOptions::fromArray(['tiktok_upload_to_draft' => true])->toArray())
         ->toHaveKey('post_mode', 'MEDIA_UPLOAD')
-        ->and(PlatformOptions::fromArray(['upload_to_draft' => true])->toArray())
+        ->and(TikTokOptions::fromArray(['upload_to_draft' => true])->toArray())
         ->toHaveKey('post_mode', 'MEDIA_UPLOAD')
-        ->and(PlatformOptions::fromArray(['upload_to_draft' => 'false'])->toArray())
+        ->and(TikTokOptions::fromArray(['upload_to_draft' => 'false'])->toArray())
         ->not->toHaveKey('post_mode');
 });
 
@@ -744,70 +757,86 @@ test('current-platform helper responses expose documented fields', function (): 
 
 test('explicit current platform options round trip without an additional fields bag', function (): void {
     $options = PlatformOptions::fromArray([
-        'disable_inbox_fallback' => true,
-        'tiktok_cover_image' => __FILE__,
-        'tiktok_cover_image_url' => 'https://example.com/cover.jpg',
-        'tiktok_is_ads_only' => true,
-        'tiktok_location_id' => 'location-123',
-        'tiktok_location_name' => 'Lagos',
-        'tiktok_music_id' => 'music-123',
-        'tiktok_music_start' => '100',
-        'tiktok_music_end' => '200',
-        'tiktok_music_volume' => '60',
-        'tiktok_original_sound_volume' => '40',
-        'tiktok_tto_invite_link' => 'https://example.com/invite',
-        'instagram_alt_text' => ['first', 'second'],
-        'youtube_notify_subscribers' => false,
-        'youtube_publish_at' => '2026-12-01T12:00:00Z',
-        'linkedin_disable_reshare' => true,
-        'linkedin_alt_text' => ['first', 'second'],
-        'linkedin_subtitles' => __FILE__,
-        'linkedin_subtitles_url' => 'https://example.com/subtitles.srt',
-        'linkedin_subtitles_text' => "1\n00:00:00,000 --> 00:00:01,000\nHello",
-        'linkedin_link_title' => 'Title',
-        'linkedin_link_description' => 'Description',
-        'linkedin_thumbnail_alt_text' => 'Thumbnail',
-        'linkedin_poll_question' => 'Question?',
-        'linkedin_poll_options' => ['Yes', 'No'],
-        'linkedin_poll_duration' => '1440',
-        'facebook_collaborators' => ['page-1', 'page-2'],
-        'facebook_is_ai_generated' => true,
-        'facebook_unpublished_content_type' => 'DRAFT',
-        'facebook_no_story' => true,
-        'facebook_secret' => true,
-        'facebook_alt_text' => ['first', 'second'],
-        'facebook_place_id' => 'place-123',
-        'facebook_targeting' => ['countries' => ['NG']],
-        'facebook_feed_targeting' => ['interests' => ['technology']],
-        'facebook_call_to_action' => ['type' => 'SHOP_NOW'],
-        'facebook_child_attachments' => [['link' => 'https://example.com/one']],
-        'facebook_multi_share_end_card' => true,
-        'made_with_ai' => true,
-        'x_alt_text' => ['first', 'second'],
-        'x_subtitles_url' => 'https://example.com/subtitles.srt',
-        'x_subtitles_language' => 'en',
-        'x_subtitles_name' => 'English',
-        'x_paid_partnership' => true,
-        'x_article_title' => 'Article',
-        'x_article_body' => 'Body',
-        'x_article_content_state' => '{"blocks":[]}',
-        'x_article_draft' => true,
-        'x_article_cover_media' => 123,
-        'threads_alt_text' => ['first', 'second'],
-        'threads_reply_control' => 'followers_only',
-        'threads_reply_to_id' => '123',
-        'threads_quote_post_id' => '456',
-        'threads_link_attachment' => 'https://example.com',
-        'threads_poll_options' => ['Yes', 'No'],
-        'threads_auto_publish_text' => true,
-        'telegram_parse_mode' => 'HTML',
-        'telegram_has_spoiler' => true,
-        'telegram_as_document' => true,
-        'telegram_disable_notification' => true,
-        'telegram_protect_content' => true,
+        'tiktok' => [
+            'disable_inbox_fallback' => true,
+            'tiktok_cover_image' => __FILE__,
+            'tiktok_cover_image_url' => 'https://example.com/cover.jpg',
+            'tiktok_is_ads_only' => true,
+            'tiktok_location_id' => 'location-123',
+            'tiktok_location_name' => 'Lagos',
+            'tiktok_music_id' => 'music-123',
+            'tiktok_music_start' => '100',
+            'tiktok_music_end' => '200',
+            'tiktok_music_volume' => '60',
+            'tiktok_original_sound_volume' => '40',
+            'tiktok_tto_invite_link' => 'https://example.com/invite',
+        ],
+        'instagram' => [
+            'instagram_alt_text' => ['first', 'second'],
+        ],
+        'youtube' => [
+            'youtube_notify_subscribers' => false,
+            'youtube_publish_at' => '2026-12-01T12:00:00Z',
+        ],
+        'linkedin' => [
+            'linkedin_disable_reshare' => true,
+            'linkedin_alt_text' => ['first', 'second'],
+            'linkedin_subtitles' => __FILE__,
+            'linkedin_subtitles_url' => 'https://example.com/subtitles.srt',
+            'linkedin_subtitles_text' => "1\n00:00:00,000 --> 00:00:01,000\nHello",
+            'linkedin_link_title' => 'Title',
+            'linkedin_link_description' => 'Description',
+            'linkedin_thumbnail_alt_text' => 'Thumbnail',
+            'linkedin_poll_question' => 'Question?',
+            'linkedin_poll_options' => ['Yes', 'No'],
+            'linkedin_poll_duration' => '1440',
+        ],
+        'facebook' => [
+            'facebook_collaborators' => ['page-1', 'page-2'],
+            'facebook_is_ai_generated' => true,
+            'facebook_unpublished_content_type' => 'DRAFT',
+            'facebook_no_story' => true,
+            'facebook_secret' => true,
+            'facebook_alt_text' => ['first', 'second'],
+            'facebook_place_id' => 'place-123',
+            'facebook_targeting' => ['countries' => ['NG']],
+            'facebook_feed_targeting' => ['interests' => ['technology']],
+            'facebook_call_to_action' => ['type' => 'SHOP_NOW'],
+            'facebook_child_attachments' => [['link' => 'https://example.com/one']],
+            'facebook_multi_share_end_card' => true,
+        ],
+        'x' => [
+            'made_with_ai' => true,
+            'x_alt_text' => ['first', 'second'],
+            'x_subtitles_url' => 'https://example.com/subtitles.srt',
+            'x_subtitles_language' => 'en',
+            'x_subtitles_name' => 'English',
+            'x_paid_partnership' => true,
+            'x_article_title' => 'Article',
+            'x_article_body' => 'Body',
+            'x_article_content_state' => '{"blocks":[]}',
+            'x_article_draft' => true,
+            'x_article_cover_media' => 123,
+        ],
+        'threads' => [
+            'threads_alt_text' => ['first', 'second'],
+            'threads_reply_control' => 'followers_only',
+            'threads_reply_to_id' => '123',
+            'threads_quote_post_id' => '456',
+            'threads_link_attachment' => 'https://example.com',
+            'threads_poll_options' => ['Yes', 'No'],
+            'threads_auto_publish_text' => true,
+        ],
+        'telegram' => [
+            'telegram_parse_mode' => 'HTML',
+            'telegram_has_spoiler' => true,
+            'telegram_as_document' => true,
+            'telegram_disable_notification' => true,
+            'telegram_protect_content' => true,
+        ],
     ]);
 
-    expect($options->toArray())->toMatchArray([
+    expect(array_merge(...array_values($options->toArray())))->toMatchArray([
         'tiktok_music_volume' => 60,
         'linkedin_poll_options' => ['Yes', 'No'],
         'linkedin_subtitles_url' => 'https://example.com/subtitles.srt',
@@ -823,14 +852,12 @@ test('documented common upload fields and platforms round trip through arrays', 
         'user' => 'profile',
         'platforms' => [Platform::X, Platform::Telegram],
         'request_id' => 'request-123',
-        'telegram_title' => 'Telegram caption',
     ]);
 
     expect($common->toArray())->toBe([
         'user' => 'profile',
         'platforms' => ['x', 'telegram'],
         'request_id' => 'request-123',
-        'telegram_title' => 'Telegram caption',
     ]);
 });
 
@@ -890,11 +917,13 @@ test('request DTO array factories cover defensive branches', function (): void {
     ))->toThrow(InvalidArgumentException::class, 'At least one photo is required.');
 
     expect(fn (): UploadDocumentData => new UploadDocumentData(
+        platforms: ['linkedin'],
         document: 'https://example.com/document.pdf',
         user: '',
         title: 'Document',
     ))->toThrow(InvalidArgumentException::class, 'user is required.')
         ->and(fn (): UploadDocumentData => new UploadDocumentData(
+            platforms: ['linkedin'],
             document: 'https://example.com/document.pdf',
             user: 'profile',
             title: '',
@@ -1518,7 +1547,7 @@ test('video uploads reject invalid array inputs instead of dropping or forwardin
         'title' => 'Hello',
         'video' => 'https://example.com/video.mp4',
         'platforms' => ['youtube'],
-        'options' => [$field => $value],
+        'options' => ['youtube' => [$field => $value]],
     ]))->toThrow(InvalidArgumentException::class, $field);
 })->with([
     'unknown privacy status' => ['privacyStatus', 'publik'],
@@ -1557,6 +1586,7 @@ test('common upload data validates required fields and dates', function (): void
             scheduled_date: 'invalid-date',
         ))->toThrow(InvalidArgumentException::class, 'scheduled_date must be a valid ISO 8601 date.')
         ->and(fn (): UploadDocumentData => new UploadDocumentData(
+            platforms: ['linkedin'],
             document: __FILE__,
             user: 'profile',
             title: 'Document',
@@ -1591,6 +1621,7 @@ test('upload DTOs reject invalid media inputs during construction', function ():
             common: new CommonUploadData(user: 'profile', platforms: [Platform::Instagram]),
         ))->toThrow(InvalidArgumentException::class, 'Invalid media for photos[].')
         ->and(fn (): UploadDocumentData => new UploadDocumentData(
+            platforms: ['linkedin'],
             document: new stdClass,
             user: 'profile',
             title: 'Document',
@@ -1599,10 +1630,11 @@ test('upload DTOs reject invalid media inputs during construction', function ():
 
 test('document uploads include LinkedIn options in multipart payloads', function (): void {
     $payload = (new UploadDocumentData(
+        platforms: ['linkedin'],
         document: 'https://example.com/document.pdf',
         user: 'profile',
         title: 'Document',
-        options: new PlatformOptions(visibility: LinkedInVisibility::Public),
+        options: new PlatformOptions(linkedin: new LinkedInOptions(visibility: LinkedInVisibility::Public)),
     ))->toMultipart();
 
     expect(array_column($payload->all(), 'contents', 'name')['visibility'])->toBe('PUBLIC');
@@ -1620,10 +1652,10 @@ test('upload data validates documented platform requirements', function (): void
     ))->toThrow(InvalidArgumentException::class, 'title is required for text uploads.')
         ->and((new UploadTextData(
             common: new CommonUploadData(user: 'profile', platforms: [Platform::X]),
-            options: new PlatformOptions(x_article_title: 'An article headline'),
+            options: new PlatformOptions(x: new XOptions(x_article_title: 'An article headline')),
         ))->toArray())->toMatchArray([
             'common' => ['user' => 'profile', 'platforms' => ['x']],
-            'options' => ['x_article_title' => 'An article headline'],
+            'options' => ['x' => ['x_article_title' => 'An article headline']],
         ])
         ->and(fn (): UploadVideoData => new UploadVideoData(
             video: 'https://example.com/video.mp4',
@@ -1662,204 +1694,237 @@ test('upload data validates documented conditional constraints', function (): vo
         ->and(fn (): UploadVideoData => new UploadVideoData(
             video: 'https://example.com/video.mp4',
             common: new CommonUploadData(user: 'profile', platforms: [Platform::X], title: 'Post'),
-            options: new PlatformOptions(quote_tweet_id: 'tweet-123'),
+            options: new PlatformOptions(x: new XOptions(quote_tweet_id: 'tweet-123')),
         ))->toThrow(InvalidArgumentException::class, 'quote_tweet_id cannot be used with X video uploads.')
         ->and(fn (): UploadPhotosData => new UploadPhotosData(
             photos: ['https://example.com/photo.jpg'],
             common: new CommonUploadData(user: 'profile', platforms: [Platform::X], title: 'Post'),
-            options: new PlatformOptions(quote_tweet_id: 'tweet-123'),
+            options: new PlatformOptions(x: new XOptions(quote_tweet_id: 'tweet-123')),
         ))->toThrow(InvalidArgumentException::class, 'quote_tweet_id cannot be used with X photo uploads.')
         ->and(fn (): UploadVideoData => new UploadVideoData(
             video: 'https://example.com/video.mp4',
             common: new CommonUploadData(user: 'profile', platforms: [Platform::YouTube], title: 'Post'),
-            options: new PlatformOptions(allowedCountries: 'US', blockedCountries: 'CA'),
+            options: new PlatformOptions(
+                youtube: new YouTubeOptions(
+                    allowedCountries: 'US',
+                    blockedCountries: 'CA',
+                ),
+            ),
         ))->toThrow(InvalidArgumentException::class, 'allowedCountries and blockedCountries cannot be used together.')
         ->and(fn (): UploadVideoData => new UploadVideoData(
             video: 'https://example.com/video.mp4',
             common: new CommonUploadData(user: 'profile', platforms: [Platform::Instagram], title: 'Post'),
-            options: new PlatformOptions(media_type: InstagramMediaType::Image),
+            options: new PlatformOptions(instagram: new InstagramOptions(media_type: InstagramMediaType::Image)),
         ))->toThrow(InvalidArgumentException::class, 'Invalid media type for Instagram video uploads.')
         ->and(fn (): UploadVideoData => new UploadVideoData(
             video: 'https://example.com/video.mp4',
             common: new CommonUploadData(user: 'profile', platforms: [Platform::Instagram], title: 'Post'),
-            options: new PlatformOptions(cover_image: 'https://example.com/cover.jpg'),
+            options: new PlatformOptions(instagram: new InstagramOptions(cover_image: 'https://example.com/cover.jpg')),
         ))->toThrow(InvalidArgumentException::class, 'URLs must use cover_url instead of cover_image for Instagram video uploads.')
         ->and(fn (): UploadVideoData => new UploadVideoData(
             video: 'https://example.com/video.mp4',
             common: new CommonUploadData(user: 'profile', platforms: [Platform::TikTok], title: 'Post'),
-            options: new PlatformOptions(tiktok_cover_image: 'https://example.com/cover.jpg'),
+            options: new PlatformOptions(tiktok: new TikTokOptions(tiktok_cover_image: 'https://example.com/cover.jpg')),
         ))->toThrow(InvalidArgumentException::class, 'URLs must use tiktok_cover_image_url instead of tiktok_cover_image.')
         ->and(fn (): UploadVideoData => new UploadVideoData(
             video: 'https://example.com/video.mp4',
             common: new CommonUploadData(user: 'profile', platforms: [Platform::LinkedIn], title: 'Post'),
-            options: new PlatformOptions(linkedin_subtitles: 'https://example.com/subtitles.srt'),
+            options: new PlatformOptions(linkedin: new LinkedInOptions(linkedin_subtitles: 'https://example.com/subtitles.srt')),
         ))->toThrow(InvalidArgumentException::class, 'URLs must use linkedin_subtitles_url instead of linkedin_subtitles.')
         ->and(fn (): UploadPhotosData => new UploadPhotosData(
             photos: ['https://example.com/photo.jpg'],
             common: new CommonUploadData(user: 'profile', platforms: [Platform::Instagram], title: 'Post'),
-            options: new PlatformOptions(media_type: InstagramMediaType::Reels),
+            options: new PlatformOptions(instagram: new InstagramOptions(media_type: InstagramMediaType::Reels)),
         ))->toThrow(InvalidArgumentException::class, 'Invalid media type for Instagram photo uploads.')
         ->and(fn (): UploadVideoData => new UploadVideoData(
             video: 'https://example.com/video.mp4',
             common: new CommonUploadData(user: 'profile', platforms: [Platform::Facebook], title: 'Post'),
-            options: new PlatformOptions(facebook_media_type: FacebookMediaType::Posts),
+            options: new PlatformOptions(facebook: new FacebookOptions(facebook_media_type: FacebookMediaType::Posts)),
         ))->toThrow(InvalidArgumentException::class, 'Invalid media type for Facebook video uploads.')
         ->and(fn (): UploadPhotosData => new UploadPhotosData(
             photos: ['https://example.com/photo.jpg'],
             common: new CommonUploadData(user: 'profile', platforms: [Platform::Facebook], title: 'Post'),
-            options: new PlatformOptions(facebook_media_type: FacebookMediaType::Reels),
+            options: new PlatformOptions(facebook: new FacebookOptions(facebook_media_type: FacebookMediaType::Reels)),
         ))->toThrow(InvalidArgumentException::class, 'Invalid media type for Facebook photo uploads.')
         ->and(fn (): UploadPhotosData => new UploadPhotosData(
             photos: ['https://example.com/photo.jpg'],
             common: new CommonUploadData(user: 'profile', platforms: [Platform::LinkedIn], title: 'Post'),
-            options: new PlatformOptions(visibility: LinkedInVisibility::Connections),
+            options: new PlatformOptions(linkedin: new LinkedInOptions(visibility: LinkedInVisibility::Connections)),
         ))->not->toThrow(InvalidArgumentException::class)
         ->and(fn (): UploadPhotosData => new UploadPhotosData(
             photos: ['https://example.com/photo.jpg'],
             common: new CommonUploadData(user: 'profile', platforms: [Platform::LinkedIn], title: 'Post'),
-            options: PlatformOptions::fromArray(['visibility' => 'INVALID']),
+            options: PlatformOptions::fromArray(['linkedin' => ['visibility' => 'INVALID']]),
         ))->toThrow(
             InvalidArgumentException::class,
             'Invalid visibility.'
         )
         ->and(fn (): UploadDocumentData => new UploadDocumentData(
+            platforms: ['linkedin'],
             document: 'https://example.com/document.pdf',
             user: 'profile',
             title: 'Document',
-            options: PlatformOptions::fromArray(['visibility' => 'INVALID']),
+            options: PlatformOptions::fromArray(['linkedin' => ['visibility' => 'INVALID']]),
         ))->toThrow(
             InvalidArgumentException::class,
             'Invalid visibility.'
         )
         ->and(fn (): UploadTextData => new UploadTextData(
             common: new CommonUploadData(user: 'profile', platforms: [Platform::X], title: 'Post'),
-            options: new PlatformOptions(quote_tweet_id: 'tweet-123', card_uri: 'card'),
+            options: new PlatformOptions(
+                x: new XOptions(
+                    quote_tweet_id: 'tweet-123',
+                    card_uri: 'card',
+                ),
+            ),
         ))->toThrow(InvalidArgumentException::class, 'quote_tweet_id, card_uri, direct_message_deep_link, and poll_options are mutually exclusive for X text uploads.')
         ->and(fn (): UploadTextData => new UploadTextData(
             common: new CommonUploadData(user: 'profile', platforms: [Platform::X], title: 'Post'),
-            options: new PlatformOptions(poll_options: ['yes', 'no'], x_article_title: 'Article'),
+            options: new PlatformOptions(
+                x: new XOptions(
+                    poll_options: ['yes', 'no'],
+                    x_article_title: 'Article',
+                ),
+            ),
         ))->toThrow(InvalidArgumentException::class, 'x_article_title cannot be combined with poll_options, quote_tweet_id, reply_to_id, card_uri, or direct_message_deep_link.')
         ->and(fn (): UploadTextData => new UploadTextData(
             common: new CommonUploadData(user: 'profile', platforms: [Platform::X], title: 'Post'),
-            options: new PlatformOptions(x_article_body: 'Body'),
+            options: new PlatformOptions(x: new XOptions(x_article_body: 'Body')),
         ))->toThrow(InvalidArgumentException::class, 'x_article_body, x_article_content_state, x_article_draft, and x_article_cover_media require x_article_title.')
         ->and(fn (): UploadTextData => new UploadTextData(
             common: new CommonUploadData(user: 'profile', platforms: [Platform::X], title: 'Post'),
-            options: new PlatformOptions(x_article_title: str_repeat('a', 101)),
+            options: new PlatformOptions(x: new XOptions(x_article_title: str_repeat('a', 101))),
         ))->toThrow(InvalidArgumentException::class, 'x_article_title must be 100 characters or fewer.')
         ->and(fn (): UploadTextData => new UploadTextData(
             common: new CommonUploadData(user: 'profile', platforms: [Platform::X], title: 'Post'),
-            options: new PlatformOptions(poll_options: ['yes']),
+            options: new PlatformOptions(x: new XOptions(poll_options: ['yes'])),
         ))->toThrow(InvalidArgumentException::class, 'poll_options must contain between 2 and 4 options.')
         ->and(fn (): UploadTextData => new UploadTextData(
             common: new CommonUploadData(user: 'profile', platforms: [Platform::X], title: 'Post'),
-            options: new PlatformOptions(poll_options: [str_repeat('a', 26), 'no']),
+            options: new PlatformOptions(x: new XOptions(poll_options: [str_repeat('a', 26), 'no'])),
         ))->toThrow(InvalidArgumentException::class, 'Each X poll option must be 25 characters or fewer.')
         ->and(fn (): UploadTextData => new UploadTextData(
             common: new CommonUploadData(user: 'profile', platforms: [Platform::X], title: 'Post'),
-            options: new PlatformOptions(poll_duration: 4),
+            options: new PlatformOptions(x: new XOptions(poll_duration: 4)),
         ))->toThrow(InvalidArgumentException::class, 'poll_duration must be between 5 and 10080 minutes.')
         ->and(fn (): UploadTextData => new UploadTextData(
             common: new CommonUploadData(user: 'profile', platforms: [Platform::X], title: 'Post'),
-            options: new PlatformOptions(poll_reply_settings: XReplySettings::Following),
+            options: new PlatformOptions(x: new XOptions(poll_reply_settings: XReplySettings::Following)),
         ))->toThrow(InvalidArgumentException::class, 'poll_reply_settings requires poll_options.')
         ->and(fn (): UploadTextData => new UploadTextData(
             common: new CommonUploadData(user: 'profile', platforms: [Platform::X], title: 'Post'),
-            options: new PlatformOptions(exclude_reply_user_ids: ['user-1']),
+            options: new PlatformOptions(x: new XOptions(exclude_reply_user_ids: ['user-1'])),
         ))->toThrow(InvalidArgumentException::class, 'exclude_reply_user_ids requires reply_to_id.')
         ->and(fn (): UploadVideoData => new UploadVideoData(
             video: 'https://example.com/video.mp4',
             common: new CommonUploadData(user: 'profile', platforms: [Platform::X], title: 'Post'),
-            options: new PlatformOptions(tagged_user_ids: array_fill(0, 11, 'user')),
+            options: new PlatformOptions(x: new XOptions(tagged_user_ids: array_fill(0, 11, 'user'))),
         ))->toThrow(InvalidArgumentException::class, 'tagged_user_ids cannot contain more than 10 users.')
         ->and(fn (): UploadTextData => new UploadTextData(
             common: new CommonUploadData(user: 'profile', platforms: [Platform::LinkedIn], title: 'Post'),
-            options: new PlatformOptions(linkedin_poll_options: ['Yes']),
+            options: new PlatformOptions(linkedin: new LinkedInOptions(linkedin_poll_options: ['Yes'])),
         ))->toThrow(InvalidArgumentException::class, 'linkedin_poll_question is required when linkedin_poll_options is set.')
         ->and(fn (): UploadTextData => new UploadTextData(
             common: new CommonUploadData(user: 'profile', platforms: [Platform::LinkedIn], title: 'Post'),
-            options: new PlatformOptions(linkedin_poll_question: 'Question?'),
+            options: new PlatformOptions(linkedin: new LinkedInOptions(linkedin_poll_question: 'Question?')),
         ))->toThrow(InvalidArgumentException::class, 'linkedin_poll_options is required when linkedin_poll_question is set.')
         ->and(fn (): UploadTextData => new UploadTextData(
             common: new CommonUploadData(user: 'profile', platforms: [Platform::LinkedIn], title: 'Post'),
-            options: new PlatformOptions(linkedin_poll_question: 'Question?', linkedin_poll_options: ['Yes']),
+            options: new PlatformOptions(
+                linkedin: new LinkedInOptions(
+                    linkedin_poll_question: 'Question?',
+                    linkedin_poll_options: ['Yes'],
+                ),
+            ),
         ))->toThrow(InvalidArgumentException::class, 'linkedin_poll_options must contain between 2 and 4 options.')
         ->and(fn (): UploadTextData => new UploadTextData(
             common: new CommonUploadData(user: 'profile', platforms: [Platform::LinkedIn], title: 'Post'),
-            options: new PlatformOptions(linkedin_link_url: 'https://example.com', linkedin_poll_question: 'Question?', linkedin_poll_options: ['Yes', 'No']),
+            options: new PlatformOptions(
+                linkedin: new LinkedInOptions(
+                    linkedin_link_url: 'https://example.com',
+                    linkedin_poll_question: 'Question?',
+                    linkedin_poll_options: ['Yes', 'No'],
+                ),
+            ),
         ))->toThrow(InvalidArgumentException::class, 'LinkedIn polls cannot be combined with link previews.')
         ->and(fn (): UploadTextData => new UploadTextData(
             common: new CommonUploadData(user: 'profile', platforms: [Platform::Facebook], title: 'Post'),
-            options: new PlatformOptions(facebook_call_to_action: ['type' => 'SHOP_NOW']),
+            options: new PlatformOptions(facebook: new FacebookOptions(facebook_call_to_action: ['type' => 'SHOP_NOW'])),
         ))->toThrow(InvalidArgumentException::class, 'facebook_call_to_action requires facebook_link_url or link_url.')
         ->and(fn (): UploadTextData => new UploadTextData(
             common: new CommonUploadData(user: 'profile', platforms: [Platform::Threads], title: 'Post'),
-            options: new PlatformOptions(threads_topic_tag: 'bad.tag'),
+            options: new PlatformOptions(threads: new ThreadsOptions(threads_topic_tag: 'bad.tag')),
         ))->toThrow(InvalidArgumentException::class, 'threads_topic_tag must be 50 characters or fewer and cannot contain periods or ampersands.')
         ->and(fn (): UploadTextData => new UploadTextData(
             common: new CommonUploadData(user: 'profile', platforms: [Platform::Threads], title: 'Post'),
-            options: new PlatformOptions(threads_reply_control: 'moderators_only'),
+            options: new PlatformOptions(threads: new ThreadsOptions(threads_reply_control: 'moderators_only')),
         ))->toThrow(InvalidArgumentException::class, 'Invalid threads_reply_control value.')
         ->and(fn (): UploadTextData => new UploadTextData(
             common: new CommonUploadData(user: 'profile', platforms: [Platform::Threads], title: 'Post'),
-            options: new PlatformOptions(threads_poll_options: ['Yes']),
+            options: new PlatformOptions(threads: new ThreadsOptions(threads_poll_options: ['Yes'])),
         ))->toThrow(InvalidArgumentException::class, 'threads_poll_options must contain between 2 and 4 options.')
         ->and(fn (): UploadTextData => new UploadTextData(
             common: new CommonUploadData(user: 'profile', platforms: [Platform::Threads], title: 'Post'),
-            options: new PlatformOptions(threads_link_attachment: 'ftp://example.com'),
+            options: new PlatformOptions(threads: new ThreadsOptions(threads_link_attachment: 'ftp://example.com')),
         ))->toThrow(InvalidArgumentException::class, 'threads_link_attachment must be an HTTP(S) URL.')
         ->and(fn (): UploadVideoData => new UploadVideoData(
             video: 'https://example.com/video.mp4',
             common: new CommonUploadData(user: 'profile', platforms: [Platform::TikTok], title: 'Post'),
-            options: new PlatformOptions(tiktok_location_id: 'location-123'),
+            options: new PlatformOptions(tiktok: new TikTokOptions(tiktok_location_id: 'location-123')),
         ))->toThrow(InvalidArgumentException::class, 'tiktok_location_name is required when tiktok_location_id is set.');
 });
 
 test('platform option validators cover Threads and LinkedIn poll edge cases', function (): void {
-    expect(PlatformOptions::fromArray(['linkedin_poll_duration' => 3])->linkedin_poll_duration)->toBe(3)
-        ->and(PlatformOptions::fromArray(['linkedin_poll_duration' => ' '])->linkedin_poll_duration)->toBeNull();
+    expect(LinkedInOptions::fromArray(['linkedin_poll_duration' => 3])->linkedin_poll_duration)->toBe(3)
+        ->and(LinkedInOptions::fromArray(['linkedin_poll_duration' => ' '])->linkedin_poll_duration)->toBeNull();
 
     $threads = new CommonUploadData(user: 'profile', platforms: [Platform::Threads], title: 'Post');
 
     expect((new UploadTextData(
         common: $threads,
-        options: new PlatformOptions(threads_poll_options: ['Yes', 'No']),
-    ))->toArray()['options']['threads_poll_options'])->toBe(['Yes', 'No'])
+        options: new PlatformOptions(threads: new ThreadsOptions(threads_poll_options: ['Yes', 'No'])),
+    ))->toArray()['options']['threads']['threads_poll_options'])->toBe(['Yes', 'No'])
         ->and(fn (): UploadTextData => new UploadTextData(
             common: $threads,
-            options: new PlatformOptions(threads_poll_options: [' ', 'No']),
+            options: new PlatformOptions(threads: new ThreadsOptions(threads_poll_options: [' ', 'No'])),
         ))->toThrow(InvalidArgumentException::class, 'Each Threads poll option must be between 1 and 25 characters.')
         ->and(fn (): UploadTextData => new UploadTextData(
             common: new CommonUploadData(user: 'profile', platforms: [Platform::LinkedIn], title: 'Post'),
             options: new PlatformOptions(
-                linkedin_poll_question: str_repeat('q', 141),
-                linkedin_poll_options: ['Yes', 'No'],
+                linkedin: new LinkedInOptions(
+                    linkedin_poll_question: str_repeat('q', 141),
+                    linkedin_poll_options: ['Yes', 'No'],
+                ),
             ),
         ))->toThrow(InvalidArgumentException::class, 'linkedin_poll_question must be 140 characters or fewer.')
         ->and(fn (): UploadTextData => new UploadTextData(
             common: new CommonUploadData(user: 'profile', platforms: [Platform::LinkedIn], title: 'Post'),
             options: new PlatformOptions(
-                linkedin_poll_question: 'Question?',
-                linkedin_poll_options: [str_repeat('o', 31), 'No'],
+                linkedin: new LinkedInOptions(
+                    linkedin_poll_question: 'Question?',
+                    linkedin_poll_options: [str_repeat('o', 31), 'No'],
+                ),
             ),
         ))->toThrow(InvalidArgumentException::class, 'Each LinkedIn poll option must be 30 characters or fewer.');
 });
 
 test('LinkedIn poll durations preserve named and numeric API values', function (): void {
-    expect((new PlatformOptions(linkedin_poll_duration: LinkedInPollDuration::ThreeDays))->toArray())
+    expect((new LinkedInOptions(linkedin_poll_duration: LinkedInPollDuration::ThreeDays))->toArray())
         ->toHaveKey('linkedin_poll_duration', 'THREE_DAYS')
-        ->and(PlatformOptions::fromArray(['linkedin_poll_duration' => 'FOURTEEN_DAYS'])->toArray())
+        ->and(LinkedInOptions::fromArray(['linkedin_poll_duration' => 'FOURTEEN_DAYS'])->toArray())
         ->toHaveKey('linkedin_poll_duration', 'FOURTEEN_DAYS')
-        ->and(PlatformOptions::fromArray(['linkedin_poll_duration' => '3'])->toArray())
+        ->and(LinkedInOptions::fromArray(['linkedin_poll_duration' => '3'])->toArray())
         ->toHaveKey('linkedin_poll_duration', 3);
 });
 
 test('LinkedIn poll duration validates documented values', function (): void {
     $common = new CommonUploadData(user: 'profile', platforms: [Platform::LinkedIn], title: 'Poll');
     $options = new PlatformOptions(
-        linkedin_poll_question: 'Which option?',
-        linkedin_poll_options: ['One', 'Two'],
-        linkedin_poll_duration: 'THREE_DAYS',
+        linkedin: new LinkedInOptions(
+            linkedin_poll_question: 'Which option?',
+            linkedin_poll_options: ['One', 'Two'],
+            linkedin_poll_duration: 'THREE_DAYS',
+        ),
     );
 
     $parts = (new UploadTextData(common: $common, options: $options))->toMultipart()->all();
@@ -1867,6 +1932,6 @@ test('LinkedIn poll duration validates documented values', function (): void {
     expect(array_column($parts, 'contents', 'name')['linkedin_poll_duration'])->toBe('THREE_DAYS')
         ->and(fn (): UploadTextData => new UploadTextData(
             common: $common,
-            options: new PlatformOptions(linkedin_poll_duration: 'TWO_DAYS'),
+            options: new PlatformOptions(linkedin: new LinkedInOptions(linkedin_poll_duration: 'TWO_DAYS')),
         ))->toThrow(InvalidArgumentException::class, 'linkedin_poll_duration must be one of ONE_DAY, THREE_DAYS, SEVEN_DAYS, FOURTEEN_DAYS, 1, 3, 7, or 14.');
 });

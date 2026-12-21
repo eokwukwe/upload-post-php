@@ -34,25 +34,8 @@ final readonly class CommonUploadData
         public ?string $external_id = null,
         public ?bool $is_ai_generated = null,
         public ?bool $paid_partnership = null,
-        public ?string $instagram_title = null,
-        public ?string $facebook_title = null,
-        public ?string $tiktok_title = null,
-        public ?string $linkedin_title = null,
-        public ?string $x_title = null,
-        public ?string $youtube_title = null,
-        public ?string $threads_title = null,
-        public ?string $telegram_title = null,
-        public ?string $linkedin_description = null,
-        public ?string $youtube_description = null,
-        public ?string $facebook_description = null,
-        public ?string $tiktok_description = null,
-        public ?string $instagram_first_comment = null,
-        public ?string $facebook_first_comment = null,
-        public ?string $tiktok_first_comment = null,
-        public ?string $x_first_comment = null,
-        public ?string $threads_first_comment = null,
-        public ?string $youtube_first_comment = null,
-        public ?string $linkedin_first_comment = null,
+        public string|object|null $thumbnail = null,
+        public ?string $thumbnail_url = null,
     ) {
         if (trim($this->user) === '') {
             throw new InvalidArgumentException('user is required.');
@@ -84,6 +67,8 @@ final readonly class CommonUploadData
      */
     public static function fromArray(array $data): self
     {
+        self::checkFields($data, ['platform', 'platform[]']);
+
         return new self(
             user: self::stringOrNull($data['user'] ?? null) ?? '',
             platforms: self::platformListFrom($data['platforms'] ?? $data['platform'] ?? $data['platform[]'] ?? []),
@@ -99,25 +84,8 @@ final readonly class CommonUploadData
             external_id: self::stringOrNull($data['external_id'] ?? null),
             is_ai_generated: self::requestBool($data['is_ai_generated'] ?? null, 'is_ai_generated'),
             paid_partnership: self::requestBool($data['paid_partnership'] ?? null, 'paid_partnership'),
-            instagram_title: self::stringOrNull($data['instagram_title'] ?? null),
-            facebook_title: self::stringOrNull($data['facebook_title'] ?? null),
-            tiktok_title: self::stringOrNull($data['tiktok_title'] ?? null),
-            linkedin_title: self::stringOrNull($data['linkedin_title'] ?? null),
-            x_title: self::stringOrNull($data['x_title'] ?? null),
-            youtube_title: self::stringOrNull($data['youtube_title'] ?? null),
-            threads_title: self::stringOrNull($data['threads_title'] ?? null),
-            telegram_title: self::stringOrNull($data['telegram_title'] ?? null),
-            linkedin_description: self::stringOrNull($data['linkedin_description'] ?? null),
-            youtube_description: self::stringOrNull($data['youtube_description'] ?? null),
-            facebook_description: self::stringOrNull($data['facebook_description'] ?? null),
-            tiktok_description: self::stringOrNull($data['tiktok_description'] ?? null),
-            instagram_first_comment: self::stringOrNull($data['instagram_first_comment'] ?? null),
-            facebook_first_comment: self::stringOrNull($data['facebook_first_comment'] ?? null),
-            tiktok_first_comment: self::stringOrNull($data['tiktok_first_comment'] ?? null),
-            x_first_comment: self::stringOrNull($data['x_first_comment'] ?? null),
-            threads_first_comment: self::stringOrNull($data['threads_first_comment'] ?? null),
-            youtube_first_comment: self::stringOrNull($data['youtube_first_comment'] ?? null),
-            linkedin_first_comment: self::stringOrNull($data['linkedin_first_comment'] ?? null),
+            thumbnail: isset($data['thumbnail']) ? self::mediaInputFrom($data['thumbnail']) : null,
+            thumbnail_url: self::stringOrNull($data['thumbnail_url'] ?? null),
         );
     }
 
@@ -141,25 +109,8 @@ final readonly class CommonUploadData
             'external_id' => $this->external_id,
             'is_ai_generated' => $this->is_ai_generated,
             'paid_partnership' => $this->paid_partnership,
-            'instagram_title' => $this->instagram_title,
-            'facebook_title' => $this->facebook_title,
-            'tiktok_title' => $this->tiktok_title,
-            'linkedin_title' => $this->linkedin_title,
-            'x_title' => $this->x_title,
-            'youtube_title' => $this->youtube_title,
-            'threads_title' => $this->threads_title,
-            'telegram_title' => $this->telegram_title,
-            'linkedin_description' => $this->linkedin_description,
-            'youtube_description' => $this->youtube_description,
-            'facebook_description' => $this->facebook_description,
-            'tiktok_description' => $this->tiktok_description,
-            'instagram_first_comment' => $this->instagram_first_comment,
-            'facebook_first_comment' => $this->facebook_first_comment,
-            'tiktok_first_comment' => $this->tiktok_first_comment,
-            'x_first_comment' => $this->x_first_comment,
-            'threads_first_comment' => $this->threads_first_comment,
-            'youtube_first_comment' => $this->youtube_first_comment,
-            'linkedin_first_comment' => $this->linkedin_first_comment,
+            'thumbnail' => $this->thumbnail,
+            'thumbnail_url' => $this->thumbnail_url,
         ]);
     }
 
@@ -175,26 +126,6 @@ final readonly class CommonUploadData
             Platform::TikTok,
         ]);
 
-        $this->fieldForPlatform($payload, Platform::TikTok, 'tiktok_title', $this->tiktok_title);
-        $this->fieldForPlatform($payload, Platform::Instagram, 'instagram_title', $this->instagram_title);
-        $this->fieldForPlatform($payload, Platform::LinkedIn, 'linkedin_title', $this->linkedin_title);
-        $this->fieldForPlatform($payload, Platform::YouTube, 'youtube_title', $this->youtube_title);
-        $this->fieldForPlatform($payload, Platform::Facebook, 'facebook_title', $this->facebook_title);
-        $this->fieldForPlatform($payload, Platform::X, 'x_title', $this->x_title);
-        $this->fieldForPlatform($payload, Platform::Threads, 'threads_title', $this->threads_title);
-        $this->fieldForPlatform($payload, Platform::Telegram, 'telegram_title', $this->telegram_title);
-
-        $this->fieldForPlatform($payload, Platform::LinkedIn, 'linkedin_description', $this->linkedin_description);
-        $this->fieldForPlatform($payload, Platform::YouTube, 'youtube_description', $this->youtube_description);
-        $this->fieldForPlatform($payload, Platform::Facebook, 'facebook_description', $this->facebook_description);
-
-        $this->fieldForPlatform($payload, Platform::Instagram, 'instagram_first_comment', $this->instagram_first_comment);
-        $this->fieldForPlatform($payload, Platform::Facebook, 'facebook_first_comment', $this->facebook_first_comment);
-        $this->fieldForPlatform($payload, Platform::TikTok, 'tiktok_first_comment', $this->tiktok_first_comment);
-        $this->fieldForPlatform($payload, Platform::X, 'x_first_comment', $this->x_first_comment);
-        $this->fieldForPlatform($payload, Platform::Threads, 'threads_first_comment', $this->threads_first_comment);
-        $this->fieldForPlatform($payload, Platform::YouTube, 'youtube_first_comment', $this->youtube_first_comment);
-        $this->fieldForPlatform($payload, Platform::LinkedIn, 'linkedin_first_comment', $this->linkedin_first_comment);
         $payload->field('is_ai_generated', $this->is_ai_generated);
 
         return $payload;
@@ -211,24 +142,6 @@ final readonly class CommonUploadData
             Platform::TikTok,
         ]);
 
-        $this->fieldForPlatform($payload, Platform::TikTok, 'tiktok_title', $this->tiktok_title);
-        $this->fieldForPlatform($payload, Platform::Instagram, 'instagram_title', $this->instagram_title);
-        $this->fieldForPlatform($payload, Platform::LinkedIn, 'linkedin_title', $this->linkedin_title);
-        $this->fieldForPlatform($payload, Platform::Facebook, 'facebook_title', $this->facebook_title);
-        $this->fieldForPlatform($payload, Platform::X, 'x_title', $this->x_title);
-        $this->fieldForPlatform($payload, Platform::Threads, 'threads_title', $this->threads_title);
-        $this->fieldForPlatform($payload, Platform::Telegram, 'telegram_title', $this->telegram_title);
-
-        $this->fieldForPlatform($payload, Platform::LinkedIn, 'linkedin_description', $this->linkedin_description);
-        $this->fieldForPlatform($payload, Platform::TikTok, 'tiktok_description', $this->tiktok_description);
-        $this->fieldForPlatform($payload, Platform::Facebook, 'facebook_description', $this->facebook_description);
-
-        $this->fieldForPlatform($payload, Platform::Instagram, 'instagram_first_comment', $this->instagram_first_comment);
-        $this->fieldForPlatform($payload, Platform::Facebook, 'facebook_first_comment', $this->facebook_first_comment);
-        $this->fieldForPlatform($payload, Platform::TikTok, 'tiktok_first_comment', $this->tiktok_first_comment);
-        $this->fieldForPlatform($payload, Platform::X, 'x_first_comment', $this->x_first_comment);
-        $this->fieldForPlatform($payload, Platform::Threads, 'threads_first_comment', $this->threads_first_comment);
-        $this->fieldForPlatform($payload, Platform::LinkedIn, 'linkedin_first_comment', $this->linkedin_first_comment);
         $payload->field('is_ai_generated', $this->is_ai_generated);
 
         return $payload;
@@ -242,17 +155,6 @@ final readonly class CommonUploadData
             Platform::X,
             Platform::LinkedIn,
         ]);
-
-        $this->fieldForPlatform($payload, Platform::LinkedIn, 'linkedin_title', $this->linkedin_title);
-        $this->fieldForPlatform($payload, Platform::X, 'x_title', $this->x_title);
-        $this->fieldForPlatform($payload, Platform::Facebook, 'facebook_title', $this->facebook_title);
-        $this->fieldForPlatform($payload, Platform::Threads, 'threads_title', $this->threads_title);
-        $this->fieldForPlatform($payload, Platform::Telegram, 'telegram_title', $this->telegram_title);
-
-        $this->fieldForPlatform($payload, Platform::Facebook, 'facebook_first_comment', $this->facebook_first_comment);
-        $this->fieldForPlatform($payload, Platform::X, 'x_first_comment', $this->x_first_comment);
-        $this->fieldForPlatform($payload, Platform::Threads, 'threads_first_comment', $this->threads_first_comment);
-        $this->fieldForPlatform($payload, Platform::LinkedIn, 'linkedin_first_comment', $this->linkedin_first_comment);
 
         return $payload;
     }
@@ -278,17 +180,6 @@ final readonly class CommonUploadData
 
         if ($this->hasAnyPlatform($firstCommentPlatforms)) {
             $payload->field('first_comment', $this->first_comment);
-        }
-    }
-
-    private function fieldForPlatform(
-        MultipartPayload $payload,
-        Platform $platform,
-        string $field,
-        mixed $value
-    ): void {
-        if ($this->hasPlatform($platform)) {
-            $payload->field($field, $value);
         }
     }
 

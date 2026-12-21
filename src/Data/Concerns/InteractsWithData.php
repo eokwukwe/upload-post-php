@@ -17,6 +17,19 @@ use Softgeng\UploadPost\Support\Media;
 
 trait InteractsWithData
 {
+    /**
+     * @param  array<string,mixed>  $data
+     * @param  list<string>  $aliases
+     */
+    protected static function checkFields(array $data, array $aliases = []): void
+    {
+        foreach (array_keys($data) as $field) {
+            if (! property_exists(self::class, (string) $field) && ! in_array($field, $aliases, true)) {
+                throw new InvalidArgumentException("Unknown field {$field} in ".self::class.'.');
+            }
+        }
+    }
+
     protected static function requestBool(mixed $value, string $field): ?bool
     {
         if ($value === null) {
@@ -261,7 +274,11 @@ trait InteractsWithData
             return $common;
         }
 
-        return CommonUploadData::fromArray(is_array($common) ? $common : $data);
+        if ($common !== null && ! is_array($common)) {
+            throw new InvalidArgumentException('common must be an array or CommonUploadData.');
+        }
+
+        return CommonUploadData::fromArray($common ?? array_diff_key($data, get_class_vars(self::class)));
     }
 
     /**
@@ -269,12 +286,27 @@ trait InteractsWithData
      */
     protected static function optionsFrom(array $data): PlatformOptions
     {
-        $options = $data['options'] ?? null;
+        if (isset($data['common'])) {
+            self::checkFields($data);
+        }
+        $options = $data['options'] ?? [];
 
         if ($options instanceof PlatformOptions) {
             return $options;
         }
 
-        return PlatformOptions::fromArray(is_array($options) ? $options : $data);
+        if (! is_array($options)) {
+            throw new InvalidArgumentException('options must be an array or PlatformOptions.');
+        }
+
+        return PlatformOptions::fromArray($options);
+    }
+
+    /**
+     * @return list<string>|string|null
+     */
+    protected static function stringListOrStringOrNull(mixed $value): array|string|null
+    {
+        return is_array($value) ? self::stringListFrom($value) : self::stringOrNull($value);
     }
 }

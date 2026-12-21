@@ -6,6 +6,7 @@ namespace Softgeng\UploadPost\Data;
 
 use InvalidArgumentException;
 use Softgeng\UploadPost\Data\Concerns\InteractsWithData;
+use Softgeng\UploadPost\Enums\FacebookMediaType;
 use Softgeng\UploadPost\Enums\Platform;
 use Softgeng\UploadPost\Support\Media;
 use Softgeng\UploadPost\Support\MultipartPayload;
@@ -30,6 +31,16 @@ final readonly class UploadVideoData
         }
 
         $this->options->validateForVideo($this->common->platforms);
+        $supportsThumbnail = array_intersect($platforms, ['youtube', 'linkedin', 'x']) !== [];
+        if ($common->thumbnail !== null) {
+            if (! $supportsThumbnail) {
+                throw new InvalidArgumentException('thumbnail requires YouTube, LinkedIn or X.');
+            }
+            Media::from($common->thumbnail)->validate('thumbnail');
+        }
+        if ($common->thumbnail_url !== null && ! $supportsThumbnail && $options->facebook?->facebook_media_type !== FacebookMediaType::Video) {
+            throw new InvalidArgumentException('thumbnail_url requires YouTube, LinkedIn, X or Facebook VIDEO.');
+        }
     }
 
     /**
@@ -63,6 +74,10 @@ final readonly class UploadVideoData
         $payload = new MultipartPayload;
         $payload->media('video', Media::from($this->video));
         $this->common->addForVideoTo($payload);
+        $payload->field('thumbnail_url', $this->common->thumbnail_url);
+        if ($this->common->thumbnail !== null) {
+            $payload->media('thumbnail', Media::from($this->common->thumbnail));
+        }
         $this->options->addForVideo($payload, $this->common->platforms);
 
         return $payload;

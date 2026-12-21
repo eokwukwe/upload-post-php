@@ -3,6 +3,14 @@
 declare(strict_types=1);
 use Softgeng\UploadPost\Data\CommonUploadData;
 use Softgeng\UploadPost\Data\PlatformOptions;
+use Softgeng\UploadPost\Data\Platforms\FacebookOptions;
+use Softgeng\UploadPost\Data\Platforms\InstagramOptions;
+use Softgeng\UploadPost\Data\Platforms\LinkedInOptions;
+use Softgeng\UploadPost\Data\Platforms\TelegramOptions;
+use Softgeng\UploadPost\Data\Platforms\ThreadsOptions;
+use Softgeng\UploadPost\Data\Platforms\TikTokOptions;
+use Softgeng\UploadPost\Data\Platforms\XOptions;
+use Softgeng\UploadPost\Data\Platforms\YouTubeOptions;
 use Softgeng\UploadPost\Data\UploadDocumentData;
 use Softgeng\UploadPost\Data\UploadPhotosData;
 use Softgeng\UploadPost\Data\UploadTextData;
@@ -46,8 +54,7 @@ test('upload text only includes options for selected platforms', function (): vo
     $parts = (new UploadTextData(
         common: new CommonUploadData(user: 'profile', platforms: [Platform::X], title: 'Hello'),
         options: new PlatformOptions(
-            facebook_page_id: 'facebook-page',
-            quote_tweet_id: 'tweet-123',
+            x: new XOptions(quote_tweet_id: 'tweet-123'),
         ),
     ))->toMultipart()->all();
 
@@ -62,8 +69,7 @@ test('upload text keeps options for selected platforms', function (): void {
     $parts = (new UploadTextData(
         common: new CommonUploadData(user: 'profile', platforms: [Platform::Facebook], title: 'Hello'),
         options: new PlatformOptions(
-            facebook_page_id: 'facebook-page',
-            quote_tweet_id: 'tweet-123',
+            facebook: new FacebookOptions(facebook_page_id: 'facebook-page'),
         ),
     ))->toMultipart()->all();
 
@@ -79,9 +85,8 @@ test('upload video builds node-compatible multipart fields for selected platform
         video: 'https://example.com/video.mp4',
         common: new CommonUploadData(user: 'profile', platforms: [Platform::TikTok, Platform::YouTube], title: 'Video'),
         options: new PlatformOptions(
-            disable_comment: true,
-            tags: ['sdk'],
-            facebook_page_id: 'facebook-page',
+            tiktok: new TikTokOptions(disable_comment: true),
+            youtube: new YouTubeOptions(tags: ['sdk']),
         ),
     ))->toMultipart()->all();
 
@@ -98,8 +103,7 @@ test('upload photos builds node-compatible multipart fields for selected platfor
         photos: ['https://example.com/photo.jpg'],
         common: new CommonUploadData(user: 'profile', platforms: [Platform::Instagram], title: 'Photos'),
         options: new PlatformOptions(
-            media_type: InstagramMediaType::Image,
-            quote_tweet_id: 'tweet-123',
+            instagram: new InstagramOptions(media_type: InstagramMediaType::Image),
         ),
     ))->toMultipart()->all();
 
@@ -111,17 +115,16 @@ test('upload photos builds node-compatible multipart fields for selected platfor
         ->and($names)->not->toContain('quote_tweet_id');
 });
 
-test('upload document forces linkedin multipart fields', function (): void {
+test('upload document sends selected linkedin multipart fields', function (): void {
     $parts = (new UploadDocumentData(
+        platforms: ['linkedin'],
         document: 'https://example.com/deck.pdf',
         user: 'profile',
         title: 'Document',
         options: new PlatformOptions(
-            visibility: LinkedInVisibility::Public,
-            facebook_page_id: 'facebook-page',
+            linkedin: new LinkedInOptions(visibility: LinkedInVisibility::Public, linkedin_first_comment: 'LinkedIn first comment'),
         ),
         first_comment: 'General first comment',
-        linkedin_first_comment: 'LinkedIn first comment',
     ))->toMultipart()->all();
 
     $contents = array_column($parts, 'contents', 'name');
@@ -137,15 +140,14 @@ test('upload document forces linkedin multipart fields', function (): void {
 test('linkedin thumbnails are limited to video uploads', function (): void {
     $photoParts = (new UploadPhotosData(
         photos: [__FILE__],
-        common: new CommonUploadData(user: 'profile', platforms: [Platform::LinkedIn], title: 'Photo'),
-        options: new PlatformOptions(thumbnail: __FILE__, thumbnail_url: 'https://example.com/thumb.jpg'),
+        common: new CommonUploadData(user: 'profile', platforms: [Platform::LinkedIn], title: 'Photo', thumbnail: __FILE__, thumbnail_url: 'https://example.com/thumb.jpg'),
     ))->toMultipart()->all();
 
     $documentParts = (new UploadDocumentData(
+        platforms: ['linkedin'],
         document: __FILE__,
         user: 'profile',
         title: 'Document',
-        options: new PlatformOptions(thumbnail: __FILE__, thumbnail_url: 'https://example.com/thumb.jpg'),
     ))->toMultipart()->all();
 
     expect(array_column($photoParts, 'name'))->not->toContain('thumbnail', 'thumbnail_url')
@@ -166,65 +168,79 @@ test('video options include selected platform-specific fields', function (): voi
                 Platform::X,
                 Platform::Threads,
             ],
+            thumbnail: 'https://example.com/youtube-thumbnail.jpg',
+            thumbnail_url: 'https://example.com/thumb.jpg',
             title: 'Video',
         ),
         options: new PlatformOptions(
-            disable_comment: true,
-            privacy_level: TikTokPrivacyLevel::PublicToEveryone,
-            disable_duet: true,
-            disable_stitch: true,
-            cover_timestamp: 3,
-            is_aigc: true,
-            post_mode: TikTokPostMode::DirectPost,
-            media_type: InstagramMediaType::Reels,
-            collaborators: 'user',
-            user_tags: 'tag',
-            location_id: 'location',
-            share_mode: InstagramShareMode::Custom,
-            share_to_feed: true,
-            cover_url: 'https://example.com/cover.jpg',
-            cover_image: new SplFileInfo(__FILE__),
-            audio_name: 'audio',
-            thumb_offset: '1',
-            tags: ['sdk'],
-            categoryId: '22',
-            privacyStatus: YouTubePrivacyStatus::Public,
-            embeddable: true,
-            license: YouTubeLicense::YouTube,
-            publicStatsViewable: true,
-            thumbnail: 'https://example.com/youtube-thumbnail.jpg',
-            thumbnail_url: 'https://example.com/thumb.jpg',
-            selfDeclaredMadeForKids: false,
-            containsSyntheticMedia: true,
-            defaultLanguage: 'en',
-            defaultAudioLanguage: 'en',
-            allowedCountries: 'US',
-            hasPaidProductPlacement: true,
-            recordingDate: '2026-01-01',
-            youtube_playlist_id: 'playlist-123',
-            youtube_subtitles: [new YouTubeSubtitleData(language: 'en', file: __FILE__)],
-            visibility: LinkedInVisibility::Public,
-            target_linkedin_page_id: 'linkedin-page',
-            linkedin_subtitles_url: 'https://example.com/linkedin-subtitles.srt',
-            linkedin_subtitles_text: '1\n00:00:00,000 --> 00:00:01,000\nHello',
-            facebook_page_id: 'facebook-page',
-            video_state: FacebookVideoState::Published,
-            facebook_media_type: FacebookMediaType::Reels,
-            reply_settings: XReplySettings::Following,
-            nullcast: true,
-            geo_place_id: 'geo',
-            for_super_followers_only: true,
-            community_id: 'community',
-            share_with_followers: true,
-            direct_message_deep_link: 'https://x.example.com/dm',
-            x_long_text_as_post: true,
-            tagged_user_ids: ['user-1'],
-            reply_to_id: 'tweet-123',
-            exclude_reply_user_ids: ['user-2'],
-            x_thread_image_layout: 'grid',
-            threads_long_text_as_post: true,
-            threads_thread_media_layout: 'carousel',
-            threads_topic_tag: 'php',
+            tiktok: new TikTokOptions(
+                disable_comment: true,
+                privacy_level: TikTokPrivacyLevel::PublicToEveryone,
+                disable_duet: true,
+                disable_stitch: true,
+                cover_timestamp: 3,
+                is_aigc: true,
+                post_mode: TikTokPostMode::DirectPost,
+            ),
+            instagram: new InstagramOptions(
+                media_type: InstagramMediaType::Reels,
+                collaborators: 'user',
+                user_tags: 'tag',
+                location_id: 'location',
+                share_mode: InstagramShareMode::Custom,
+                share_to_feed: true,
+                cover_url: 'https://example.com/cover.jpg',
+                cover_image: new SplFileInfo(__FILE__),
+                audio_name: 'audio',
+                thumb_offset: '1',
+            ),
+            youtube: new YouTubeOptions(
+                tags: ['sdk'],
+                categoryId: '22',
+                privacyStatus: YouTubePrivacyStatus::Public,
+                embeddable: true,
+                license: YouTubeLicense::YouTube,
+                publicStatsViewable: true,
+                selfDeclaredMadeForKids: false,
+                containsSyntheticMedia: true,
+                defaultLanguage: 'en',
+                defaultAudioLanguage: 'en',
+                allowedCountries: 'US',
+                hasPaidProductPlacement: true,
+                recordingDate: '2026-01-01',
+                youtube_playlist_id: 'playlist-123',
+                youtube_subtitles: [new YouTubeSubtitleData(language: 'en', file: __FILE__)],
+            ),
+            linkedin: new LinkedInOptions(
+                visibility: LinkedInVisibility::Public,
+                target_linkedin_page_id: 'linkedin-page',
+                linkedin_subtitles_url: 'https://example.com/linkedin-subtitles.srt',
+                linkedin_subtitles_text: '1\n00:00:00,000 --> 00:00:01,000\nHello',
+            ),
+            facebook: new FacebookOptions(
+                facebook_page_id: 'facebook-page',
+                video_state: FacebookVideoState::Published,
+                facebook_media_type: FacebookMediaType::Reels,
+            ),
+            x: new XOptions(
+                reply_settings: XReplySettings::Following,
+                nullcast: true,
+                geo_place_id: 'geo',
+                for_super_followers_only: true,
+                community_id: 'community',
+                share_with_followers: true,
+                direct_message_deep_link: 'https://x.example.com/dm',
+                x_long_text_as_post: true,
+                tagged_user_ids: ['user-1'],
+                reply_to_id: 'tweet-123',
+                exclude_reply_user_ids: ['user-2'],
+                x_thread_image_layout: 'grid',
+            ),
+            threads: new ThreadsOptions(
+                threads_long_text_as_post: true,
+                threads_thread_media_layout: 'carousel',
+                threads_topic_tag: 'php',
+            ),
         ),
     ))->toMultipart()->all();
 
@@ -274,22 +290,30 @@ test('photo options include selected platform-specific fields', function (): voi
             title: 'Photos',
         ),
         options: new PlatformOptions(
-            privacy_level: TikTokPrivacyLevel::SelfOnly,
-            post_mode: TikTokPostMode::MediaUpload,
-            auto_add_music: true,
-            photo_cover_index: 1,
-            media_type: InstagramMediaType::Image,
-            visibility: LinkedInVisibility::Public,
-            facebook_page_id: 'facebook-page',
-            facebook_media_type: FacebookMediaType::Posts,
-            reply_settings: XReplySettings::Everyone,
-            tagged_user_ids: ['user-1'],
-            reply_to_id: 'tweet-123',
-            exclude_reply_user_ids: ['user-2'],
-            x_thread_image_layout: '4',
-            threads_long_text_as_post: true,
-            threads_thread_media_layout: '5,5',
-            threads_topic_tag: 'php',
+            tiktok: new TikTokOptions(
+                privacy_level: TikTokPrivacyLevel::SelfOnly,
+                post_mode: TikTokPostMode::MediaUpload,
+                auto_add_music: true,
+                photo_cover_index: 1,
+            ),
+            instagram: new InstagramOptions(media_type: InstagramMediaType::Image),
+            linkedin: new LinkedInOptions(visibility: LinkedInVisibility::Public),
+            facebook: new FacebookOptions(
+                facebook_page_id: 'facebook-page',
+                facebook_media_type: FacebookMediaType::Posts,
+            ),
+            x: new XOptions(
+                reply_settings: XReplySettings::Everyone,
+                tagged_user_ids: ['user-1'],
+                reply_to_id: 'tweet-123',
+                exclude_reply_user_ids: ['user-2'],
+                x_thread_image_layout: '4',
+            ),
+            threads: new ThreadsOptions(
+                threads_long_text_as_post: true,
+                threads_thread_media_layout: '5,5',
+                threads_topic_tag: 'php',
+            ),
         ),
     ))->toMultipart()->all();
 
@@ -325,16 +349,20 @@ test('text options include selected platform-specific fields', function (): void
         ),
         link_url: 'https://example.com',
         options: new PlatformOptions(
-            visibility: LinkedInVisibility::Public,
-            facebook_link_url: 'https://facebook.example.com',
-            reply_to_id: 'tweet-123',
-            exclude_reply_user_ids: ['user-2'],
-            poll_options: ['yes', 'no'],
-            poll_duration: 60,
-            poll_reply_settings: XReplySettings::Following,
-            threads_long_text_as_post: true,
-            threads_thread_media_layout: '5,5',
-            threads_topic_tag: 'php',
+            linkedin: new LinkedInOptions(visibility: LinkedInVisibility::Public),
+            facebook: new FacebookOptions(facebook_link_url: 'https://facebook.example.com'),
+            x: new XOptions(
+                reply_to_id: 'tweet-123',
+                exclude_reply_user_ids: ['user-2'],
+                poll_options: ['yes', 'no'],
+                poll_duration: 60,
+                poll_reply_settings: XReplySettings::Following,
+            ),
+            threads: new ThreadsOptions(
+                threads_long_text_as_post: true,
+                threads_thread_media_layout: '5,5',
+                threads_topic_tag: 'php',
+            ),
         ),
     ))->toMultipart()->all();
 
@@ -359,8 +387,8 @@ test('common upload fields include request id and Telegram title', function (): 
         user: 'profile',
         platforms: [Platform::Telegram],
         request_id: 'request-123',
-        telegram_title: 'Telegram caption',
     ))->addForTextTo($payload);
+    (new PlatformOptions(telegram: new TelegramOptions(telegram_title: 'Telegram caption')))->addForText($payload, [Platform::Telegram]);
 
     $contents = array_column($payload->all(), 'contents', 'name');
 
@@ -375,11 +403,12 @@ test('common upload fields are scoped to the endpoint and selected platforms', f
         platforms: [Platform::X],
         title: 'Post',
         first_comment: 'General comment',
-        x_title: 'X post',
-        youtube_title: 'YouTube post',
-        x_first_comment: 'X comment',
-        youtube_first_comment: 'YouTube comment',
     ))->addForTextTo($textPayload);
+    $options = new PlatformOptions(
+        x: new XOptions(x_title: 'X post', x_first_comment: 'X comment'),
+        youtube: new YouTubeOptions(youtube_title: 'YouTube post', youtube_description: 'YouTube description', youtube_first_comment: 'YouTube comment'),
+    );
+    $options->addForText($textPayload, [Platform::X]);
 
     $textNames = array_column($textPayload->all(), 'name');
 
@@ -392,10 +421,8 @@ test('common upload fields are scoped to the endpoint and selected platforms', f
         platforms: [Platform::YouTube],
         title: 'Post',
         first_comment: 'General comment',
-        youtube_title: 'YouTube post',
-        youtube_description: 'YouTube description',
-        youtube_first_comment: 'YouTube comment',
     ))->addForPhotosTo($photoPayload);
+    $options->addForPhotos($photoPayload, [Platform::YouTube]);
 
     $photoNames = array_column($photoPayload->all(), 'name');
 
@@ -414,28 +441,32 @@ test('facebook photo descriptions are included for Facebook uploads', function (
         user: 'profile',
         platforms: [Platform::Facebook],
         title: 'Photo',
-        facebook_description: 'Facebook photo description',
     ))->addForPhotosTo($payload);
+    (new PlatformOptions(facebook: new FacebookOptions(facebook_description: 'Facebook photo description')))->addForPhotos($payload, [Platform::Facebook]);
 
     expect(array_column($payload->all(), 'contents', 'name')['facebook_description'])
         ->toBe('Facebook photo description');
 });
 
 test('TikTok video and photo uploads include generic and TikTok-specific first comments', function (): void {
-    $data = CommonUploadData::fromArray([
+    $input = [
         'user' => 'profile',
         'platforms' => ['tiktok'],
         'first_comment' => 'Generic TikTok comment',
         'tiktok_first_comment' => 'TikTok-specific comment',
-    ]);
+    ];
+    $data = CommonUploadData::fromArray(array_diff_key($input, ['tiktok_first_comment' => true]));
+    $options = PlatformOptions::fromArray(['tiktok' => ['tiktok_first_comment' => $input['tiktok_first_comment']]]);
 
     $videoPayload = new MultipartPayload;
     $data->addForVideoTo($videoPayload);
+    $options->addForVideo($videoPayload, $data->platforms);
     $photoPayload = new MultipartPayload;
     $data->addForPhotosTo($photoPayload);
+    $options->addForPhotos($photoPayload, $data->platforms);
 
-    expect($data->tiktok_first_comment)->toBe('TikTok-specific comment')
-        ->and($data->toArray())->toBe([
+    expect($options->tiktok->tiktok_first_comment)->toBe('TikTok-specific comment')
+        ->and($data->toArray() + $options->tiktok->toArray())->toBe([
             'user' => 'profile',
             'platforms' => ['tiktok'],
             'first_comment' => 'Generic TikTok comment',
@@ -462,11 +493,12 @@ test('explicit platform options serialize only for their documented platform and
             is_ai_generated: true,
         ),
         options: new PlatformOptions(
-            tiktok_location_id: 'location-456',
-            tiktok_location_name: 'Lekki Conservation Centre',
-            tiktok_music_id: 'music-123',
-            instagram_alt_text: 'must not be sent',
-            x_paid_partnership: true,
+            tiktok: new TikTokOptions(
+                tiktok_location_id: 'location-456',
+                tiktok_location_name: 'Lekki Conservation Centre',
+                tiktok_music_id: 'music-123',
+            ),
+            x: new XOptions(x_paid_partnership: true),
         ),
     ))->toMultipart()->all();
 
@@ -489,7 +521,7 @@ test('empty platform option values are omitted from multipart payloads', functio
             platforms: [Platform::TikTok],
             title: 'Video',
         ),
-        options: new PlatformOptions(tiktok_location_id: ''),
+        options: new PlatformOptions(tiktok: new TikTokOptions(tiktok_location_id: '')),
     ))->toMultipart()->all();
 
     expect(array_column($parts, 'name'))->not->toContain('tiktok_location_id');
@@ -503,7 +535,7 @@ test('TikTok cover images are uploaded as multipart media', function (): void {
             platforms: [Platform::TikTok],
             title: 'Video',
         ),
-        options: new PlatformOptions(tiktok_cover_image: __FILE__),
+        options: new PlatformOptions(tiktok: new TikTokOptions(tiktok_cover_image: __FILE__)),
     ))->toMultipart()->all();
 
     $cover = collect($parts)->firstWhere('name', 'tiktok_cover_image');
@@ -521,9 +553,11 @@ test('X video uploads support inline subtitles', function (): void {
             title: 'Video',
         ),
         options: new PlatformOptions(
-            x_subtitles: "1\n00:00:00,000 --> 00:00:01,000\nHello",
-            x_subtitles_language: 'en',
-            x_subtitles_name: 'English',
+            x: new XOptions(
+                x_subtitles: "1\n00:00:00,000 --> 00:00:01,000\nHello",
+                x_subtitles_language: 'en',
+                x_subtitles_name: 'English',
+            ),
         ),
     ))->toMultipart()->all();
 
@@ -543,11 +577,13 @@ test('explicit platform options preserve documented list, JSON, and media encodi
             title: 'Photos',
         ),
         options: new PlatformOptions(
-            instagram_alt_text: ['Instagram image'],
-            facebook_alt_text: ['Facebook image'],
-            facebook_targeting: ['countries' => ['NG']],
-            facebook_feed_targeting: ['interests' => ['technology']],
-            threads_alt_text: ['Threads image'],
+            instagram: new InstagramOptions(instagram_alt_text: ['Instagram image']),
+            facebook: new FacebookOptions(
+                facebook_alt_text: ['Facebook image'],
+                facebook_targeting: ['countries' => ['NG']],
+                facebook_feed_targeting: ['interests' => ['technology']],
+            ),
+            threads: new ThreadsOptions(threads_alt_text: ['Threads image']),
         ),
     ))->toMultipart()->all();
 
@@ -567,10 +603,14 @@ test('explicit platform options preserve documented list, JSON, and media encodi
         ),
         link_url: 'https://example.com/article',
         options: new PlatformOptions(
-            facebook_call_to_action: ['type' => 'SHOP_NOW'],
-            facebook_child_attachments: [['link' => 'https://example.com']],
-            x_article_title: 'Long-form article',
-            x_article_cover_media: __FILE__,
+            facebook: new FacebookOptions(
+                facebook_call_to_action: ['type' => 'SHOP_NOW'],
+                facebook_child_attachments: [['link' => 'https://example.com']],
+            ),
+            x: new XOptions(
+                x_article_title: 'Long-form article',
+                x_article_cover_media: __FILE__,
+            ),
         ),
     ))->toMultipart()->all();
 
@@ -597,11 +637,49 @@ test('document uploads preserve explicit destinations', function (array $platfor
     'LinkedIn only' => [['linkedin']],
 ]);
 
+test('grouped options preserve overrides across array round trips', function (): void {
+    $options = PlatformOptions::fromArray([
+        'youtube' => ['youtube_title' => 'Video', 'embeddable' => 'false'],
+        'linkedin' => ['linkedin_first_comment' => 'Read more'],
+    ]);
+    expect($options->youtube->embeddable)->toBeFalse()
+        ->and($options->x)->toBeNull()
+        ->and(PlatformOptions::fromArray($options->toArray()))->toEqual($options);
+});
+
+test('destinations are required but platform overrides are optional', function (): void {
+    $common = new CommonUploadData(user: 'profile', platforms: ['youtube', 'x'], title: 'Video');
+    $video = new UploadVideoData(video: __FILE__, common: $common);
+    expect(collect($video->toMultipart()->all())->where('name', 'platform[]')->pluck('contents')->all())->toBe(['youtube', 'x'])
+        ->and(fn () => new UploadVideoData(video: __FILE__, common: $common, options: new PlatformOptions(tiktok: new TikTokOptions(disable_comment: false))))
+        ->toThrow(InvalidArgumentException::class, 'tiktok')
+        ->and(fn () => UploadDocumentData::fromArray(['document' => __FILE__, 'title' => 'Deck', 'user' => 'profile']))
+        ->toThrow(InvalidArgumentException::class, 'platforms');
+});
+
+test('invalid option groups never silently drop settings', function (array $options, string $field): void {
+    expect(fn () => UploadVideoData::fromArray(['user' => 'profile', 'platforms' => ['youtube'], 'title' => 'Video', 'video' => __FILE__, 'options' => $options]))
+        ->toThrow(InvalidArgumentException::class, $field);
+})->with([
+    [['youtube' => ['youtube_title' => 'Title'], 'privacyStatus' => 'private'], 'privacyStatus'],
+    [['youtube' => ['x_title' => 'Title']], 'x_title'],
+    [['unknown' => []], 'unknown'],
+    [['x' => ['x_paid_partnership' => false]], 'x'],
+]);
+
+test('X accepts thumbnail files and Facebook requires VIDEO for thumbnail URLs', function (): void {
+    $video = UploadVideoData::fromArray(['video' => __FILE__, 'user' => 'profile', 'platforms' => ['x'], 'thumbnail' => __FILE__]);
+    expect(array_column($video->toMultipart()->all(), 'filename', 'name')['thumbnail'])->toBe(basename(__FILE__));
+    $common = new CommonUploadData(user: 'profile', platforms: ['facebook'], thumbnail_url: 'https://example.com/thumb.jpg');
+    $request = fn (FacebookMediaType $type) => new UploadVideoData(video: __FILE__, common: $common, options: new PlatformOptions(facebook: new FacebookOptions(facebook_media_type: $type)));
+    expect(fn () => $request(FacebookMediaType::Reels))->toThrow(InvalidArgumentException::class, 'thumbnail_url')
+        ->and(array_column($request(FacebookMediaType::Video)->toMultipart()->all(), 'contents', 'name')['thumbnail_url'])->toBe($common->thumbnail_url);
+});
+
 test('video uploads send the thumbnail URL exactly once', function (array $platforms): void {
     $parts = (new UploadVideoData(
         video: 'https://example.com/video.mp4',
-        common: new CommonUploadData(user: 'profile', platforms: $platforms, title: 'Hello'),
-        options: new PlatformOptions(thumbnail_url: 'https://example.com/cover.jpg'),
+        common: new CommonUploadData(user: 'profile', platforms: $platforms, title: 'Hello', thumbnail_url: 'https://example.com/cover.jpg'),
     ))->toMultipart()->all();
 
     expect(collect($parts)->where('name', 'thumbnail_url')->pluck('contents')->all())
@@ -614,8 +692,10 @@ test('video uploads send the thumbnail URL exactly once', function (array $platf
 test('Facebook uploads preserve audience restrictions separately from feed targeting', function (string $upload): void {
     $common = new CommonUploadData(user: 'profile', platforms: [Platform::Facebook], title: 'Hello');
     $options = new PlatformOptions(
-        facebook_targeting: ['geo_locations' => ['countries' => ['NG']]],
-        facebook_feed_targeting: ['age_min' => 21],
+        facebook: new FacebookOptions(
+            facebook_targeting: ['geo_locations' => ['countries' => ['NG']]],
+            facebook_feed_targeting: ['age_min' => 21],
+        ),
     );
     $request = match ($upload) {
         'text' => new UploadTextData(common: $common, options: $options),
@@ -632,9 +712,11 @@ test('Facebook uploads preserve audience restrictions separately from feed targe
 test('Telegram uploads preserve protection, formatting and explicit false', function (string $upload): void {
     $common = new CommonUploadData(user: 'profile', platforms: [Platform::Telegram], title: 'Hello');
     $options = new PlatformOptions(
-        telegram_parse_mode: 'HTML',
-        telegram_disable_notification: false,
-        telegram_protect_content: true,
+        telegram: new TelegramOptions(
+            telegram_parse_mode: 'HTML',
+            telegram_disable_notification: false,
+            telegram_protect_content: true,
+        ),
     );
     $request = match ($upload) {
         'text' => new UploadTextData(common: $common, options: $options),
@@ -653,7 +735,13 @@ test('Instagram retains Reel controls for a single video on the photos endpoint'
     $parts = (new UploadPhotosData(
         photos: ['https://example.com/reel.mp4'],
         common: new CommonUploadData(user: 'profile', platforms: [Platform::Instagram]),
-        options: new PlatformOptions(share_to_feed: false, thumb_offset: '0', audio_name: 'Original'),
+        options: new PlatformOptions(
+            instagram: new InstagramOptions(
+                share_to_feed: false,
+                thumb_offset: '0',
+                audio_name: 'Original',
+            ),
+        ),
     ))->toMultipart()->all();
 
     expect(array_column($parts, 'contents', 'name'))->toMatchArray([
@@ -667,6 +755,7 @@ test('linkedin document uploads support scheduling', function (): void {
     $scheduledDate = new DateTimeImmutable('+30 days', new DateTimeZone('UTC'));
 
     $parts = (new UploadDocumentData(
+        platforms: ['linkedin'],
         document: __FILE__,
         user: 'profile',
         title: 'Deck',

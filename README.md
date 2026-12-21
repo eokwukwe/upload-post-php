@@ -48,7 +48,7 @@ The SDK currently exposes the following social platforms through the `Platform` 
 | LinkedIn | `Platform::LinkedIn` | Yes | Yes | Yes | Yes |
 | Facebook | `Platform::Facebook` | Yes | Yes | Yes | No |
 | Threads | `Platform::Threads` | Yes | Yes | Yes | No |
-| Telegram | `Platform::Telegram` | Yes | Yes | Yes | No |
+| Telegram | `Platform::Telegram` | Yes | Yes | Yes | Yes |
 | X (Twitter) | `Platform::X` | Yes | Yes | Yes | No |
 
 This table describes the platforms currently implemented by this SDK. The upstream Upload-Post API may add platforms before they are exposed here. Platform-specific account, media, and destination requirements still apply.
@@ -94,13 +94,20 @@ $common = new CommonUploadData(
 );
 ```
 
-Platform-specific API options are explicit, typed `PlatformOptions` properties. Unsupported platform/type combinations are deliberately omitted from the request:
+Every upload requires `platforms`. The SDK sends one `platform[]` entry per destination. Documents take `platforms` directly (LinkedIn, Telegram or both). Other uploads take it in `CommonUploadData`. You can omit `options` to use API defaults. Only selected destinations may have options.
+
+Keep shared defaults in `CommonUploadData`, including video `thumbnail` and `thumbnail_url`. YouTube, LinkedIn and X support both. Facebook supports the URL for `VIDEO` only. Group overrides by platform, for example `['options' => ['youtube' => ['privacyStatus' => 'private']]]`. `toArray()` preserves the groups. Only multipart serialization flattens them.
 
 ```php
+use Softgeng\UploadPost\Data\PlatformOptions;
+use Softgeng\UploadPost\Data\Platforms\TikTokOptions;
+
 $options = new PlatformOptions(
-    tiktok_music_id: 'music-123',
-    tiktok_location_id: 'location-456',
-    tiktok_location_name: 'Lekki Conservation Centre',
+    tiktok: new TikTokOptions(
+        tiktok_music_id: 'music-123',
+        tiktok_location_id: 'location-456',
+        tiktok_location_name: 'Lekki Conservation Centre',
+    ),
 );
 ```
 
@@ -136,6 +143,8 @@ Text posts:
 ```php
 use Softgeng\UploadPost\Data\CommonUploadData;
 use Softgeng\UploadPost\Data\PlatformOptions;
+use Softgeng\UploadPost\Data\Platforms\LinkedInOptions;
+use Softgeng\UploadPost\Data\Platforms\XOptions;
 use Softgeng\UploadPost\Data\UploadTextData;
 use Softgeng\UploadPost\Enums\Platform;
 
@@ -148,8 +157,8 @@ $response = $client->uploadText(new UploadTextData(
     ),
     link_url: 'https://example.com',
     options: new PlatformOptions(
-        x_long_text_as_post: true,
-        visibility: \Softgeng\UploadPost\Enums\LinkedInVisibility::Public,
+        x: new XOptions(x_long_text_as_post: true),
+        linkedin: new LinkedInOptions(visibility: \Softgeng\UploadPost\Enums\LinkedInVisibility::Public),
     ),
 ));
 ```
@@ -179,6 +188,8 @@ TikTok photo settings and Facebook photo media types are configured through `Pla
 ```php
 use Softgeng\UploadPost\Data\CommonUploadData;
 use Softgeng\UploadPost\Data\PlatformOptions;
+use Softgeng\UploadPost\Data\Platforms\FacebookOptions;
+use Softgeng\UploadPost\Data\Platforms\TikTokOptions;
 use Softgeng\UploadPost\Data\UploadPhotosData;
 use Softgeng\UploadPost\Enums\FacebookMediaType;
 use Softgeng\UploadPost\Enums\Platform;
@@ -193,9 +204,11 @@ $response = $client->uploadPhotos(new UploadPhotosData(
         title: 'Photo post',
     ),
     options: new PlatformOptions(
-        privacy_level: TikTokPrivacyLevel::PublicToEveryone,
-        post_mode: TikTokPostMode::DirectPost,
-        facebook_media_type: FacebookMediaType::Posts,
+        tiktok: new TikTokOptions(
+            privacy_level: TikTokPrivacyLevel::PublicToEveryone,
+            post_mode: TikTokPostMode::DirectPost,
+        ),
+        facebook: new FacebookOptions(facebook_media_type: FacebookMediaType::Posts),
     ),
 ));
 ```
@@ -205,6 +218,7 @@ YouTube subtitles are supported on video uploads. Every track requires a BCP-47 
 ```php
 use Softgeng\UploadPost\Data\CommonUploadData;
 use Softgeng\UploadPost\Data\PlatformOptions;
+use Softgeng\UploadPost\Data\Platforms\YouTubeOptions;
 use Softgeng\UploadPost\Data\UploadVideoData;
 use Softgeng\UploadPost\Data\YouTubeSubtitleData;
 use Softgeng\UploadPost\Enums\Platform;
@@ -216,15 +230,13 @@ $response = $client->uploadVideo(new UploadVideoData(
         platforms: [Platform::YouTube],
         title: 'Product walkthrough',
     ),
-    options: new PlatformOptions(
-        youtube_subtitles: [
+    options: new PlatformOptions(youtube: new YouTubeOptions(youtube_subtitles: [
             new YouTubeSubtitleData(
                 language: 'en',
                 file: __DIR__ . '/subtitles-en.srt',
                 name: 'English',
             ),
-        ],
-    ),
+        ])),
 ));
 ```
 
@@ -232,17 +244,21 @@ LinkedIn documents:
 
 ```php
 use Softgeng\UploadPost\Data\PlatformOptions;
+use Softgeng\UploadPost\Data\Platforms\LinkedInOptions;
 use Softgeng\UploadPost\Data\UploadDocumentData;
 
 $response = $client->uploadDocument(new UploadDocumentData(
+    platforms: ['linkedin'],
     document: __DIR__ . '/deck.pdf',
     user: 'my-profile',
     title: 'Quarterly update',
     description: 'Uploaded from PHP',
     first_comment: 'Questions are welcome below.',
-    linkedin_first_comment: 'Download the supporting resources from our website.',
     options: new PlatformOptions(
-        visibility: \Softgeng\UploadPost\Enums\LinkedInVisibility::Public,
+        linkedin: new LinkedInOptions(
+            visibility: \Softgeng\UploadPost\Enums\LinkedInVisibility::Public,
+            linkedin_first_comment: 'Download the supporting resources from our website.',
+        ),
     ),
 ));
 ```

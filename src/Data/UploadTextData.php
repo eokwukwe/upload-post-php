@@ -21,7 +21,7 @@ final readonly class UploadTextData
     ) {
         $platforms = self::platformsToValues($this->common->platforms);
         $hasXArticleTitle = in_array(Platform::X->value, $platforms, true)
-            && trim($this->options->x_article_title ?? '') !== '';
+            && trim($this->options->x->x_article_title ?? '') !== '';
 
         if (trim($this->common->title ?? '') === '' && ! $hasXArticleTitle) {
             throw new InvalidArgumentException('title is required for text uploads.');

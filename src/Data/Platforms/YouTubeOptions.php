@@ -1,0 +1,126 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Softgeng\UploadPost\Data\Platforms;
+
+use Softgeng\UploadPost\Data\Concerns\InteractsWithData;
+use Softgeng\UploadPost\Data\YouTubeSubtitleData;
+use Softgeng\UploadPost\Enums\YouTubeLicense;
+use Softgeng\UploadPost\Enums\YouTubePrivacyStatus;
+
+final readonly class YouTubeOptions
+{
+    use InteractsWithData;
+
+    /**
+     * @param  list<string>  $tags
+     * @param  list<YouTubeSubtitleData>  $youtube_subtitles
+     */
+    public function __construct(
+        public array $tags = [],
+        public ?string $categoryId = null,
+        public ?YouTubePrivacyStatus $privacyStatus = null,
+        public ?bool $embeddable = null,
+        public ?YouTubeLicense $license = null,
+        public ?bool $publicStatsViewable = null,
+        public ?bool $selfDeclaredMadeForKids = null,
+        public ?bool $containsSyntheticMedia = null,
+        public ?string $defaultLanguage = null,
+        public ?string $defaultAudioLanguage = null,
+        public ?string $allowedCountries = null,
+        public ?string $blockedCountries = null,
+        public ?bool $hasPaidProductPlacement = null,
+        public ?string $recordingDate = null,
+        public ?string $youtube_playlist_id = null,
+        public array $youtube_subtitles = [],
+        public ?bool $youtube_notify_subscribers = null,
+        public ?string $youtube_publish_at = null,
+        public ?string $youtube_title = null,
+        public ?string $youtube_description = null,
+        public ?string $youtube_first_comment = null,
+    ) {}
+
+    /**
+     * @param  array<string, mixed>  $data
+     */
+    public static function fromArray(array $data): self
+    {
+        self::checkFields($data);
+
+        return new self(
+            tags: self::stringListFrom($data['tags'] ?? []),
+            categoryId: self::stringOrNull($data['categoryId'] ?? null),
+            privacyStatus: self::requestEnum($data['privacyStatus'] ?? null, 'privacyStatus', YouTubePrivacyStatus::class),
+            embeddable: self::requestBool($data['embeddable'] ?? null, 'embeddable'),
+            license: self::requestEnum($data['license'] ?? null, 'license', YouTubeLicense::class),
+            publicStatsViewable: self::requestBool($data['publicStatsViewable'] ?? null, 'publicStatsViewable'),
+            selfDeclaredMadeForKids: self::requestBool($data['selfDeclaredMadeForKids'] ?? null, 'selfDeclaredMadeForKids'),
+            containsSyntheticMedia: self::requestBool($data['containsSyntheticMedia'] ?? null, 'containsSyntheticMedia'),
+            defaultLanguage: self::stringOrNull($data['defaultLanguage'] ?? null),
+            defaultAudioLanguage: self::stringOrNull($data['defaultAudioLanguage'] ?? null),
+            allowedCountries: self::stringOrNull($data['allowedCountries'] ?? null),
+            blockedCountries: self::stringOrNull($data['blockedCountries'] ?? null),
+            hasPaidProductPlacement: self::requestBool($data['hasPaidProductPlacement'] ?? null, 'hasPaidProductPlacement'),
+            recordingDate: self::stringOrNull($data['recordingDate'] ?? null),
+            youtube_playlist_id: self::stringOrNull($data['youtube_playlist_id'] ?? null),
+            youtube_subtitles: self::youtubeSubtitlesFrom($data['youtube_subtitles'] ?? []),
+            youtube_notify_subscribers: self::requestBool($data['youtube_notify_subscribers'] ?? null, 'youtube_notify_subscribers'),
+            youtube_publish_at: self::stringOrNull($data['youtube_publish_at'] ?? null),
+            youtube_title: self::stringOrNull($data['youtube_title'] ?? null),
+            youtube_description: self::stringOrNull($data['youtube_description'] ?? null),
+            youtube_first_comment: self::stringOrNull($data['youtube_first_comment'] ?? null),
+        );
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    public function toArray(): array
+    {
+        return self::withoutBlankValues([
+            'tags' => $this->tags,
+            'categoryId' => $this->categoryId,
+            'privacyStatus' => self::enumValue($this->privacyStatus),
+            'embeddable' => $this->embeddable,
+            'license' => self::enumValue($this->license),
+            'publicStatsViewable' => $this->publicStatsViewable,
+            'selfDeclaredMadeForKids' => $this->selfDeclaredMadeForKids,
+            'containsSyntheticMedia' => $this->containsSyntheticMedia,
+            'defaultLanguage' => $this->defaultLanguage,
+            'defaultAudioLanguage' => $this->defaultAudioLanguage,
+            'allowedCountries' => $this->allowedCountries,
+            'blockedCountries' => $this->blockedCountries,
+            'hasPaidProductPlacement' => $this->hasPaidProductPlacement,
+            'recordingDate' => $this->recordingDate,
+            'youtube_playlist_id' => $this->youtube_playlist_id,
+            'youtube_subtitles' => array_map(
+                static fn (YouTubeSubtitleData $subtitle): array => $subtitle->toArray(),
+                $this->youtube_subtitles
+            ),
+
+            'youtube_notify_subscribers' => $this->youtube_notify_subscribers,
+            'youtube_publish_at' => $this->youtube_publish_at,
+            'youtube_title' => $this->youtube_title,
+            'youtube_description' => $this->youtube_description,
+            'youtube_first_comment' => $this->youtube_first_comment,
+        ]);
+    }
+
+    /**
+     * @return list<YouTubeSubtitleData>
+     */
+    private static function youtubeSubtitlesFrom(mixed $value): array
+    {
+        return array_values(array_filter(
+            array_map(
+                static fn (mixed $subtitle): ?YouTubeSubtitleData => match (true) {
+                    $subtitle instanceof YouTubeSubtitleData => $subtitle,
+                    is_array($subtitle) => YouTubeSubtitleData::fromArray($subtitle),
+                    default => null,
+                },
+                self::listFrom($value)
+            )
+        ));
+    }
+}

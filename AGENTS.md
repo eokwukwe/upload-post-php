@@ -16,6 +16,39 @@ curl -fsSL https://docs.upload-post.com/llm.txt -o docs/upload-post-api.md
 
 Read the relevant sections of the local reference before implementing API changes. Treat it as authoritative. Use the dashboard as the minimum for features the API supports and MCP as a cross-check. Cover documented fields even when neither interface exposes them.
 
+## AI Attribution
+
+- **Never** add AI attribution to branch names, commit messages, PR descriptions or code comments: no "Generated with Claude Code" or "Generated with Codex"; no "Co-Authored-By: Claude" or "Co-Authored-By: Codex" etc; no AI footers or trailers of any kind.
+
+## Commit Messages
+
+- Follow the Conventional Commits format used in this repository, ending the title with one or more gitmoji shortcodes: `type(scope): summary :emoji:`, for example `fix(upload): preserve Telegram content protection :bug::hammer:`.
+- Use `feat`, `fix`, `refactor`, `chore`, `docs` or `test` as the type. Name the area as the scope, such as `upload`, `platforms`, `client`, `lint` or `deps`. Omit the scope only when no area fits, as in `chore: normalize line endings across the repository :hammer:`.
+- Start the summary in lowercase with an imperative verb and end it without a period, before the emoji.
+- Always add an emoji. Pick the ones that describe the change, combining them when it does several things, as in `:sparkles::zap:`:
+  - `:sparkles:` new feature
+  - `:bug:` bug fix
+  - `:hammer:` refactoring, tooling or other development work
+  - `:zap:` performance or behaviour improvement
+  - `:lock:` security or access control
+  - `:test_tube:` tests and regression coverage
+  - `:wastebasket:` removal of unsupported platforms or obsolete code
+  - `:rotating_light:` linter and static analysis fixes
+  - `:arrow_up:` dependency upgrade
+  - `:memo:` documentation
+- To list the individual changes in a commit, add a blank line after the summary and a body of `-` bullet points, one change per item:
+
+  ```text
+  feat(upload): support Telegram document uploads :sparkles::test_tube:
+
+  - Require explicit destinations in UploadDocumentData.
+  - Send one platform[] field per selected destination.
+  - Test LinkedIn and Telegram separately and together.
+  ```
+
+- Commit Pint and Rector output instead of reverting it, for example `chore(lint): apply Pint and Rector to upload DTOs :rotating_light:`.
+- After committing, read the message with `git log -1 --format=%B` and amend away any trailer the tooling added, such as `Amp-Thread-ID` or `Co-Authored-By`.
+
 ## SDK scope
 
 - Target YouTube, Instagram, X (Twitter), Facebook, Threads, TikTok, LinkedIn and Telegram. Add other platforms only on request. Keep the downloaded reference complete.
@@ -37,7 +70,3 @@ Read the relevant sections of the local reference before implementing API change
 - Serialize only fields supported by the selected destinations and upload type. Use `MultipartPayload` and `Media` for transport. Handle JSON, repeated `[]` fields, indexed tracks and files explicitly. Preserve `false` and `0` and omit unset options.
 - Emit a shared scalar key once. Reject conflicting values across platforms rather than choosing one silently.
 - Test exact multipart names, values and multiplicity for single and mixed destinations. Cover invalid combinations, platform isolation and both construction paths. Update README examples when the public interface changes.
-
-## Commits
-
-- Use `type(scope): imperative summary` and end every subject with relevant emoji shortcodes, for example `fix(upload): preserve Telegram content protection :bug::hammer:`.

@@ -210,6 +210,7 @@ it('calls upload endpoints', function (): void {
             common: $common,
         ))->request_id)->toBe('req_123')
         ->and($client->uploadDocument(new UploadDocumentData(
+            platforms: ['linkedin'],
             document: 'https://example.com/deck.pdf',
             user: 'profile',
             title: 'Deck',
