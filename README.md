@@ -265,6 +265,8 @@ $response = $client->uploadDocument(new UploadDocumentData(
 
 The `video` input and every item in the `photos` array accept local file path strings, `SplFileInfo`, Laravel/Symfony uploaded file objects, or public `http(s)` URLs. Document uploads accept the same inputs.
 
+For a single Instagram `photos` item, the SDK uses the local MIME type when available and falls back to the filename extension. It never fetches remote URLs to detect video. Use the video endpoint for extensionless video URLs that need Reel controls.
+
 File-only inputs—`YouTubeSubtitleData::$file`, Instagram's `cover_image`, TikTok's `tiktok_cover_image` and LinkedIn's `linkedin_subtitles`—accept local file path strings, `SplFileInfo`, and Laravel/Symfony uploaded file objects, but not URLs. For URL variants, use `cover_url`, `tiktok_cover_image_url`, or `linkedin_subtitles_url` respectively.
 
 Platform-specific fields are only included when their platform is selected in `CommonUploadData::$platforms`. They are also filtered by upload type so options can be safely reused:
@@ -293,12 +295,18 @@ The SDK currently enforces these upload requirements:
 - Text uploads require `title` and support LinkedIn, Facebook, Threads, Telegram, and X.
 - YouTube video uploads require `title`.
 - Photo uploads require at least one photo and do not support YouTube.
-- Document uploads always target LinkedIn and require `user`, `title`, and `document`.
+- Document uploads require explicit destinations (LinkedIn, Telegram, or both), `user`, `title`, and `document`.
+- Pass `facebook_targeting` and `facebook_feed_targeting` as associative arrays, such as `['geo_locations' => ['countries' => ['GB']]]`. `fromArray()` also accepts JSON objects. Neither field applies to Facebook Stories.
+- Instagram Stories exclude `share_mode` and `share_to_feed`. Use `UploadVideoData` for Trial Reels, which exclude `share_to_feed` and `collaborators`.
 - `scheduled_date` cannot be combined with `add_to_queue`.
 
 The SDK also validates documented option relationships, including upload-compatible Instagram and Facebook media types, X polls and Article exclusions, LinkedIn poll requirements, Facebook CTA links, and YouTube region restrictions. X video uploads support both URL-based and inline subtitles.
 
-Some validation still necessarily happens at the API. Rules that depend on live account state—such as connected accounts, page access, provider permissions, current platform limits, and media processing—are checked after the request reaches Upload-Post. An API `422` response is exposed as `Softgeng\UploadPost\Exceptions\UploadPostValidationException`, which includes the HTTP status and response payload.
+Upload-Post checks account access, provider permissions, current platform limits, and media processing. Catch `Softgeng\UploadPost\Exceptions\UploadPostException` for API errors. HTTP 422 raises its subclass `UploadPostValidationException` by default. With `throwOnValidation: false`, HTTP 422 still throws the base exception, as HTTP 400 does.
+
+Use `$e->getMessage()`, `$e->status`, and `$e->payload` for the message, HTTP status, and full decoded response. `$e->error_code` and `$e->request_id` default to `null` when absent. `$e->results` contains `PlatformUploadResult` objects for both successful and failed destinations, or an empty list if none were returned.
+
+An HTTP 200 upload can still fail on individual platforms. Check `$response->results` before retrying so you don't publish twice to destinations that succeeded.
 
 ## Other API Methods
 
