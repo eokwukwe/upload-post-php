@@ -21,7 +21,6 @@ abstract readonly class CommentRequestData
         Platform::TikTok,
         Platform::X,
         Platform::Threads,
-        Platform::Bluesky,
     ];
 
     /** @var list<Platform> */
@@ -32,7 +31,6 @@ abstract readonly class CommentRequestData
         Platform::LinkedIn,
         Platform::TikTok,
         Platform::X,
-        Platform::Bluesky,
     ];
 
     /** @var list<Platform> */

@@ -47,18 +47,11 @@ The SDK currently exposes the following social platforms through the `Platform` 
 | YouTube | `Platform::YouTube` | Yes | No | No | No |
 | LinkedIn | `Platform::LinkedIn` | Yes | Yes | Yes | Yes |
 | Facebook | `Platform::Facebook` | Yes | Yes | Yes | No |
-| Pinterest | `Platform::Pinterest` | Yes | Yes | No | No |
 | Threads | `Platform::Threads` | Yes | Yes | Yes | No |
-| Reddit | `Platform::Reddit` | Unavailable | Unavailable | Unavailable | No |
-| Bluesky | `Platform::Bluesky` | Yes | Yes | Yes | No |
-| Discord | `Platform::Discord` | Yes | Yes | Yes | No |
 | Telegram | `Platform::Telegram` | Yes | Yes | Yes | No |
-| Google Business Profile | `Platform::GoogleBusiness` | Yes | Yes | Yes | No |
 | X (Twitter) | `Platform::X` | Yes | Yes | Yes | No |
 
 This table describes the platforms currently implemented by this SDK. The upstream Upload-Post API may add platforms before they are exposed here. Platform-specific account, media, and destination requirements still apply.
-
-> Reddit publishing is temporarily unavailable in the Upload-Post API. The SDK rejects Reddit in every upload DTO before making a request; `Platform::Reddit` remains available for history and analytics.
 
 ## Plain PHP Usage
 
@@ -107,14 +100,6 @@ $options = new PlatformOptions(
     tiktok_music_id: 'music-123',
     tiktok_location_id: 'location-456',
     tiktok_location_name: 'Lekki Conservation Centre',
-);
-```
-
-Pinterest AI disclosures accept the documented disclosure values as a string or list:
-
-```php
-$options = new PlatformOptions(
-    pinterest_ai_disclosures: ['AI_MODIFIED'],
 );
 ```
 
@@ -214,41 +199,6 @@ $response = $client->uploadPhotos(new UploadPhotosData(
 ));
 ```
 
-For a Google Business Profile gallery upload, use the photo endpoint and set either `gbp_post_type` or `gbp_upload_to_gallery`:
-
-```php
-use Softgeng\UploadPost\Data\CommonUploadData;
-use Softgeng\UploadPost\Data\PlatformOptions;
-use Softgeng\UploadPost\Data\UploadPhotosData;
-use Softgeng\UploadPost\Enums\Platform;
-
-$response = $client->uploadPhotos(new UploadPhotosData(
-    photos: [__DIR__ . '/storefront.jpg'],
-    common: new CommonUploadData(
-        user: 'my-profile',
-        platforms: [Platform::GoogleBusiness],
-        title: 'Our storefront',
-    ),
-    options: new PlatformOptions(
-        gbp_location_id: 'accounts/123456789/locations/222222222',
-        gbp_post_type: 'MEDIA',
-        gbp_media_category: 'EXTERIOR',
-    ),
-));
-```
-
-Google Business option values are available through `GoogleBusinessCtaType`, `GoogleBusinessTopicType`, `GoogleBusinessPostType`, and `GoogleBusinessMediaCategory`. Every CTA except `CALL` requires `gbp_cta_url`; `CALL` must omit it:
-
-```php
-use Softgeng\UploadPost\Data\PlatformOptions;
-use Softgeng\UploadPost\Enums\GoogleBusinessCtaType;
-
-$options = new PlatformOptions(
-    gbp_cta_type: GoogleBusinessCtaType::LearnMore,
-    gbp_cta_url: 'https://example.com/learn-more',
-);
-```
-
 YouTube subtitles are supported on video uploads. Every track requires a BCP-47 language code and a local or uploaded subtitle file; subtitle URLs are not accepted by `YoutubeSubtitleData` because the API documents subtitle inputs as multipart files.
 
 ```php
@@ -298,7 +248,7 @@ $response = $client->uploadDocument(new UploadDocumentData(
 
 The `video` input and every item in the `photos` array accept local file path strings, `SplFileInfo`, Laravel/Symfony uploaded file objects, or public `http(s)` URLs. Document uploads accept the same inputs.
 
-File-only inputs—`YoutubeSubtitleData::$file`, Instagram's `cover_image`, TikTok's `tiktok_cover_image`, LinkedIn's `linkedin_subtitles`, and `first_comment_media`—accept local file path strings, `SplFileInfo`, and Laravel/Symfony uploaded file objects, but not URLs. For URL variants, use `cover_url`, `tiktok_cover_image_url`, or `linkedin_subtitles_url` respectively.
+File-only inputs—`YoutubeSubtitleData::$file`, Instagram's `cover_image`, TikTok's `tiktok_cover_image` and LinkedIn's `linkedin_subtitles`—accept local file path strings, `SplFileInfo`, and Laravel/Symfony uploaded file objects, but not URLs. For URL variants, use `cover_url`, `tiktok_cover_image_url`, or `linkedin_subtitles_url` respectively.
 
 Platform-specific fields are only included when their platform is selected in `CommonUploadData::$platforms`. They are also filtered by upload type so options can be safely reused:
 
@@ -313,7 +263,6 @@ Platform-specific fields are only included when their platform is selected in `C
 | `threads_thread_media_layout` | Threads photo uploads |
 | `threads_topic_tag` | Threads video, photo, and text uploads |
 | `x_thread_image_layout` | X photo uploads |
-| `gbp_post_type`, `gbp_upload_to_gallery`, `gbp_media_category` | Google Business media uploads; use the photo endpoint for Media/Gallery publishing |
 
 Video, photo, and text upload DTOs accept an optional `idempotency_key`, which is sent as the `X-Idempotency-Key` header to prevent duplicate uploads when a request is retried.
 
@@ -323,17 +272,14 @@ Request DTOs validate deterministic API requirements during construction and mul
 
 The SDK currently enforces these upload requirements:
 
-- `user` and at least one non-blank platform are required for video, photo, and text uploads.
-- Text uploads require `title` and support LinkedIn, Facebook, Threads, Bluesky, Discord, Telegram, Google Business Profile, and X.
+- `user` and at least one supported platform are required for video, photo, and text uploads.
+- Text uploads require `title` and support LinkedIn, Facebook, Threads, Telegram, and X.
 - YouTube video uploads require `title`.
-- Reddit is rejected for video, photo, and text uploads while the upstream API returns `reddit_unavailable`.
-- Pinterest video and photo uploads require `pinterest_board_id`.
 - Photo uploads require at least one photo and do not support YouTube.
 - Document uploads always target LinkedIn and require `user`, `title`, and `document`.
 - `scheduled_date` cannot be combined with `add_to_queue`.
-- `first_comment_media` is unavailable while Reddit uploads are unavailable.
 
-The SDK also validates documented option relationships, including upload-compatible Instagram and Facebook media types, X polls and Article exclusions, LinkedIn poll requirements, Facebook CTA links, YouTube region restrictions, Pinterest cover pairs, and Google Business CTA, event, and gallery requirements. X video uploads support both URL-based and inline subtitles.
+The SDK also validates documented option relationships, including upload-compatible Instagram and Facebook media types, X polls and Article exclusions, LinkedIn poll requirements, Facebook CTA links, and YouTube region restrictions. X video uploads support both URL-based and inline subtitles.
 
 Some validation still necessarily happens at the API. Rules that depend on live account state—such as connected accounts, page access, provider permissions, current platform limits, and media processing—are checked after the request reaches Upload-Post. An API `422` response is exposed as `Softgeng\UploadPost\Exceptions\UploadPostValidationException`, which includes the HTTP status and response payload.
 
@@ -351,12 +297,12 @@ The client also supports:
 - `listUsers()`, `getUser()`, `createUser()`, `deleteUser()`, `generateJwt()`, and `validateJwt()`
 - `getUserPreferences()`, `updateUserPreferences()`, `getNotificationConfig()`, `updateNotificationConfig()`, `deleteNotificationConfig()`, `configureNotifications()`, and `configureWebhook()`
 - `getPostComments()`, `createComment()`, `deleteComment()`, and `actOnComment()`
-- Page/location helpers for Facebook, LinkedIn, Pinterest, and Google Business
-- Pinterest board and section management, Google Business reviews, and YouTube thumbnail updates
+- Page helpers for Facebook and LinkedIn
+- YouTube thumbnail updates
 
 ### Comments
 
-Comments use the same platform-aware API for Instagram, Facebook, YouTube, LinkedIn, TikTok, X, Threads, and Bluesky. Pass a request DTO so the SDK can validate the documented target rules before making a request:
+Comments use the same platform-aware API for Instagram, Facebook, YouTube, LinkedIn, TikTok, X, and Threads. Pass a request DTO so the SDK can validate the documented target rules before making a request:
 
 ```php
 use Softgeng\UploadPost\Data\CommentActionData;
@@ -482,7 +428,7 @@ Current response types:
 | `getQueuePreview()` | `QueuePreviewResponse` | `success`, `timezone`, `max_posts_per_slot`, `slots`, `next_available`; each slot exposes `scheduled_posts` and the legacy `scheduled_post` when present |
 | `markQueueSlotFull()`, `unmarkQueueSlotFull()` | `QueueSlotFullResponse` | `success`, `message`, `full_slots` |
 | `getNextAvailableSlot()` | `QueueNextSlotResponse` | `success`, `next_slot`, `message` |
-| `cancelScheduled()`, `deleteUser()`, `createComment()`, `deleteComment()`, `actOnComment()`, `selectGoogleBusinessLocation()`, `clearGoogleBusinessLocation()`, `selectFacebookPage()`, `clearFacebookPage()`, `selectLinkedinPage()`, `clearLinkedinPage()` | `ActionResponse` | `success`, `message`, `credits_refunded`, `recipient_id`, `message_id`, `id`, `platform`, `action`, `comment_id`, `gbp_location_id`, `gbp_location_name`, `facebook_page_id`, `facebook_page_name`, `linkedin_page_id`, `linkedin_page_name`, `result` |
+| `cancelScheduled()`, `deleteUser()`, `createComment()`, `deleteComment()`, `actOnComment()`, `selectFacebookPage()`, `clearFacebookPage()`, `selectLinkedinPage()`, `clearLinkedinPage()` | `ActionResponse` | `success`, `message`, `credits_refunded`, `recipient_id`, `message_id`, `id`, `platform`, `action`, `comment_id`, `facebook_page_id`, `facebook_page_name`, `linkedin_page_id`, `linkedin_page_name`, `result` |
 | `listUsers()` | `UserProfilesResponse` | `success`, `profiles`, `limit`, `plan` |
 | `getUser()`, `createUser()`, `validateJwt()` | `UserResponse` | `success`, `username`, `profile` |
 | `generateJwt()` | `JwtResponse` | `success`, `jwt`, `url`, `access_url`, `duration` |
@@ -493,13 +439,6 @@ Current response types:
 | `getFacebookPage()` | `FacebookPagesResponse` | `success`, `pages`, `selected_page_id`, `selected_page_name` |
 | `getLinkedinPages()` | `LinkedinPagesResponse` | `success`, `pages` |
 | `getLinkedinPage()` | `LinkedinPagesResponse` | `success`, `pages`, `selected_page_id`, `selected_page_name` |
-| `getPinterestBoards()` | `PinterestBoardsResponse` | `success`, `boards`, `pinterest_account_used` |
-| `getPinterestBoardSections()` | `PinterestBoardSectionsResponse` | `success`, `board_id`, `sections`, `profile` |
-| `getGoogleBusinessLocations()` | `GoogleBusinessLocationsResponse` | `success`, `locations` |
-| `getGoogleBusinessLocation()` | `GoogleBusinessLocationsResponse` | `success`, `locations`, `selected_location_id`, `selected_location_name` |
-| `getGoogleBusinessReviews()` | `GoogleBusinessReviewsResponse` | `success`, typed reviews, rating summary, and pagination token |
-| `getGoogleBusinessReviewsBatch()` | `GenericResponse` | Batch review lookup response |
-| `replyToGoogleBusinessReview()` | `GoogleBusinessReviewReplyResponse` | `success`, and the published reply |
 | `setYoutubeThumbnail()` | `YoutubeThumbnailResponse` | `success`, `video_id`, dimensions, and thumbnail variants |
 
 `GenericResponse` remains available for custom/raw integrations. Analytics, platform metrics, and total impressions expose dedicated response DTOs while retaining `raw` access through `get()` and `toArray()`.

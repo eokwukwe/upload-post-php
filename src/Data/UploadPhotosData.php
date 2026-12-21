@@ -41,13 +41,6 @@ final readonly class UploadPhotosData
             throw new InvalidArgumentException('YouTube is not supported for photo uploads.');
         }
 
-        if (
-            in_array(Platform::Pinterest->value, $platforms, true) &&
-            trim($this->options->pinterest_board_id ?? '') === ''
-        ) {
-            throw new InvalidArgumentException('pinterest_board_id is required for Pinterest uploads.');
-        }
-
         $this->options->validateForPhotos($this->common->platforms);
     }
 

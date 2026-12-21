@@ -9,8 +9,6 @@ use Softgeng\UploadPost\Data\CommonUploadData;
 use Softgeng\UploadPost\Data\CreateCommentData;
 use Softgeng\UploadPost\Data\DeleteCommentData;
 use Softgeng\UploadPost\Data\GenerateJwtData;
-use Softgeng\UploadPost\Data\GoogleBusinessReviewReplyData;
-use Softgeng\UploadPost\Data\GoogleBusinessReviewerData;
 use Softgeng\UploadPost\Data\HistoryQueryData;
 use Softgeng\UploadPost\Data\NotificationConfigData;
 use Softgeng\UploadPost\Data\PlatformOptions;
@@ -19,9 +17,6 @@ use Softgeng\UploadPost\Data\Responses\AudienceResponse;
 use Softgeng\UploadPost\Data\Responses\CommentsResponse;
 use Softgeng\UploadPost\Data\Responses\FacebookPagesResponse;
 use Softgeng\UploadPost\Data\Responses\GenericResponse;
-use Softgeng\UploadPost\Data\Responses\GoogleBusinessLocationsResponse;
-use Softgeng\UploadPost\Data\Responses\GoogleBusinessReviewsResponse;
-use Softgeng\UploadPost\Data\Responses\GoogleBusinessReviewReplyResponse;
 use Softgeng\UploadPost\Data\Responses\HistoryResponse;
 use Softgeng\UploadPost\Data\Responses\InstagramPublishingLimitResponse;
 use Softgeng\UploadPost\Data\Responses\JwtResponse;
@@ -29,8 +24,6 @@ use Softgeng\UploadPost\Data\Responses\LinkedinPagesResponse;
 use Softgeng\UploadPost\Data\Responses\ListResponse;
 use Softgeng\UploadPost\Data\Responses\MediaResponse;
 use Softgeng\UploadPost\Data\Responses\NotificationConfigResponse;
-use Softgeng\UploadPost\Data\Responses\PinterestBoardsResponse;
-use Softgeng\UploadPost\Data\Responses\PinterestBoardSectionsResponse;
 use Softgeng\UploadPost\Data\Responses\PlatformMetricsResponse;
 use Softgeng\UploadPost\Data\Responses\PostAnalyticsResponse;
 use Softgeng\UploadPost\Data\Responses\QueueNextSlotResponse;
@@ -52,6 +45,7 @@ use Softgeng\UploadPost\Data\Responses\UserProfilesResponse;
 use Softgeng\UploadPost\Data\Responses\UserResponse;
 use Softgeng\UploadPost\Data\Responses\YoutubeThumbnailResponse;
 use Softgeng\UploadPost\Data\ScheduledPostsQueryData;
+use Softgeng\UploadPost\Data\ThreadsPublishingQuotaData;
 use Softgeng\UploadPost\Data\TikTokLocationData;
 use Softgeng\UploadPost\Data\TikTokMusicTrackData;
 use Softgeng\UploadPost\Data\UploadDocumentData;
@@ -60,12 +54,7 @@ use Softgeng\UploadPost\Data\UploadTextData;
 use Softgeng\UploadPost\Data\UploadVideoData;
 use Softgeng\UploadPost\Data\YoutubeSubtitleData;
 use Softgeng\UploadPost\Data\YoutubeThumbnailData;
-use Softgeng\UploadPost\Data\ThreadsPublishingQuotaData;
 use Softgeng\UploadPost\Enums\FacebookUnpublishedContentType;
-use Softgeng\UploadPost\Enums\GoogleBusinessCtaType;
-use Softgeng\UploadPost\Enums\GoogleBusinessMediaCategory;
-use Softgeng\UploadPost\Enums\GoogleBusinessPostType;
-use Softgeng\UploadPost\Enums\GoogleBusinessTopicType;
 use Softgeng\UploadPost\Enums\InstagramShareMode;
 use Softgeng\UploadPost\Enums\JwtLanguage;
 use Softgeng\UploadPost\Enums\LinkedinPollDuration;
@@ -112,7 +101,7 @@ test('history and scheduled query data serialize documented filters', function (
     ])->and((new HistoryQueryData(
         page: 2,
         limit: 50,
-        platform: Platform::Reddit,
+        platform: Platform::X,
         status: 'failed',
         profile_username: 'profile',
         request_id: 'request-123',
@@ -123,7 +112,7 @@ test('history and scheduled query data serialize documented filters', function (
     ))->toQuery())->toBe([
         'page' => '2',
         'limit' => '50',
-        'platform' => 'reddit',
+        'platform' => 'x',
         'status' => 'failed',
         'profile_username' => 'profile',
         'request_id' => 'request-123',
@@ -187,14 +176,14 @@ test('history and scheduled query data normalize arrays and reject invalid pagin
 test('comment request DTOs serialize documented platform-aware payloads', function (): void {
     expect((new CommentQueryData(
         user: 'profile',
-        platform: Platform::Bluesky,
-        post_url: 'at://did:plc:example/app.bsky.feed.post/abc',
+        platform: Platform::Facebook,
+        post_url: 'https://www.facebook.com/example/posts/123',
         limit: 50,
         after: 'cursor',
     ))->toQuery())->toBe([
-        'platform' => 'bluesky',
+        'platform' => 'facebook',
         'user' => 'profile',
-        'post_url' => 'at://did:plc:example/app.bsky.feed.post/abc',
+        'post_url' => 'https://www.facebook.com/example/posts/123',
         'limit' => '50',
         'after' => 'cursor',
     ])
@@ -233,12 +222,12 @@ test('comment request DTOs serialize documented platform-aware payloads', functi
         ])
         ->and((new DeleteCommentData(
             user: 'profile',
-            comment_id: 'at://did:plc:example/app.bsky.feed.post/comment-123',
-            platform: Platform::Bluesky,
+            comment_id: 'comment-123',
+            platform: Platform::X,
         ))->toArray())->toBe([
-            'platform' => 'bluesky',
+            'platform' => 'x',
             'user' => 'profile',
-            'comment_id' => 'at://did:plc:example/app.bsky.feed.post/comment-123',
+            'comment_id' => 'comment-123',
         ])
         ->and((new CommentActionData(
             user: 'profile',
@@ -373,9 +362,9 @@ test('comment request DTOs enforce endpoint target and platform rules', function
         ))->not->toThrow(InvalidArgumentException::class)
         ->and(fn (): CommentQueryData => new CommentQueryData(
             user: 'profile',
-            platform: Platform::Pinterest,
+            platform: Platform::Telegram,
             post_id: 'post_123',
-        ))->toThrow(InvalidArgumentException::class, 'pinterest is not supported for listing comments.')
+        ))->toThrow(InvalidArgumentException::class, 'telegram is not supported for listing comments.')
         ->and(fn (): CommentQueryData => new CommentQueryData(
             user: 'profile',
             platform: Platform::TikTok,
@@ -613,74 +602,14 @@ test('documented platform options round trip through arrays', function (): void 
         'thumbnail' => 'https://example.com/youtube-thumbnail.jpg',
         'reply_to_id' => 'post-123',
         'exclude_reply_user_ids' => ['user-1', 'user-2'],
-        'gbp_location_id' => 'locations/123',
-        'gbp_topic_type' => 'OFFER',
-        'gbp_cta_type' => 'SHOP',
-        'gbp_cta_url' => 'https://example.com/shop',
-        'gbp_post_type' => 'MEDIA',
-        'gbp_upload_to_gallery' => true,
-        'gbp_media_category' => 'EXTERIOR',
-        'gbp_event_title' => 'Launch',
-        'gbp_event_start_date' => '2026-08-01',
-        'gbp_event_start_time' => '09:00',
-        'gbp_event_end_date' => '2026-08-02',
-        'gbp_event_end_time' => '17:00',
-        'gbp_coupon_code' => 'SAVE20',
-        'gbp_redeem_url' => 'https://example.com/redeem',
-        'gbp_terms' => 'Terms apply.',
     ])->toArray())->toBe([
         'share_mode' => 'TRIAL_REELS_DONT_SHARE_TO_FOLLOWERS',
         'thumbnail' => 'https://example.com/youtube-thumbnail.jpg',
         'reply_to_id' => 'post-123',
         'exclude_reply_user_ids' => ['user-1', 'user-2'],
-        'gbp_location_id' => 'locations/123',
-        'gbp_topic_type' => 'OFFER',
-        'gbp_cta_type' => 'SHOP',
-        'gbp_cta_url' => 'https://example.com/shop',
-        'gbp_post_type' => 'MEDIA',
-        'gbp_upload_to_gallery' => true,
-        'gbp_media_category' => 'EXTERIOR',
-        'gbp_event_title' => 'Launch',
-        'gbp_event_start_date' => '2026-08-01',
-        'gbp_event_start_time' => '09:00',
-        'gbp_event_end_date' => '2026-08-02',
-        'gbp_event_end_time' => '17:00',
-        'gbp_coupon_code' => 'SAVE20',
-        'gbp_redeem_url' => 'https://example.com/redeem',
-        'gbp_terms' => 'Terms apply.',
-    ])->and(PlatformOptions::fromArray([
-        'media_category' => 'MENU',
-    ])->toArray())->toBe([
-        'gbp_media_category' => 'MENU',
     ])->and(PlatformOptions::fromArray([
         'tiktok_location_name' => 'Lagos',
     ])->tiktok_location_name)->toBe('Lagos');
-});
-
-test('Google Business option enums serialize to API values', function (): void {
-    expect((new PlatformOptions(
-        gbp_topic_type: GoogleBusinessTopicType::Offer,
-        gbp_cta_type: GoogleBusinessCtaType::Shop,
-        gbp_cta_url: 'https://example.com/shop',
-        gbp_post_type: GoogleBusinessPostType::Media,
-        gbp_media_category: GoogleBusinessMediaCategory::Exterior,
-    ))->toArray())->toMatchArray([
-        'gbp_topic_type' => 'OFFER',
-        'gbp_cta_type' => 'SHOP',
-        'gbp_cta_url' => 'https://example.com/shop',
-        'gbp_post_type' => 'MEDIA',
-        'gbp_media_category' => 'EXTERIOR',
-    ])->and(PlatformOptions::fromArray([
-        'gbp_cta_type' => 'shop',
-        'gbp_post_type' => 'media',
-        'gbp_media_category' => 'exterior',
-        'gbp_topic_type' => 'offer',
-    ])->toArray())->toMatchArray([
-        'gbp_cta_type' => 'SHOP',
-        'gbp_post_type' => 'MEDIA',
-        'gbp_media_category' => 'EXTERIOR',
-        'gbp_topic_type' => 'OFFER',
-    ]);
 });
 
 test('Facebook unpublished content type enum serializes to API values', function (): void {
@@ -796,32 +725,6 @@ test('current-platform helper responses expose documented fields', function (): 
         ->and($audience->activity_by_hour)->toBe([['hour' => '9']])
         ->and($audience->benchmark_categories)->toBe(['EDUCATION_AND_TRAINING']);
 
-    $reviews = GoogleBusinessReviewsResponse::fromArray([
-        'reviews' => [[
-            'name' => 'accounts/1/reviews/1',
-            'reviewer' => ['displayName' => 'Jane Doe'],
-            'starRating' => 'FIVE',
-            'comment' => 'Great',
-            'reviewReply' => ['comment' => 'Thanks!', 'updateTime' => '2026-07-02T09:00:00Z'],
-        ]],
-        'averageRating' => '4.7',
-        'totalReviewCount' => '128',
-        'nextPageToken' => 'next',
-    ]);
-
-    expect($reviews->reviews[0]->name)->toBe('accounts/1/reviews/1')
-        ->and($reviews->reviews[0]->reviewer)->toBeInstanceOf(GoogleBusinessReviewerData::class)
-        ->and($reviews->reviews[0]->reviewer?->display_name)->toBe('Jane Doe')
-        ->and($reviews->reviews[0]->review_reply)->toBeInstanceOf(GoogleBusinessReviewReplyData::class)
-        ->and($reviews->reviews[0]->review_reply?->update_time)->toBe('2026-07-02T09:00:00Z')
-        ->and($reviews->average_rating)->toBe(4.7)
-        ->and($reviews->total_review_count)->toBe(128);
-
-    expect(PinterestBoardSectionsResponse::fromArray([
-        'board_id' => 'board-1',
-        'sections' => [['id' => 'section-1', 'name' => 'Recipes']],
-    ])->sections[0]->id)->toBe('section-1');
-
     $thumbnail = YoutubeThumbnailResponse::fromArray([
         'video_id' => 'video-1',
         'width' => '1280',
@@ -834,11 +737,6 @@ test('current-platform helper responses expose documented fields', function (): 
         ->and($thumbnail->height)->toBe(720)
         ->and($thumbnail->thumbnails['default'])->toBeInstanceOf(YoutubeThumbnailData::class)
         ->and($thumbnail->thumbnails['default']->url)->toBe('https://example.com/thumb.jpg');
-
-    expect(GoogleBusinessReviewReplyResponse::fromArray([
-        'success' => true,
-        'reply' => ['comment' => 'Thanks!'],
-    ])->reply['comment'])->toBe('Thanks!');
 });
 
 test('explicit current platform options round trip without an additional fields bag', function (): void {
@@ -881,12 +779,6 @@ test('explicit current platform options round trip without an additional fields 
         'facebook_call_to_action' => ['type' => 'SHOP_NOW'],
         'facebook_child_attachments' => [['link' => 'https://example.com/one']],
         'facebook_multi_share_end_card' => true,
-        'pinterest_board_section_id' => 'section-123',
-        'pinterest_ai_disclosures' => ['AI_MODIFIED'],
-        'pinterest_carousel_titles' => ['One', 'Two'],
-        'pinterest_carousel_descriptions' => ['First', 'Second'],
-        'pinterest_carousel_links' => ['https://example.com/one', 'https://example.com/two'],
-        'pinterest_carousel_index' => '1',
         'made_with_ai' => true,
         'x_alt_text' => ['first', 'second'],
         'x_subtitles_url' => 'https://example.com/subtitles.srt',
@@ -905,24 +797,11 @@ test('explicit current platform options round trip without an additional fields 
         'threads_link_attachment' => 'https://example.com',
         'threads_poll_options' => ['Yes', 'No'],
         'threads_auto_publish_text' => true,
-        'bluesky_alt_text' => ['first', 'second'],
-        'bluesky_langs' => 'en,yo',
-        'bluesky_labels' => 'graphic-media',
-        'bluesky_gallery' => true,
-        'bluesky_threadgate' => 'followers',
-        'bluesky_postgate' => 'disable_quotes',
-        'bluesky_quote_uri' => 'at://did:plc:example/app.bsky.feed.post/123',
-        'discord_alt_text' => 'first|second',
-        'discord_thread_id' => 'thread-123',
-        'discord_thread_name' => 'Thread',
-        'discord_flags' => '4096',
-        'discord_max_file_mb' => '50',
         'telegram_parse_mode' => 'HTML',
         'telegram_has_spoiler' => true,
         'telegram_as_document' => true,
         'telegram_disable_notification' => true,
         'telegram_protect_content' => true,
-        'gbp_language_code' => 'en-GB',
     ]);
 
     expect($options->toArray())->toMatchArray([
@@ -931,29 +810,23 @@ test('explicit current platform options round trip without an additional fields 
         'linkedin_subtitles_url' => 'https://example.com/subtitles.srt',
         'linkedin_subtitles_text' => "1\n00:00:00,000 --> 00:00:01,000\nHello",
         'facebook_targeting' => ['countries' => ['NG']],
-        'pinterest_carousel_index' => 1,
-        'pinterest_ai_disclosures' => ['AI_MODIFIED'],
         'x_article_cover_media' => 123,
         'threads_poll_options' => ['Yes', 'No'],
-        'discord_flags' => 4096,
-        'gbp_language_code' => 'en-GB',
     ])->not->toHaveKey('additional_fields');
 });
 
 test('documented common upload fields and platforms round trip through arrays', function (): void {
     $common = CommonUploadData::fromArray([
         'user' => 'profile',
-        'platforms' => [Platform::Discord, Platform::Telegram, Platform::GoogleBusiness],
+        'platforms' => [Platform::X, Platform::Telegram],
         'request_id' => 'request-123',
-        'discord_title' => 'Discord caption',
         'telegram_title' => 'Telegram caption',
     ]);
 
     expect($common->toArray())->toBe([
         'user' => 'profile',
-        'platforms' => ['discord', 'telegram', 'google_business'],
+        'platforms' => ['x', 'telegram'],
         'request_id' => 'request-123',
-        'discord_title' => 'Discord caption',
         'telegram_title' => 'Telegram caption',
     ]);
 });
@@ -1245,7 +1118,7 @@ test('response DTOs expose typed fields and raw payloads', function (): void {
         'external_id' => 'cms-post-123',
     ]]);
     $scheduledPost = ScheduledPostResponse::fromArray(['success' => true, 'job_id' => 'job', 'scheduled_date' => '2026-01-01T00:00:00Z', 'title' => 'Title', 'caption' => 'Caption']);
-    $resources = ResourceListResponse::fromArray(['success' => true, 'boards' => [['id' => 'board']], 'pinterest_account_used' => 'pin'], 'boards');
+    $resources = ResourceListResponse::fromArray(['success' => true, 'pages' => [['id' => 'page']]], 'pages');
     $facebookPages = FacebookPagesResponse::fromArray(['success' => true, 'pages' => [['id' => 'facebook-page', 'followers' => '42', 'likes' => 40]]]);
     $facebookPagesCurrent = FacebookPagesResponse::fromArray(['success' => true, 'pages' => [[
         'page_id' => 'facebook-page-current',
@@ -1253,13 +1126,6 @@ test('response DTOs expose typed fields and raw payloads', function (): void {
         'profile' => 'profile',
     ]]]);
     $linkedinPages = LinkedinPagesResponse::fromArray(['success' => true, 'pages' => [['id' => 'linkedin-page', 'vanityName' => 'company', 'followers' => 12]]]);
-    $pinterestBoards = PinterestBoardsResponse::fromArray(['success' => true, 'boards' => [['id' => 'board']], 'pinterest_account_used' => 'pin']);
-    $googleBusinessLocations = GoogleBusinessLocationsResponse::fromArray([
-        'success' => true,
-        'locations' => [['name' => 'accounts/1/locations/2']],
-        'selected_location_id' => 'locations/2',
-        'selected_location_name' => 'Main Street Store',
-    ]);
     $queueSettings = QueueSettingsResponse::fromArray([
         'success' => true,
         'queue_settings' => [
@@ -1316,8 +1182,6 @@ test('response DTOs expose typed fields and raw payloads', function (): void {
     $users = UserProfilesResponse::fromArray(['success' => true, 'profiles' => [[
         'username' => 'profile',
         'ui_labels' => ['connect.connectButton' => 'Connect'],
-        'selected_location_id' => 'locations/1',
-        'selected_location_name' => 'Main Street Store',
         'facebook_page_id' => 'fb-page',
         'facebook_page_name' => 'Facebook Page',
         'linkedin_page_id' => 'li-page',
@@ -1448,8 +1312,7 @@ test('response DTOs expose typed fields and raw payloads', function (): void {
         ->and($scheduledRootList->scheduled_posts[0]->external_id)->toBe('cms-post-123')
         ->and($scheduledPost->job_id)->toBe('job')
         ->and($scheduledPost->caption)->toBe('Caption')
-        ->and($resources->items[0]->id)->toBe('board')
-        ->and($resources->pinterest_account_used)->toBe('pin')
+        ->and($resources->items[0]->id)->toBe('page')
         ->and($facebookPages->pages[0]->id)->toBe('facebook-page')
         ->and($facebookPages->pages[0]->followers)->toBe(42)
         ->and($facebookPages->pages[0]->likes)->toBe(40)
@@ -1458,11 +1321,6 @@ test('response DTOs expose typed fields and raw payloads', function (): void {
         ->and($facebookPagesCurrent->pages[0]->profile)->toBe('profile')
         ->and($linkedinPages->pages[0]->vanity_name)->toBe('company')
         ->and($linkedinPages->pages[0]->followers)->toBe(12)
-        ->and($pinterestBoards->boards[0]->id)->toBe('board')
-        ->and($pinterestBoards->pinterest_account_used)->toBe('pin')
-        ->and($googleBusinessLocations->locations[0]->id)->toBe('accounts/1/locations/2')
-        ->and($googleBusinessLocations->selected_location_id)->toBe('locations/2')
-        ->and($googleBusinessLocations->selected_location_name)->toBe('Main Street Store')
         ->and($queueSettings->queue_settings?->timezone)->toBe('America/New_York')
         ->and($queueSettings->queue_settings?->slots[0]->hour)->toBe(9)
         ->and($queueSettingsWithoutArray->queue_settings)->toBeNull()
@@ -1480,7 +1338,6 @@ test('response DTOs expose typed fields and raw payloads', function (): void {
         ->and($queueNextSlotEmpty->message)->toBe('No available slots found')
         ->and($users->profiles[0]->username)->toBe('profile')
         ->and($users->profiles[0]->ui_labels)->toBe(['connect.connectButton' => 'Connect'])
-        ->and($users->profiles[0]->selected_location_id)->toBe('locations/1')
         ->and($users->profiles[0]->facebook_page_id)->toBe('fb-page')
         ->and($users->profiles[0]->linkedin_page_name)->toBe('LinkedIn Page')
         ->and($users->profiles[0]->selected_page_id)->toBe('selected-page')
@@ -1565,8 +1422,6 @@ test('response DTOs cover fallback accessors and scalar booleans', function (): 
         'platform' => 'tiktok',
         'action' => 'hide',
         'comment_id' => 789,
-        'gbp_location_id' => 123,
-        'gbp_location_name' => 'Main Street Store',
         'result' => ['comment_id' => '789'],
     ]);
 
@@ -1577,16 +1432,12 @@ test('response DTOs cover fallback accessors and scalar booleans', function (): 
         ->and($reply->platform)->toBe('tiktok')
         ->and($reply->action)->toBe('hide')
         ->and($reply->comment_id)->toBe('789')
-        ->and($reply->gbp_location_id)->toBe('123')
-        ->and($reply->gbp_location_name)->toBe('Main Street Store')
         ->and($reply->result)->toBe(['comment_id' => '789'])
         ->and(CommentsResponse::fromArray(['comments' => []])->get('missing'))->toBeNull()
         ->and(FacebookPagesResponse::fromArray(['pages' => []])->missing)->toBeNull()
-        ->and(GoogleBusinessLocationsResponse::fromArray(['locations' => []])->missing)->toBeNull()
         ->and(HistoryResponse::fromArray(['history' => []])->get('missing'))->toBeNull()
         ->and(LinkedinPagesResponse::fromArray(['pages' => []])->missing)->toBeNull()
         ->and(MediaResponse::fromArray(['media' => []])->get('missing'))->toBeNull()
-        ->and(PinterestBoardsResponse::fromArray(['boards' => []])->missing)->toBeNull()
         ->and(QueuePreviewResponse::fromArray(['slots' => []])->get('missing'))->toBeNull()
         ->and(ScheduledPostsResponse::fromArray(['scheduled_posts' => []])->get('missing'))->toBeNull()
         ->and(UserProfilesResponse::fromArray(['profiles' => []])->get('missing'))->toBeNull();
@@ -1678,20 +1529,19 @@ test('common upload data rejects an unknown destination alongside a valid one', 
     ]))->toThrow(InvalidArgumentException::class, 'instgram');
 });
 
-test('common upload data validates required fields, unavailable platforms, and dates', function (): void {
+test('the SDK exposes only the supported publishing destinations', function (): void {
+    expect(array_column(Platform::cases(), 'value'))->toEqualCanonicalizing([
+        'youtube', 'instagram', 'x', 'facebook', 'threads', 'tiktok', 'linkedin', 'telegram',
+    ]);
+});
+
+test('common upload data validates required fields and dates', function (): void {
     expect(fn (): CommonUploadData => new CommonUploadData(user: '', platforms: [Platform::X]))
         ->toThrow(InvalidArgumentException::class, 'user is required.')
         ->and(fn (): CommonUploadData => new CommonUploadData(user: 'profile', platforms: []))
         ->toThrow(InvalidArgumentException::class, 'At least one platform is required.')
         ->and(fn (): CommonUploadData => new CommonUploadData(user: 'profile', platforms: ['']))
-        ->toThrow(InvalidArgumentException::class, 'Platform values cannot be blank.')
-        ->and(fn (): CommonUploadData => new CommonUploadData(user: 'profile', platforms: [Platform::Reddit]))
-        ->toThrow(InvalidArgumentException::class, 'Reddit uploads are currently unavailable.')
-        ->and(fn (): CommonUploadData => new CommonUploadData(
-            user: 'profile',
-            platforms: [Platform::X],
-            first_comment_media: [new SplFileInfo(__FILE__)],
-        ))->toThrow(InvalidArgumentException::class, 'first_comment_media is unavailable while Reddit uploads are unavailable.');
+        ->toThrow(InvalidArgumentException::class, 'Platform values cannot be blank.');
 
     expect(fn (): CommonUploadData => new CommonUploadData(
         user: 'profile',
@@ -1776,14 +1626,6 @@ test('upload data validates documented platform requirements', function (): void
             video: 'https://example.com/video.mp4',
             common: new CommonUploadData(user: 'profile', platforms: [Platform::YouTube]),
         ))->toThrow(InvalidArgumentException::class, 'title is required for YouTube video uploads.')
-        ->and(fn (): UploadVideoData => new UploadVideoData(
-            video: 'https://example.com/video.mp4',
-            common: new CommonUploadData(user: 'profile', platforms: [Platform::Pinterest], title: 'Post'),
-        ))->toThrow(InvalidArgumentException::class, 'pinterest_board_id is required for Pinterest uploads.')
-        ->and(fn (): UploadPhotosData => new UploadPhotosData(
-            photos: ['https://example.com/photo.jpg'],
-            common: new CommonUploadData(user: 'profile', platforms: [Platform::Pinterest], title: 'Post'),
-        ))->toThrow(InvalidArgumentException::class, 'pinterest_board_id is required for Pinterest uploads.')
         ->and(fn (): UploadPhotosData => new UploadPhotosData(
             photos: ['https://example.com/photo.jpg'],
             common: new CommonUploadData(user: 'profile', platforms: [Platform::YouTube], title: 'Post'),
@@ -1802,12 +1644,6 @@ test('upload data validates documented conditional constraints', function (): vo
         scheduled_date: $scheduledDate,
         add_to_queue: true,
     ))->toThrow(InvalidArgumentException::class, 'scheduled_date cannot be used with add_to_queue.')
-        ->and(fn (): CommonUploadData => new CommonUploadData(
-            user: 'profile',
-            platforms: [Platform::X],
-            scheduled_date: $scheduledDate,
-            first_comment_media: [__FILE__],
-        ))->toThrow(InvalidArgumentException::class, 'first_comment_media cannot be used with scheduled or queued uploads.')
         ->and(fn (): YoutubeSubtitleData => new YoutubeSubtitleData(
             language: '',
             file: __FILE__,
@@ -1892,14 +1728,6 @@ test('upload data validates documented conditional constraints', function (): vo
             InvalidArgumentException::class,
             'visibility must be one of PUBLIC, CONNECTIONS, LOGGED_IN, or CONTAINER for LinkedIn document uploads.'
         )
-        ->and(fn (): UploadVideoData => new UploadVideoData(
-            video: 'https://example.com/video.mp4',
-            common: new CommonUploadData(user: 'profile', platforms: [Platform::Pinterest], title: 'Post'),
-            options: new PlatformOptions(
-                pinterest_board_id: 'board-123',
-                pinterest_cover_image_data: 'encoded',
-            ),
-        ))->toThrow(InvalidArgumentException::class, 'pinterest_cover_image_data and pinterest_cover_image_content_type must be used together.')
         ->and(fn (): UploadTextData => new UploadTextData(
             common: new CommonUploadData(user: 'profile', platforms: [Platform::X], title: 'Post'),
             options: new PlatformOptions(quote_tweet_id: 'tweet-123', card_uri: 'card'),
@@ -1942,26 +1770,6 @@ test('upload data validates documented conditional constraints', function (): vo
             options: new PlatformOptions(tagged_user_ids: array_fill(0, 11, 'user')),
         ))->toThrow(InvalidArgumentException::class, 'tagged_user_ids cannot contain more than 10 users.')
         ->and(fn (): UploadTextData => new UploadTextData(
-            common: new CommonUploadData(user: 'profile', platforms: [Platform::GoogleBusiness], title: 'Post'),
-            options: new PlatformOptions(gbp_cta_type: 'SHOP'),
-        ))->toThrow(InvalidArgumentException::class, 'gbp_cta_url is required when gbp_cta_type is set.')
-        ->and((new UploadTextData(
-            common: new CommonUploadData(user: 'profile', platforms: [Platform::GoogleBusiness], title: 'Post'),
-            options: new PlatformOptions(gbp_cta_type: GoogleBusinessCtaType::Call),
-        ))->toArray()['options']['gbp_cta_type'])->toBe('CALL')
-        ->and(fn (): UploadTextData => new UploadTextData(
-            common: new CommonUploadData(user: 'profile', platforms: [Platform::GoogleBusiness], title: 'Post'),
-            options: new PlatformOptions(gbp_cta_type: GoogleBusinessCtaType::Call, gbp_cta_url: 'https://example.com'),
-        ))->toThrow(InvalidArgumentException::class, 'gbp_cta_url must not be set when gbp_cta_type is CALL.')
-        ->and(fn (): UploadTextData => new UploadTextData(
-            common: new CommonUploadData(user: 'profile', platforms: [Platform::GoogleBusiness], title: 'Post'),
-            options: new PlatformOptions(gbp_cta_type: GoogleBusinessCtaType::Call, gbp_cta_url: ' '),
-        ))->toThrow(InvalidArgumentException::class, 'gbp_cta_url must not be set when gbp_cta_type is CALL.')
-        ->and(fn (): UploadTextData => new UploadTextData(
-            common: new CommonUploadData(user: 'profile', platforms: [Platform::GoogleBusiness], title: 'Post'),
-            options: new PlatformOptions(gbp_cta_type: 'UNKNOWN', gbp_cta_url: 'https://example.com'),
-        ))->toThrow(InvalidArgumentException::class, 'Invalid Google Business CTA type: UNKNOWN.')
-        ->and(fn (): UploadTextData => new UploadTextData(
             common: new CommonUploadData(user: 'profile', platforms: [Platform::LinkedIn], title: 'Post'),
             options: new PlatformOptions(linkedin_poll_options: ['Yes']),
         ))->toThrow(InvalidArgumentException::class, 'linkedin_poll_question is required when linkedin_poll_options is set.')
@@ -1997,37 +1805,6 @@ test('upload data validates documented conditional constraints', function (): vo
             common: new CommonUploadData(user: 'profile', platforms: [Platform::Threads], title: 'Post'),
             options: new PlatformOptions(threads_link_attachment: 'ftp://example.com'),
         ))->toThrow(InvalidArgumentException::class, 'threads_link_attachment must be an HTTP(S) URL.')
-        ->and(fn (): UploadTextData => new UploadTextData(
-            common: new CommonUploadData(user: 'profile', platforms: [Platform::GoogleBusiness], title: 'Post'),
-            options: new PlatformOptions(gbp_topic_type: 'UNKNOWN'),
-        ))->toThrow(InvalidArgumentException::class, 'Invalid Google Business topic type: UNKNOWN.')
-        ->and(fn (): UploadPhotosData => new UploadPhotosData(
-            photos: ['https://example.com/photo.jpg'],
-            common: new CommonUploadData(user: 'profile', platforms: [Platform::GoogleBusiness], title: 'Post'),
-            options: new PlatformOptions(gbp_media_category: 'UNKNOWN'),
-        ))->toThrow(InvalidArgumentException::class, 'Invalid Google Business media category: UNKNOWN.')
-        ->and(fn (): UploadTextData => new UploadTextData(
-            common: new CommonUploadData(user: 'profile', platforms: [Platform::GoogleBusiness], title: 'Post'),
-            options: new PlatformOptions(gbp_topic_type: 'EVENT'),
-        ))->toThrow(InvalidArgumentException::class, 'gbp_event_title is required for Google Business event posts.')
-        ->and(fn (): UploadTextData => new UploadTextData(
-            common: new CommonUploadData(user: 'profile', platforms: [Platform::GoogleBusiness], title: 'Post'),
-            options: new PlatformOptions(
-                gbp_topic_type: 'EVENT',
-                gbp_event_title: 'Launch',
-                gbp_event_start_date: '2026/08/01',
-                gbp_event_end_date: '2026-08-02',
-            ),
-        ))->toThrow(InvalidArgumentException::class, 'gbp_event_start_date must use YYYY-MM-DD format.')
-        ->and(fn (): UploadTextData => new UploadTextData(
-            common: new CommonUploadData(user: 'profile', platforms: [Platform::GoogleBusiness], title: 'Post'),
-            options: new PlatformOptions(gbp_upload_to_gallery: true),
-        ))->toThrow(InvalidArgumentException::class, 'Google Business gallery uploads require photo media.')
-        ->and(fn (): UploadVideoData => new UploadVideoData(
-            video: 'https://example.com/video.mp4',
-            common: new CommonUploadData(user: 'profile', platforms: [Platform::GoogleBusiness], title: 'Post'),
-            options: new PlatformOptions(gbp_post_type: 'MEDIA'),
-        ))->toThrow(InvalidArgumentException::class, 'Google Business gallery uploads require photo media.')
         ->and(fn (): UploadVideoData => new UploadVideoData(
             video: 'https://example.com/video.mp4',
             common: new CommonUploadData(user: 'profile', platforms: [Platform::TikTok], title: 'Post'),
@@ -2035,7 +1812,7 @@ test('upload data validates documented conditional constraints', function (): vo
         ))->toThrow(InvalidArgumentException::class, 'tiktok_location_name is required when tiktok_location_id is set.');
 });
 
-test('platform option validators cover poll and Google Business edge cases', function (): void {
+test('platform option validators cover Threads and LinkedIn poll edge cases', function (): void {
     expect(PlatformOptions::fromArray(['linkedin_poll_duration' => 3])->linkedin_poll_duration)->toBe(3)
         ->and(PlatformOptions::fromArray(['linkedin_poll_duration' => ' '])->linkedin_poll_duration)->toBeNull();
 
@@ -2048,30 +1825,7 @@ test('platform option validators cover poll and Google Business edge cases', fun
         ->and(fn (): UploadTextData => new UploadTextData(
             common: $threads,
             options: new PlatformOptions(threads_poll_options: [' ', 'No']),
-        ))->toThrow(InvalidArgumentException::class, 'Each Threads poll option must be between 1 and 25 characters.');
-
-    $googleBusiness = new CommonUploadData(user: 'profile', platforms: [Platform::GoogleBusiness], title: 'Post');
-
-    expect(fn (): UploadTextData => new UploadTextData(
-        common: $googleBusiness,
-        options: new PlatformOptions(
-            gbp_topic_type: 'EVENT',
-            gbp_event_title: 'Launch',
-            gbp_event_start_date: '2026-02-30',
-            gbp_event_end_date: '2026-03-01',
-        ),
-    ))->toThrow(InvalidArgumentException::class, 'gbp_event_start_date must be a valid calendar date.')
-        ->and(fn (): UploadTextData => new UploadTextData(
-            common: $googleBusiness,
-            options: new PlatformOptions(
-                gbp_topic_type: 'EVENT',
-                gbp_event_title: 'Launch',
-                gbp_event_start_date: '2026-03-01',
-                gbp_event_start_time: '25:00',
-                gbp_event_end_date: '2026-03-02',
-                gbp_event_end_time: '17:00',
-            ),
-        ))->toThrow(InvalidArgumentException::class, 'gbp_event_start_time must use HH:MM 24-hour format.')
+        ))->toThrow(InvalidArgumentException::class, 'Each Threads poll option must be between 1 and 25 characters.')
         ->and(fn (): UploadTextData => new UploadTextData(
             common: new CommonUploadData(user: 'profile', platforms: [Platform::LinkedIn], title: 'Post'),
             options: new PlatformOptions(

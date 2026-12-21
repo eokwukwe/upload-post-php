@@ -21,22 +21,16 @@ use Softgeng\UploadPost\Data\GenerateJwtData;
 use Softgeng\UploadPost\Data\HistoryQueryData;
 use Softgeng\UploadPost\Data\NotificationConfigData;
 use Softgeng\UploadPost\Data\Responses\ActionResponse;
-use Softgeng\UploadPost\Data\Responses\AudienceResponse;
 use Softgeng\UploadPost\Data\Responses\AnalyticsResponse;
+use Softgeng\UploadPost\Data\Responses\AudienceResponse;
 use Softgeng\UploadPost\Data\Responses\CommentsResponse;
 use Softgeng\UploadPost\Data\Responses\FacebookPagesResponse;
-use Softgeng\UploadPost\Data\Responses\GenericResponse;
-use Softgeng\UploadPost\Data\Responses\GoogleBusinessLocationsResponse;
-use Softgeng\UploadPost\Data\Responses\GoogleBusinessReviewReplyResponse;
-use Softgeng\UploadPost\Data\Responses\GoogleBusinessReviewsResponse;
 use Softgeng\UploadPost\Data\Responses\HistoryResponse;
 use Softgeng\UploadPost\Data\Responses\InstagramPublishingLimitResponse;
 use Softgeng\UploadPost\Data\Responses\JwtResponse;
 use Softgeng\UploadPost\Data\Responses\LinkedinPagesResponse;
 use Softgeng\UploadPost\Data\Responses\MediaResponse;
 use Softgeng\UploadPost\Data\Responses\NotificationConfigResponse;
-use Softgeng\UploadPost\Data\Responses\PinterestBoardsResponse;
-use Softgeng\UploadPost\Data\Responses\PinterestBoardSectionsResponse;
 use Softgeng\UploadPost\Data\Responses\PlatformMetricsResponse;
 use Softgeng\UploadPost\Data\Responses\PostAnalyticsResponse;
 use Softgeng\UploadPost\Data\Responses\QueueNextSlotResponse;
@@ -668,126 +662,6 @@ final readonly class UploadPostClient
         );
     }
 
-    public function getPinterestBoards(?string $profile = null): PinterestBoardsResponse
-    {
-        return PinterestBoardsResponse::fromArray(
-            $this->get('/uploadposts/pinterest/boards', $this->clean(['profile' => $profile]))
-        );
-    }
-
-    public function createPinterestBoard(
-        string $user,
-        string $name,
-        ?string $description = null,
-        ?string $privacy = null,
-    ): ActionResponse {
-        $this->requireNonBlank($user, 'user');
-        $this->requireNonBlank($name, 'name');
-
-        if ($privacy !== null) {
-            $privacy = strtoupper(trim($privacy));
-
-            if (! in_array($privacy, ['PUBLIC', 'PROTECTED'], true)) {
-                throw new InvalidArgumentException('privacy must be PUBLIC or PROTECTED.');
-            }
-        }
-
-        return ActionResponse::fromArray($this->post('/uploadposts/pinterest/boards', $this->clean([
-            'user' => $user,
-            'name' => $name,
-            'description' => $description,
-            'privacy' => $privacy,
-        ])));
-    }
-
-    public function getPinterestBoardSections(string $boardId, string $profile): PinterestBoardSectionsResponse
-    {
-        $this->requireNonBlank($boardId, 'boardId');
-        $this->requireNonBlank($profile, 'profile');
-
-        return PinterestBoardSectionsResponse::fromArray(
-            $this->get('/uploadposts/pinterest/boards/'.rawurlencode($boardId).'/sections', ['profile' => $profile])
-        );
-    }
-
-    public function createPinterestBoardSection(string $boardId, string $user, string $name): ActionResponse
-    {
-        $this->requireNonBlank($boardId, 'boardId');
-        $this->requireNonBlank($user, 'user');
-        $this->requireNonBlank($name, 'name');
-
-        if (mb_strlen($name) > 180) {
-            throw new InvalidArgumentException('name must be 180 characters or fewer.');
-        }
-
-        return ActionResponse::fromArray($this->post(
-            '/uploadposts/pinterest/boards/'.rawurlencode($boardId).'/sections',
-            ['user' => $user, 'name' => $name]
-        ));
-    }
-
-    public function getGoogleBusinessLocations(?string $profile = null): GoogleBusinessLocationsResponse
-    {
-        return GoogleBusinessLocationsResponse::fromArray(
-            $this->get('/uploadposts/google-business/locations', $this->clean(['profile' => $profile]))
-        );
-    }
-
-    public function getGoogleBusinessReviews(string $user, array $query = []): GoogleBusinessReviewsResponse
-    {
-        $this->requireNonBlank($user, 'user');
-
-        return GoogleBusinessReviewsResponse::fromArray(
-            $this->get('/uploadposts/google-business/reviews', $this->clean([
-                'user' => $user,
-                ...array_diff_key($query, ['user' => true]),
-            ]))
-        );
-    }
-
-    /** @param array<string, mixed> $query */
-    public function getGoogleBusinessReviewsBatch(array $query = []): GenericResponse
-    {
-        return GenericResponse::fromArray($this->get('/uploadposts/google-business/reviews/batch', $query));
-    }
-
-    public function replyToGoogleBusinessReview(
-        string $user,
-        string $comment,
-        ?string $reviewName = null,
-        ?string $reviewId = null,
-        ?string $locationId = null,
-    ): GoogleBusinessReviewReplyResponse {
-        $this->requireNonBlank($user, 'user');
-        $this->requireNonBlank($comment, 'comment');
-        $this->validateReviewTarget($reviewName, $reviewId, $locationId);
-
-        return GoogleBusinessReviewReplyResponse::fromArray($this->put('/uploadposts/google-business/reviews/reply', $this->clean([
-            'user' => $user,
-            'comment' => $comment,
-            'review_name' => $reviewName,
-            'review_id' => $reviewId,
-            'location_id' => $locationId,
-        ])));
-    }
-
-    public function deleteGoogleBusinessReviewReply(
-        string $user,
-        ?string $reviewName = null,
-        ?string $reviewId = null,
-        ?string $locationId = null,
-    ): ActionResponse {
-        $this->requireNonBlank($user, 'user');
-        $this->validateReviewTarget($reviewName, $reviewId, $locationId);
-
-        return ActionResponse::fromArray($this->delete('/uploadposts/google-business/reviews/reply', $this->clean([
-            'user' => $user,
-            'review_name' => $reviewName,
-            'review_id' => $reviewId,
-            'location_id' => $locationId,
-        ])));
-    }
-
     public function setYoutubeThumbnail(
         string $user,
         string $videoId,
@@ -826,49 +700,6 @@ final readonly class UploadPostClient
             'video_id' => $videoId,
             'thumbnail_url' => $thumbnailUrl,
         ]));
-    }
-
-    public function getGoogleBusinessLocation(string $profileUsername): GoogleBusinessLocationsResponse
-    {
-        $this->requireNonBlank($profileUsername, 'profileUsername');
-
-        return GoogleBusinessLocationsResponse::fromArray(
-            $this->get(
-                '/uploadposts/users/google-business-location',
-                $this->clean(['profile_username' => $profileUsername])
-            )
-        );
-    }
-
-    public function selectGoogleBusinessLocation(string $locationId, string $profileUsername): ActionResponse
-    {
-        if (trim($locationId) === '' || trim($profileUsername) === '') {
-            throw new InvalidArgumentException('locationId and profileUsername are required.');
-        }
-
-        return ActionResponse::fromArray(
-            $this->post(
-                '/uploadposts/users/google-business-location',
-                $this->clean([
-                    'profile_username' => $profileUsername,
-                    'gbp_location_id' => $locationId,
-                ])
-            )
-        );
-    }
-
-    public function clearGoogleBusinessLocation(string $profileUsername): ActionResponse
-    {
-        if (trim($profileUsername) === '') {
-            throw new InvalidArgumentException('profileUsername is required.');
-        }
-
-        return ActionResponse::fromArray(
-            $this->delete(
-                '/uploadposts/users/google-business-location',
-                $this->clean(['profile_username' => $profileUsername])
-            )
-        );
     }
 
     /**
@@ -938,15 +769,6 @@ final readonly class UploadPostClient
      * @param  array<string, mixed>  $body
      * @return array<string, mixed>
      */
-    private function put(string $endpoint, array $body = []): array
-    {
-        return $this->send(fn () => $this->http(withRetry: false)->asJson()->put($endpoint, $body));
-    }
-
-    /**
-     * @param  array<string, mixed>  $body
-     * @return array<string, mixed>
-     */
     private function patch(string $endpoint, array $body = []): array
     {
         return $this->send(fn () => $this->http(withRetry: false)->asJson()->patch($endpoint, $body));
@@ -1006,18 +828,6 @@ final readonly class UploadPostClient
         if (trim($value) === '') {
             throw new InvalidArgumentException("{$field} is required.");
         }
-    }
-
-    private function validateReviewTarget(?string $reviewName, ?string $reviewId, ?string $locationId): void
-    {
-        $hasReviewName = trim((string) $reviewName) !== '';
-        $hasReviewPair = trim((string) $reviewId) !== '' && trim((string) $locationId) !== '';
-
-        if ($hasReviewName xor $hasReviewPair) {
-            return;
-        }
-
-        throw new InvalidArgumentException('Provide either reviewName or reviewId and locationId, not both.');
     }
 
     private function validateAudienceDates(?string $startDate, ?string $endDate): void

@@ -11,12 +11,7 @@ enum Platform: string
     case YouTube = 'youtube';
     case LinkedIn = 'linkedin';
     case Facebook = 'facebook';
-    case Pinterest = 'pinterest';
     case Threads = 'threads';
-    case Reddit = 'reddit';
-    case Bluesky = 'bluesky';
-    case Discord = 'discord';
     case Telegram = 'telegram';
-    case GoogleBusiness = 'google_business';
     case X = 'x';
 }

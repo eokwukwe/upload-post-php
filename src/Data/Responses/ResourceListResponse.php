@@ -17,7 +17,6 @@ readonly class ResourceListResponse extends ApiResponse
         array $raw,
         public ?bool $success = null,
         public array $items = [],
-        public ?string $pinterest_account_used = null,
     ) {
         parent::__construct($raw);
     }
@@ -31,7 +30,6 @@ readonly class ResourceListResponse extends ApiResponse
             $raw,
             self::boolOrNull(Arr::get($raw, 'success')),
             self::resourcesFrom(Arr::get($raw, $itemsKey) ?? Arr::get($raw, 'data') ?? Arr::get($raw, 'items')),
-            self::stringOrNull(Arr::get($raw, 'pinterest_account_used')),
         );
     }
 }

@@ -12,14 +12,10 @@ use Softgeng\UploadPost\Data\DeleteCommentData;
 use Softgeng\UploadPost\Data\GenerateJwtData;
 use Softgeng\UploadPost\Data\HistoryQueryData;
 use Softgeng\UploadPost\Data\NotificationConfigData;
+use Softgeng\UploadPost\Data\Responses\AudienceResponse;
+use Softgeng\UploadPost\Data\Responses\InstagramPublishingLimitResponse;
 use Softgeng\UploadPost\Data\Responses\PlatformMetricsResponse;
 use Softgeng\UploadPost\Data\Responses\PostAnalyticsResponse;
-use Softgeng\UploadPost\Data\Responses\AudienceResponse;
-use Softgeng\UploadPost\Data\Responses\GoogleBusinessReviewsResponse;
-use Softgeng\UploadPost\Data\Responses\GoogleBusinessReviewReplyResponse;
-use Softgeng\UploadPost\Data\Responses\GenericResponse;
-use Softgeng\UploadPost\Data\Responses\InstagramPublishingLimitResponse;
-use Softgeng\UploadPost\Data\Responses\PinterestBoardSectionsResponse;
 use Softgeng\UploadPost\Data\Responses\ThreadsPublishingLimitResponse;
 use Softgeng\UploadPost\Data\Responses\TikTokLocationsResponse;
 use Softgeng\UploadPost\Data\Responses\TikTokMusicResponse;
@@ -56,18 +52,6 @@ function uploadPostClientWithFake(HttpFactory $http, array $payload = []): Uploa
             'facebook_page_name' => 'My Business Page',
             'linkedin_page_id' => '1234567890123456',
             'linkedin_page_name' => 'My Business Page',
-            'boards' => [[
-                'id' => '987654321098765432',
-                'name' => 'Summer Recipes',
-            ]],
-            'locations' => [[
-                'name' => 'accounts/123456789/locations/111111111',
-                'title' => 'Main Street Store',
-                'account_id' => 'accounts_123456789_111111111',
-                'account_name' => 'Main Street Account',
-            ]],
-            'selected_location_id' => 'locations/111111111',
-            'selected_location_name' => 'Main Street Store',
             'queue_settings' => [
                 'timezone' => 'America/New_York',
                 'slots' => [
@@ -96,7 +80,6 @@ function uploadPostClientWithFake(HttpFactory $http, array $payload = []): Uploa
                 'datetime_local' => '2026-01-01T09:00:00-05:00',
                 'timezone' => 'America/New_York',
             ],
-            'pinterest_account_used' => 'pinterest_username',
             'success' => true,
             'preferences' => ['weekStartDay' => 1],
             'notifications' => [
@@ -167,13 +150,6 @@ it('calls the current-platform helper endpoints', function (): void {
         ->and($client->getInstagramPublishingLimit('profile', true))->toBeInstanceOf(InstagramPublishingLimitResponse::class)
         ->and($client->getThreadsPublishingLimit('profile', true))->toBeInstanceOf(ThreadsPublishingLimitResponse::class)
         ->and($client->getAudience('profile', ' 2026-08-01 ', ' 2026-08-30 ', 'EDUCATION_AND_TRAINING'))->toBeInstanceOf(AudienceResponse::class)
-        ->and($client->getGoogleBusinessReviews('profile', ['pageSize' => 20]))->toBeInstanceOf(GoogleBusinessReviewsResponse::class)
-        ->and($client->getGoogleBusinessReviewsBatch(['user' => 'profile', 'location_ids' => ['location-1']]))->toBeInstanceOf(GenericResponse::class)
-        ->and($client->replyToGoogleBusinessReview('profile', 'Thanks!', reviewName: 'accounts/1/reviews/1'))->toBeInstanceOf(GoogleBusinessReviewReplyResponse::class)
-        ->and($client->deleteGoogleBusinessReviewReply('profile', reviewName: 'accounts/1/reviews/1'))->toBeInstanceOf(\Softgeng\UploadPost\Data\Responses\ActionResponse::class)
-        ->and($client->createPinterestBoard('profile', 'Recipes'))->toBeInstanceOf(\Softgeng\UploadPost\Data\Responses\ActionResponse::class)
-        ->and($client->getPinterestBoardSections('board-1', 'profile'))->toBeInstanceOf(PinterestBoardSectionsResponse::class)
-        ->and($client->createPinterestBoardSection('board-1', 'profile', 'Breakfast'))->toBeInstanceOf(\Softgeng\UploadPost\Data\Responses\ActionResponse::class)
         ->and($client->setYoutubeThumbnail('profile', 'video-1', thumbnailUrl: 'https://example.com/thumb.jpg'))->toBeInstanceOf(YoutubeThumbnailResponse::class)
         ->and($client->setYoutubeThumbnail('profile', 'video-2', thumbnail: __FILE__))->toBeInstanceOf(YoutubeThumbnailResponse::class);
 
@@ -195,27 +171,6 @@ it('calls the current-platform helper endpoints', function (): void {
             'end_date' => '2026-08-30',
             'benchmark_category' => 'EDUCATION_AND_TRAINING',
         ]);
-    $http->assertSent(fn ($request): bool => $request->method() === 'GET'
-        && str_contains((string) $request->url(), '/uploadposts/google-business/reviews')
-        && requestQuery((string) $request->url()) === ['user' => 'profile', 'pageSize' => '20']);
-    $http->assertSent(fn ($request): bool => $request->method() === 'GET'
-        && str_contains((string) $request->url(), '/uploadposts/google-business/reviews/batch')
-        && requestQuery((string) $request->url()) === ['user' => 'profile', 'location_ids' => ['location-1']]);
-    $http->assertSent(fn ($request): bool => $request->method() === 'PUT'
-        && str_ends_with((string) $request->url(), '/uploadposts/google-business/reviews/reply')
-        && $request->data() === ['user' => 'profile', 'comment' => 'Thanks!', 'review_name' => 'accounts/1/reviews/1']);
-    $http->assertSent(fn ($request): bool => $request->method() === 'DELETE'
-        && str_ends_with((string) $request->url(), '/uploadposts/google-business/reviews/reply')
-        && $request->data() === ['user' => 'profile', 'review_name' => 'accounts/1/reviews/1']);
-    $http->assertSent(fn ($request): bool => $request->method() === 'POST'
-        && str_ends_with((string) $request->url(), '/uploadposts/pinterest/boards')
-        && $request->data() === ['user' => 'profile', 'name' => 'Recipes']);
-    $http->assertSent(fn ($request): bool => $request->method() === 'GET'
-        && str_contains((string) $request->url(), '/uploadposts/pinterest/boards/board-1/sections')
-        && requestQuery((string) $request->url()) === ['profile' => 'profile']);
-    $http->assertSent(fn ($request): bool => $request->method() === 'POST'
-        && str_ends_with((string) $request->url(), '/uploadposts/pinterest/boards/board-1/sections')
-        && $request->data() === ['user' => 'profile', 'name' => 'Breakfast']);
     $http->assertSent(fn ($request): bool => $request->method() === 'POST'
         && str_contains((string) $request->url(), '/uploadposts/youtube/thumbnail')
         && $request->data() === [
@@ -232,21 +187,12 @@ it('validates helper endpoint identifiers and exclusive inputs', function (): vo
         ->toThrow(InvalidArgumentException::class, 'profile is required.')
         ->and(fn (): mixed => $client->getAudience('profile', '2026-02-30'))
         ->toThrow(InvalidArgumentException::class, 'startDate must be a valid ISO 8601 date.')
-        ->and(fn (): mixed => $client->replyToGoogleBusinessReview('profile', 'Thanks!'))
-        ->toThrow(InvalidArgumentException::class, 'Provide either reviewName or reviewId and locationId, not both.')
-        ->and(fn (): mixed => $client->replyToGoogleBusinessReview('profile', 'Thanks!', 'accounts/1/reviews/1', 'review-1', 'location-1'))
-        ->toThrow(InvalidArgumentException::class, 'Provide either reviewName or reviewId and locationId, not both.')
         ->and(fn (): mixed => $client->setYoutubeThumbnail('profile', 'video-1'))
         ->toThrow(InvalidArgumentException::class, 'Exactly one of thumbnail or thumbnailUrl is required.')
         ->and(fn (): mixed => $client->setYoutubeThumbnail('profile', 'video-1', thumbnail: 'https://example.com/thumb.jpg'))
         ->toThrow(InvalidArgumentException::class, 'thumbnail must be a local file input; use thumbnailUrl for URLs.')
         ->and(fn (): mixed => $client->setYoutubeThumbnail('profile', 'video-1', thumbnailUrl: 'not-a-url'))
         ->toThrow(InvalidArgumentException::class, 'thumbnailUrl must be an absolute HTTP(S) URL.');
-
-    expect(fn (): mixed => $client->createPinterestBoard('profile', 'Recipes', privacy: 'SECRET'))
-        ->toThrow(InvalidArgumentException::class, 'privacy must be PUBLIC or PROTECTED.')
-        ->and(fn (): mixed => $client->createPinterestBoardSection('board-1', 'profile', str_repeat('x', 181)))
-        ->toThrow(InvalidArgumentException::class, 'name must be 180 characters or fewer.');
 });
 
 it('calls upload endpoints', function (): void {
@@ -534,11 +480,7 @@ it('validates platform resource identifiers before sending', function (): void {
     expect(fn (): mixed => $client->selectFacebookPage('', 'profile'))
         ->toThrow(InvalidArgumentException::class, 'pageId and profileUsername are required.')
         ->and(fn (): mixed => $client->selectLinkedinPage('', 'profile'))
-        ->toThrow(InvalidArgumentException::class, 'pageId and profileUsername are required.')
-        ->and(fn (): mixed => $client->selectGoogleBusinessLocation('', 'profile'))
-        ->toThrow(InvalidArgumentException::class, 'locationId and profileUsername are required.')
-        ->and(fn (): mixed => $client->clearGoogleBusinessLocation(' '))
-        ->toThrow(InvalidArgumentException::class, 'profileUsername is required.');
+        ->toThrow(InvalidArgumentException::class, 'pageId and profileUsername are required.');
 });
 
 it('calls platform-aware comment and platform resource endpoints', function (): void {
@@ -585,23 +527,11 @@ it('calls platform-aware comment and platform resource endpoints', function (): 
         ->and($client->getLinkedinPages('profile')->pages[0]->account_id)->toBe('1234567890123456')
         ->and($client->getLinkedinPage('profile')->selected_page_name)->toBe('My Business Page')
         ->and($client->selectLinkedinPage('1234567890123456', 'profile')->linkedin_page_id)->toBe('1234567890123456')
-        ->and($client->clearLinkedinPage('profile')->get('status'))->toBe('ok')
-        ->and($client->getPinterestBoards('profile')->boards[0]->name)->toBe('Summer Recipes')
-        ->and($client->getPinterestBoards('profile')->pinterest_account_used)->toBe('pinterest_username')
-        ->and($client->getGoogleBusinessLocations('profile')->locations[0]->title)->toBe('Main Street Store')
-        ->and($client->getGoogleBusinessLocations('profile')->locations[0]->account_name)->toBe('Main Street Account')
-        ->and($client->getGoogleBusinessLocation('profile')->selected_location_id)->toBe('locations/111111111')
-        ->and($client->getGoogleBusinessLocation('profile')->selected_location_name)->toBe('Main Street Store')
-        ->and($client->selectGoogleBusinessLocation('location_123', 'profile')->get('status'))->toBe('ok')
-        ->and($client->clearGoogleBusinessLocation('profile')->get('status'))->toBe('ok');
+        ->and($client->clearLinkedinPage('profile')->get('status'))->toBe('ok');
 
     $http->assertSent(
         fn ($request): bool => $request->method() === 'GET'
             && str_contains((string) $request->url(), '/uploadposts/comments?platform=tiktok&user=profile&post_id=post_123&limit=20&comment_id=parent_123')
-    );
-    $http->assertSent(
-        fn ($request): bool => $request->method() === 'GET'
-            && str_contains((string) $request->url(), '/uploadposts/users/google-business-location?profile_username=profile')
     );
     $http->assertSent(
         fn ($request): bool => $request->method() === 'POST'
@@ -622,17 +552,5 @@ it('calls platform-aware comment and platform resource endpoints', function (): 
             && $request['platform'] === 'tiktok'
             && $request['action'] === 'hide'
             && $request['post_id'] === 'post_123'
-    );
-    $http->assertSent(
-        fn ($request): bool => $request->method() === 'POST'
-            && str_ends_with((string) $request->url(), '/uploadposts/users/google-business-location')
-            && $request['profile_username'] === 'profile'
-            && $request['gbp_location_id'] === 'location_123'
-
-    );
-    $http->assertSent(
-        fn ($request): bool => $request->method() === 'DELETE'
-            && str_ends_with((string) $request->url(), '/uploadposts/users/google-business-location')
-            && $request['profile_username'] === 'profile'
     );
 });

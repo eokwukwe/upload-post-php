@@ -4,16 +4,11 @@ declare(strict_types=1);
 
 namespace Softgeng\UploadPost\Data;
 
-use DateTimeImmutable;
 use InvalidArgumentException;
 use Softgeng\UploadPost\Data\Concerns\InteractsWithData;
 use Softgeng\UploadPost\Enums\FacebookMediaType;
 use Softgeng\UploadPost\Enums\FacebookUnpublishedContentType;
 use Softgeng\UploadPost\Enums\FacebookVideoState;
-use Softgeng\UploadPost\Enums\GoogleBusinessCtaType;
-use Softgeng\UploadPost\Enums\GoogleBusinessMediaCategory;
-use Softgeng\UploadPost\Enums\GoogleBusinessPostType;
-use Softgeng\UploadPost\Enums\GoogleBusinessTopicType;
 use Softgeng\UploadPost\Enums\InstagramMediaType;
 use Softgeng\UploadPost\Enums\InstagramShareMode;
 use Softgeng\UploadPost\Enums\LinkedinPollDuration;
@@ -46,14 +41,9 @@ final readonly class PlatformOptions
      * @param  array<string, mixed>  $facebook_feed_targeting
      * @param  array<string, mixed>  $facebook_call_to_action
      * @param  list<array<string, mixed>>  $facebook_child_attachments
-     * @param  list<string>  $pinterest_carousel_titles
-     * @param  list<string>  $pinterest_carousel_descriptions
-     * @param  list<string>  $pinterest_carousel_links
      * @param  list<string>  $x_alt_text
      * @param  list<string>  $threads_alt_text
      * @param  list<string>  $threads_poll_options
-     * @param  list<string>  $bluesky_alt_text
-     * @param  string|list<string>|null  $pinterest_ai_disclosures
      */
     public function __construct(
         public ?bool $disable_comment = null,
@@ -145,20 +135,6 @@ final readonly class PlatformOptions
         public string|array|null $facebook_child_attachments = null,
         public ?bool $facebook_multi_share_end_card = null,
 
-        public ?string $pinterest_board_id = null,
-        public ?string $pinterest_alt_text = null,
-        public ?string $pinterest_link = null,
-        public ?string $pinterest_cover_image_url = null,
-        public ?string $pinterest_cover_image_content_type = null,
-        public ?string $pinterest_cover_image_data = null,
-        public int|string|null $pinterest_cover_image_key_frame_time = null,
-        public ?string $pinterest_board_section_id = null,
-        public string|array|null $pinterest_ai_disclosures = null,
-        public array $pinterest_carousel_titles = [],
-        public array $pinterest_carousel_descriptions = [],
-        public array $pinterest_carousel_links = [],
-        public ?int $pinterest_carousel_index = null,
-
         public XReplySettings|string|null $reply_settings = null,
         public ?bool $nullcast = null,
         public ?string $quote_tweet_id = null,
@@ -200,47 +176,12 @@ final readonly class PlatformOptions
         public array $threads_poll_options = [],
         public ?bool $threads_auto_publish_text = null,
 
-        public ?string $subreddit = null,
-        public ?string $flair_id = null,
-        public ?string $reddit_link_url = null,
-
-        public ?string $bluesky_link_url = null,
-        public string|array|null $bluesky_alt_text = null,
-        public ?string $bluesky_langs = null,
-        public ?string $bluesky_labels = null,
-        public ?bool $bluesky_gallery = null,
-        public ?string $bluesky_threadgate = null,
-        public ?string $bluesky_postgate = null,
-        public ?string $bluesky_quote_uri = null,
-
-        public ?string $discord_alt_text = null,
-        public ?string $discord_thread_id = null,
-        public ?string $discord_thread_name = null,
-        public ?int $discord_flags = null,
-        public ?int $discord_max_file_mb = null,
-
         public ?string $telegram_parse_mode = null,
         public ?bool $telegram_has_spoiler = null,
         public ?bool $telegram_as_document = null,
         public ?bool $telegram_disable_notification = null,
         public ?bool $telegram_protect_content = null,
 
-        public ?string $gbp_location_id = null,
-        public GoogleBusinessTopicType|string|null $gbp_topic_type = null,
-        public GoogleBusinessCtaType|string|null $gbp_cta_type = null,
-        public ?string $gbp_cta_url = null,
-        public ?string $gbp_event_title = null,
-        public ?string $gbp_event_start_date = null,
-        public ?string $gbp_event_start_time = null,
-        public ?string $gbp_event_end_date = null,
-        public ?string $gbp_event_end_time = null,
-        public ?string $gbp_coupon_code = null,
-        public ?string $gbp_redeem_url = null,
-        public ?string $gbp_terms = null,
-        public GoogleBusinessPostType|string|null $gbp_post_type = null,
-        public ?bool $gbp_upload_to_gallery = null,
-        public GoogleBusinessMediaCategory|string|null $gbp_media_category = null,
-        public ?string $gbp_language_code = null,
     ) {}
 
     public static function empty(): self
@@ -349,19 +290,6 @@ final readonly class PlatformOptions
             facebook_call_to_action: self::arrayOrStringOrNull($data['facebook_call_to_action'] ?? null),
             facebook_child_attachments: self::arrayListOrStringOrNull($data['facebook_child_attachments'] ?? null),
             facebook_multi_share_end_card: self::boolOrNull($data['facebook_multi_share_end_card'] ?? null),
-            pinterest_board_id: self::stringOrNull($data['pinterest_board_id'] ?? null),
-            pinterest_alt_text: self::stringOrNull($data['pinterest_alt_text'] ?? null),
-            pinterest_link: self::stringOrNull($data['pinterest_link'] ?? null),
-            pinterest_cover_image_url: self::stringOrNull($data['pinterest_cover_image_url'] ?? null),
-            pinterest_cover_image_content_type: self::stringOrNull($data['pinterest_cover_image_content_type'] ?? null),
-            pinterest_cover_image_data: self::stringOrNull($data['pinterest_cover_image_data'] ?? null),
-            pinterest_cover_image_key_frame_time: self::intStringOrNull($data['pinterest_cover_image_key_frame_time'] ?? null),
-            pinterest_board_section_id: self::stringOrNull($data['pinterest_board_section_id'] ?? null),
-            pinterest_ai_disclosures: self::stringListOrStringOrNull($data['pinterest_ai_disclosures'] ?? null),
-            pinterest_carousel_titles: self::stringListFrom($data['pinterest_carousel_titles'] ?? []),
-            pinterest_carousel_descriptions: self::stringListFrom($data['pinterest_carousel_descriptions'] ?? []),
-            pinterest_carousel_links: self::stringListFrom($data['pinterest_carousel_links'] ?? []),
-            pinterest_carousel_index: self::intOrNull($data['pinterest_carousel_index'] ?? null),
             reply_settings: self::stringOrNull($data['reply_settings'] ?? null),
             nullcast: self::boolOrNull($data['nullcast'] ?? null),
             quote_tweet_id: self::stringOrNull($data['quote_tweet_id'] ?? null),
@@ -401,43 +329,11 @@ final readonly class PlatformOptions
             threads_link_attachment: self::stringOrNull($data['threads_link_attachment'] ?? null),
             threads_poll_options: self::stringListFrom($data['threads_poll_options'] ?? []),
             threads_auto_publish_text: self::boolOrNull($data['threads_auto_publish_text'] ?? null),
-            subreddit: self::stringOrNull($data['subreddit'] ?? null),
-            flair_id: self::stringOrNull($data['flair_id'] ?? null),
-            reddit_link_url: self::stringOrNull($data['reddit_link_url'] ?? null),
-            bluesky_link_url: self::stringOrNull($data['bluesky_link_url'] ?? null),
-            bluesky_alt_text: self::stringListOrStringOrNull($data['bluesky_alt_text'] ?? null),
-            bluesky_langs: self::stringOrNull($data['bluesky_langs'] ?? null),
-            bluesky_labels: self::stringOrNull($data['bluesky_labels'] ?? null),
-            bluesky_gallery: self::boolOrNull($data['bluesky_gallery'] ?? null),
-            bluesky_threadgate: self::stringOrNull($data['bluesky_threadgate'] ?? null),
-            bluesky_postgate: self::stringOrNull($data['bluesky_postgate'] ?? null),
-            bluesky_quote_uri: self::stringOrNull($data['bluesky_quote_uri'] ?? null),
-            discord_alt_text: self::stringOrNull($data['discord_alt_text'] ?? null),
-            discord_thread_id: self::stringOrNull($data['discord_thread_id'] ?? null),
-            discord_thread_name: self::stringOrNull($data['discord_thread_name'] ?? null),
-            discord_flags: self::intOrNull($data['discord_flags'] ?? null),
-            discord_max_file_mb: self::intOrNull($data['discord_max_file_mb'] ?? null),
             telegram_parse_mode: self::stringOrNull($data['telegram_parse_mode'] ?? null),
             telegram_has_spoiler: self::boolOrNull($data['telegram_has_spoiler'] ?? null),
             telegram_as_document: self::boolOrNull($data['telegram_as_document'] ?? null),
             telegram_disable_notification: self::boolOrNull($data['telegram_disable_notification'] ?? null),
             telegram_protect_content: self::boolOrNull($data['telegram_protect_content'] ?? null),
-            gbp_location_id: self::stringOrNull($data['gbp_location_id'] ?? null),
-            gbp_topic_type: self::stringOrNull($data['gbp_topic_type'] ?? null),
-            gbp_cta_type: self::stringOrNull($data['gbp_cta_type'] ?? null),
-            gbp_cta_url: self::stringOrNull($data['gbp_cta_url'] ?? null),
-            gbp_event_title: self::stringOrNull($data['gbp_event_title'] ?? null),
-            gbp_event_start_date: self::stringOrNull($data['gbp_event_start_date'] ?? null),
-            gbp_event_start_time: self::stringOrNull($data['gbp_event_start_time'] ?? null),
-            gbp_event_end_date: self::stringOrNull($data['gbp_event_end_date'] ?? null),
-            gbp_event_end_time: self::stringOrNull($data['gbp_event_end_time'] ?? null),
-            gbp_coupon_code: self::stringOrNull($data['gbp_coupon_code'] ?? null),
-            gbp_redeem_url: self::stringOrNull($data['gbp_redeem_url'] ?? null),
-            gbp_terms: self::stringOrNull($data['gbp_terms'] ?? null),
-            gbp_post_type: self::stringOrNull($data['gbp_post_type'] ?? null),
-            gbp_upload_to_gallery: self::boolOrNull($data['gbp_upload_to_gallery'] ?? null),
-            gbp_media_category: self::stringOrNull($data['gbp_media_category'] ?? $data['media_category'] ?? null),
-            gbp_language_code: self::stringOrNull($data['gbp_language_code'] ?? null),
         );
     }
 
@@ -534,19 +430,6 @@ final readonly class PlatformOptions
             'facebook_call_to_action' => $this->facebook_call_to_action,
             'facebook_child_attachments' => $this->facebook_child_attachments,
             'facebook_multi_share_end_card' => $this->facebook_multi_share_end_card,
-            'pinterest_board_id' => $this->pinterest_board_id,
-            'pinterest_alt_text' => $this->pinterest_alt_text,
-            'pinterest_link' => $this->pinterest_link,
-            'pinterest_cover_image_url' => $this->pinterest_cover_image_url,
-            'pinterest_cover_image_content_type' => $this->pinterest_cover_image_content_type,
-            'pinterest_cover_image_data' => $this->pinterest_cover_image_data,
-            'pinterest_cover_image_key_frame_time' => $this->pinterest_cover_image_key_frame_time,
-            'pinterest_board_section_id' => $this->pinterest_board_section_id,
-            'pinterest_ai_disclosures' => $this->pinterest_ai_disclosures,
-            'pinterest_carousel_titles' => $this->pinterest_carousel_titles,
-            'pinterest_carousel_descriptions' => $this->pinterest_carousel_descriptions,
-            'pinterest_carousel_links' => $this->pinterest_carousel_links,
-            'pinterest_carousel_index' => $this->pinterest_carousel_index,
             'reply_settings' => self::enumValue($this->reply_settings),
             'nullcast' => $this->nullcast,
             'quote_tweet_id' => $this->quote_tweet_id,
@@ -586,43 +469,11 @@ final readonly class PlatformOptions
             'threads_link_attachment' => $this->threads_link_attachment,
             'threads_poll_options' => $this->threads_poll_options,
             'threads_auto_publish_text' => $this->threads_auto_publish_text,
-            'subreddit' => $this->subreddit,
-            'flair_id' => $this->flair_id,
-            'reddit_link_url' => $this->reddit_link_url,
-            'bluesky_link_url' => $this->bluesky_link_url,
-            'bluesky_alt_text' => $this->bluesky_alt_text,
-            'bluesky_langs' => $this->bluesky_langs,
-            'bluesky_labels' => $this->bluesky_labels,
-            'bluesky_gallery' => $this->bluesky_gallery,
-            'bluesky_threadgate' => $this->bluesky_threadgate,
-            'bluesky_postgate' => $this->bluesky_postgate,
-            'bluesky_quote_uri' => $this->bluesky_quote_uri,
-            'discord_alt_text' => $this->discord_alt_text,
-            'discord_thread_id' => $this->discord_thread_id,
-            'discord_thread_name' => $this->discord_thread_name,
-            'discord_flags' => $this->discord_flags,
-            'discord_max_file_mb' => $this->discord_max_file_mb,
             'telegram_parse_mode' => $this->telegram_parse_mode,
             'telegram_has_spoiler' => $this->telegram_has_spoiler,
             'telegram_as_document' => $this->telegram_as_document,
             'telegram_disable_notification' => $this->telegram_disable_notification,
             'telegram_protect_content' => $this->telegram_protect_content,
-            'gbp_location_id' => $this->gbp_location_id,
-            'gbp_topic_type' => $this->googleBusinessEnumValue($this->gbp_topic_type),
-            'gbp_cta_type' => $this->googleBusinessEnumValue($this->gbp_cta_type),
-            'gbp_cta_url' => $this->gbp_cta_url,
-            'gbp_post_type' => $this->googleBusinessEnumValue($this->gbp_post_type),
-            'gbp_upload_to_gallery' => $this->gbp_upload_to_gallery,
-            'gbp_media_category' => $this->googleBusinessEnumValue($this->gbp_media_category),
-            'gbp_language_code' => $this->gbp_language_code,
-            'gbp_event_title' => $this->gbp_event_title,
-            'gbp_event_start_date' => $this->gbp_event_start_date,
-            'gbp_event_start_time' => $this->gbp_event_start_time,
-            'gbp_event_end_date' => $this->gbp_event_end_date,
-            'gbp_event_end_time' => $this->gbp_event_end_time,
-            'gbp_coupon_code' => $this->gbp_coupon_code,
-            'gbp_redeem_url' => $this->gbp_redeem_url,
-            'gbp_terms' => $this->gbp_terms,
         ]);
     }
 
@@ -632,10 +483,6 @@ final readonly class PlatformOptions
     public function validateForVideo(array $platforms): void
     {
         $this->validateShared($platforms);
-
-        if ($this->hasPlatform($platforms, Platform::GoogleBusiness) && $this->usesGoogleBusinessGallery()) {
-            throw new InvalidArgumentException('Google Business gallery uploads require photo media.');
-        }
 
         if ($this->hasPlatform($platforms, Platform::X) && $this->hasText($this->quote_tweet_id)) {
             throw new InvalidArgumentException('quote_tweet_id cannot be used with X video uploads.');
@@ -666,15 +513,6 @@ final readonly class PlatformOptions
 
         if ($this->hasPlatform($platforms, Platform::Facebook)) {
             $this->validateMediaType($this->facebook_media_type, ['REELS', 'STORIES', 'VIDEO'], 'Facebook video');
-        }
-
-        if ($this->hasPlatform($platforms, Platform::Pinterest)) {
-            $hasData = $this->hasText($this->pinterest_cover_image_data);
-            $hasContentType = $this->hasText($this->pinterest_cover_image_content_type);
-
-            if ($hasData !== $hasContentType) {
-                throw new InvalidArgumentException('pinterest_cover_image_data and pinterest_cover_image_content_type must be used together.');
-            }
         }
     }
 
@@ -791,10 +629,6 @@ final readonly class PlatformOptions
         if ($this->hasPlatform($platforms, Platform::Threads)) {
             $this->validateThreadsTextOptions();
         }
-
-        if ($this->hasPlatform($platforms, Platform::GoogleBusiness) && $this->usesGoogleBusinessGallery()) {
-            throw new InvalidArgumentException('Google Business gallery uploads require photo media.');
-        }
     }
 
     /**
@@ -817,17 +651,11 @@ final readonly class PlatformOptions
         if ($this->hasPlatform($platforms, Platform::Facebook)) {
             $this->addFacebook($payload, true, false);
         }
-        if ($this->hasPlatform($platforms, Platform::Pinterest)) {
-            $this->addPinterest($payload, true);
-        }
         if ($this->hasPlatform($platforms, Platform::X)) {
             $this->addX($payload, is_text: false, is_photo: false);
         }
         if ($this->hasPlatform($platforms, Platform::Threads)) {
             $this->addThreads($payload, is_text: false, is_photo: false);
-        }
-        if ($this->hasPlatform($platforms, Platform::GoogleBusiness)) {
-            $this->addGoogleBusiness($payload);
         }
 
         $this->addScopedOptions($payload, $platforms, 'video');
@@ -852,17 +680,11 @@ final readonly class PlatformOptions
         if ($this->hasPlatform($platforms, Platform::Facebook)) {
             $this->addFacebook($payload, false, false);
         }
-        if ($this->hasPlatform($platforms, Platform::Pinterest)) {
-            $this->addPinterest($payload, false);
-        }
         if ($this->hasPlatform($platforms, Platform::X)) {
             $this->addX($payload, is_text: false, is_photo: true);
         }
         if ($this->hasPlatform($platforms, Platform::Threads)) {
             $this->addThreads($payload, is_text: false, is_photo: true);
-        }
-        if ($this->hasPlatform($platforms, Platform::GoogleBusiness)) {
-            $this->addGoogleBusiness($payload);
         }
 
         $this->addScopedOptions($payload, $platforms, 'photos');
@@ -889,12 +711,6 @@ final readonly class PlatformOptions
         }
         if ($this->hasPlatform($platforms, Platform::Threads)) {
             $this->addThreads($payload, is_text: true, is_photo: false);
-        }
-        if ($this->hasPlatform($platforms, Platform::Bluesky)) {
-            $this->addBluesky($payload, $link_url, ! $this->hasPlatform($platforms, Platform::X));
-        }
-        if ($this->hasPlatform($platforms, Platform::GoogleBusiness)) {
-            $this->addGoogleBusiness($payload);
         }
 
         $this->addScopedOptions($payload, $platforms, 'text');
@@ -982,13 +798,6 @@ final readonly class PlatformOptions
         return ctype_digit($value) ? (int) $value : $value;
     }
 
-    private function googleBusinessEnumValue(mixed $value): mixed
-    {
-        $value = self::enumValue($value);
-
-        return is_string($value) ? strtoupper(trim($value)) : $value;
-    }
-
     /**
      * Serializes explicit options only where the API documents support for the
      * selected platform and upload type.
@@ -1036,10 +845,7 @@ final readonly class PlatformOptions
                 'youtube' => ['youtube_notify_subscribers', 'youtube_publish_at'],
                 'linkedin' => ['linkedin_disable_reshare', 'linkedin_subtitles', 'linkedin_subtitles_url', 'linkedin_subtitles_text'],
                 'facebook' => ['facebook_collaborators', 'facebook_is_ai_generated', 'facebook_unpublished_content_type', 'facebook_no_story', 'facebook_secret'],
-                'pinterest' => ['pinterest_board_section_id', 'pinterest_ai_disclosures'],
                 'threads' => ['threads_alt_text', 'threads_reply_control', 'threads_reply_to_id', 'threads_quote_post_id'],
-                'bluesky' => ['bluesky_alt_text', 'bluesky_langs', 'bluesky_labels', 'bluesky_threadgate', 'bluesky_postgate', 'bluesky_quote_uri'],
-                'discord' => ['discord_alt_text', 'discord_thread_id', 'discord_max_file_mb'],
                 'telegram' => ['telegram_parse_mode', 'telegram_has_spoiler', 'telegram_as_document'],
                 'x' => ['made_with_ai', 'x_alt_text', 'x_subtitles', 'x_subtitles_url', 'x_subtitles_language', 'x_subtitles_name', 'x_paid_partnership'],
             ],
@@ -1047,10 +853,7 @@ final readonly class PlatformOptions
                 'tiktok' => ['disable_inbox_fallback', 'tiktok_location_id', 'tiktok_location_name', 'tiktok_music_id'],
                 'instagram' => ['instagram_alt_text'], 'linkedin' => ['linkedin_disable_reshare', 'linkedin_alt_text'],
                 'facebook' => ['facebook_alt_text', 'facebook_place_id', 'facebook_targeting', 'facebook_feed_targeting', 'facebook_no_story', 'facebook_secret'],
-                'pinterest' => ['pinterest_board_section_id', 'pinterest_ai_disclosures', 'pinterest_carousel_titles', 'pinterest_carousel_descriptions', 'pinterest_carousel_links', 'pinterest_carousel_index'],
                 'threads' => ['threads_alt_text', 'threads_reply_control', 'threads_reply_to_id', 'threads_quote_post_id'],
-                'bluesky' => ['bluesky_alt_text', 'bluesky_langs', 'bluesky_labels', 'bluesky_gallery', 'bluesky_threadgate', 'bluesky_postgate', 'bluesky_quote_uri'],
-                'discord' => ['discord_alt_text', 'discord_thread_id', 'discord_thread_name', 'discord_flags'],
                 'telegram' => ['telegram_parse_mode', 'telegram_has_spoiler', 'telegram_disable_notification', 'telegram_protect_content'],
                 'x' => ['made_with_ai', 'x_alt_text', 'x_paid_partnership'],
             ],
@@ -1058,7 +861,6 @@ final readonly class PlatformOptions
                 'linkedin' => ['linkedin_disable_reshare', 'linkedin_link_title', 'linkedin_link_description', 'linkedin_thumbnail_alt_text', 'linkedin_poll_question', 'linkedin_poll_options', 'linkedin_poll_duration'],
                 'facebook' => ['facebook_call_to_action', 'facebook_child_attachments', 'facebook_multi_share_end_card', 'facebook_place_id'],
                 'threads' => ['threads_reply_control', 'threads_reply_to_id', 'threads_quote_post_id', 'threads_link_attachment', 'threads_poll_options', 'threads_auto_publish_text'],
-                'bluesky' => ['bluesky_langs', 'bluesky_labels', 'bluesky_threadgate', 'bluesky_postgate', 'bluesky_quote_uri'],
                 'x' => ['x_paid_partnership', 'x_article_title', 'x_article_body', 'x_article_content_state', 'x_article_draft', 'x_article_cover_media'],
             ],
         ];
@@ -1085,10 +887,6 @@ final readonly class PlatformOptions
     {
         return in_array($field, [
             'linkedin_poll_options',
-            'pinterest_ai_disclosures',
-            'pinterest_carousel_titles',
-            'pinterest_carousel_descriptions',
-            'pinterest_carousel_links',
             'facebook_collaborators',
             'facebook_alt_text',
             'x_alt_text',
@@ -1101,7 +899,6 @@ final readonly class PlatformOptions
     {
         return in_array($field, [
             'instagram_alt_text',
-            'bluesky_alt_text',
             'facebook_targeting',
             'facebook_feed_targeting',
             'facebook_call_to_action',
@@ -1152,65 +949,6 @@ final readonly class PlatformOptions
             ], true)) {
             throw new InvalidArgumentException('Invalid threads_reply_control value.');
         }
-
-        if (! $this->hasPlatform($platforms, Platform::GoogleBusiness)) {
-            return;
-        }
-
-        $ctaType = self::enumValue($this->gbp_cta_type);
-
-        if (is_string($ctaType) && trim($ctaType) !== '') {
-            $ctaType = strtoupper(trim($ctaType));
-
-            if (GoogleBusinessCtaType::tryFrom($ctaType) === null) {
-                throw new InvalidArgumentException("Invalid Google Business CTA type: {$ctaType}.");
-            }
-
-            if ($ctaType === GoogleBusinessCtaType::Call->value) {
-                if ($this->gbp_cta_url !== null) {
-                    throw new InvalidArgumentException('gbp_cta_url must not be set when gbp_cta_type is CALL.');
-                }
-            } elseif (! $this->hasText($this->gbp_cta_url)) {
-                throw new InvalidArgumentException('gbp_cta_url is required when gbp_cta_type is set.');
-            }
-        }
-
-        $topicType = self::enumValue($this->gbp_topic_type);
-
-        if (is_string($topicType) && trim($topicType) !== '') {
-            $topicType = strtoupper(trim($topicType));
-
-            if (GoogleBusinessTopicType::tryFrom($topicType) === null) {
-                throw new InvalidArgumentException("Invalid Google Business topic type: {$topicType}.");
-            }
-        }
-
-        $mediaCategory = self::enumValue($this->gbp_media_category);
-
-        if (is_string($mediaCategory) && trim($mediaCategory) !== '') {
-            $mediaCategory = strtoupper(trim($mediaCategory));
-
-            if (GoogleBusinessMediaCategory::tryFrom($mediaCategory) === null) {
-                throw new InvalidArgumentException("Invalid Google Business media category: {$mediaCategory}.");
-            }
-        }
-
-        if ($topicType === GoogleBusinessTopicType::Event->value) {
-            foreach (
-                [
-                    'gbp_event_title' => $this->gbp_event_title,
-                    'gbp_event_start_date' => $this->gbp_event_start_date,
-                    'gbp_event_end_date' => $this->gbp_event_end_date,
-                ] as $field => $value
-            ) {
-                if (! $this->hasText($value)) {
-                    throw new InvalidArgumentException("{$field} is required for Google Business event posts.");
-                }
-            }
-
-            $this->validateGoogleBusinessEventDateTime();
-        }
-
     }
 
     private function validateThreadsTextOptions(): void
@@ -1234,34 +972,6 @@ final readonly class PlatformOptions
         if ($this->hasText($this->threads_link_attachment)
             && preg_match('/^https?:\/\//i', trim((string) $this->threads_link_attachment)) !== 1) {
             throw new InvalidArgumentException('threads_link_attachment must be an HTTP(S) URL.');
-        }
-    }
-
-    private function validateGoogleBusinessEventDateTime(): void
-    {
-        foreach ([
-            'gbp_event_start_date' => $this->gbp_event_start_date,
-            'gbp_event_end_date' => $this->gbp_event_end_date,
-        ] as $field => $value) {
-            if (preg_match('/^\d{4}-\d{2}-\d{2}$/D', trim((string) $value)) !== 1) {
-                throw new InvalidArgumentException("{$field} must use YYYY-MM-DD format.");
-            }
-
-            $date = DateTimeImmutable::createFromFormat('!Y-m-d', trim((string) $value));
-            $errors = DateTimeImmutable::getLastErrors();
-
-            if ($date === false || ($errors !== false && ($errors['warning_count'] > 0 || $errors['error_count'] > 0))) {
-                throw new InvalidArgumentException("{$field} must be a valid calendar date.");
-            }
-        }
-
-        foreach ([
-            'gbp_event_start_time' => $this->gbp_event_start_time,
-            'gbp_event_end_time' => $this->gbp_event_end_time,
-        ] as $field => $value) {
-            if ($value !== null && trim($value) !== '' && preg_match('/^(?:[01]\d|2[0-3]):[0-5]\d$/D', trim($value)) !== 1) {
-                throw new InvalidArgumentException("{$field} must use HH:MM 24-hour format.");
-            }
         }
     }
 
@@ -1355,12 +1065,6 @@ final readonly class PlatformOptions
         ) {
             throw new InvalidArgumentException('facebook_call_to_action requires facebook_link_url or link_url.');
         }
-    }
-
-    private function usesGoogleBusinessGallery(): bool
-    {
-        return $this->gbp_upload_to_gallery === true
-            || in_array(strtoupper(trim((string) self::enumValue($this->gbp_post_type))), ['MEDIA', 'PHOTO', 'GALLERY'], true);
     }
 
     private function addTiktok(MultipartPayload $p, bool $is_video): MultipartPayload
@@ -1480,22 +1184,6 @@ final readonly class PlatformOptions
         return $p;
     }
 
-    private function addPinterest(MultipartPayload $p, bool $is_video): MultipartPayload
-    {
-        $p->field('pinterest_board_id', $this->pinterest_board_id)
-            ->field('pinterest_alt_text', $this->pinterest_alt_text)
-            ->field('pinterest_link', $this->pinterest_link);
-
-        if ($is_video) {
-            $p->field('pinterest_cover_image_url', $this->pinterest_cover_image_url)
-                ->field('pinterest_cover_image_content_type', $this->pinterest_cover_image_content_type)
-                ->field('pinterest_cover_image_data', $this->pinterest_cover_image_data)
-                ->field('pinterest_cover_image_key_frame_time', $this->pinterest_cover_image_key_frame_time);
-        }
-
-        return $p;
-    }
-
     private function addX(MultipartPayload $p, bool $is_text, bool $is_photo): MultipartPayload
     {
         $reply = self::enumValue($this->reply_settings);
@@ -1543,37 +1231,6 @@ final readonly class PlatformOptions
         }
 
         return $p->field('threads_topic_tag', $this->threads_topic_tag);
-    }
-
-    private function addBluesky(MultipartPayload $p, ?string $link_url = null, bool $include_reply_to = true): MultipartPayload
-    {
-        $p->field('bluesky_link_url', $this->bluesky_link_url ?? $link_url);
-
-        if ($include_reply_to) {
-            $p->field('reply_to_id', $this->reply_to_id);
-        }
-
-        return $p;
-    }
-
-    private function addGoogleBusiness(MultipartPayload $p): MultipartPayload
-    {
-        return $p->field('gbp_location_id', $this->gbp_location_id)
-            ->field('gbp_language_code', $this->gbp_language_code)
-            ->field('gbp_topic_type', $this->googleBusinessEnumValue($this->gbp_topic_type))
-            ->field('gbp_cta_type', $this->googleBusinessEnumValue($this->gbp_cta_type))
-            ->field('gbp_cta_url', $this->gbp_cta_url)
-            ->field('gbp_post_type', $this->googleBusinessEnumValue($this->gbp_post_type))
-            ->field('gbp_upload_to_gallery', $this->gbp_upload_to_gallery)
-            ->field('gbp_media_category', $this->googleBusinessEnumValue($this->gbp_media_category))
-            ->field('gbp_event_title', $this->gbp_event_title)
-            ->field('gbp_event_start_date', $this->gbp_event_start_date)
-            ->field('gbp_event_start_time', $this->gbp_event_start_time)
-            ->field('gbp_event_end_date', $this->gbp_event_end_date)
-            ->field('gbp_event_end_time', $this->gbp_event_end_time)
-            ->field('gbp_coupon_code', $this->gbp_coupon_code)
-            ->field('gbp_redeem_url', $this->gbp_redeem_url)
-            ->field('gbp_terms', $this->gbp_terms);
     }
 
     /**

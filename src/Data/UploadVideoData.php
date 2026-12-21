@@ -29,13 +29,6 @@ final readonly class UploadVideoData
             throw new InvalidArgumentException('title is required for YouTube video uploads.');
         }
 
-        if (
-            in_array(Platform::Pinterest->value, $platforms, true) &&
-            trim($this->options->pinterest_board_id ?? '') === ''
-        ) {
-            throw new InvalidArgumentException('pinterest_board_id is required for Pinterest uploads.');
-        }
-
         $this->options->validateForVideo($this->common->platforms);
     }
 

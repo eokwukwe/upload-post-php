@@ -31,7 +31,6 @@ final readonly class UploadTextData
             Platform::TikTok->value,
             Platform::Instagram->value,
             Platform::YouTube->value,
-            Platform::Pinterest->value,
         ]);
 
         if ($unsupportedPlatforms !== []) {

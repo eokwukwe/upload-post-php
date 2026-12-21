@@ -80,10 +80,9 @@ test('upload video builds node-compatible multipart fields for selected platform
 test('upload photos builds node-compatible multipart fields for selected platforms', function (): void {
     $parts = (new UploadPhotosData(
         photos: ['https://example.com/photo.jpg'],
-        common: new CommonUploadData(user: 'profile', platforms: [Platform::Instagram, Platform::Pinterest], title: 'Photos'),
+        common: new CommonUploadData(user: 'profile', platforms: [Platform::Instagram], title: 'Photos'),
         options: new PlatformOptions(
             media_type: 'IMAGE',
-            pinterest_board_id: 'board-123',
             quote_tweet_id: 'tweet-123',
         ),
     ))->toMultipart()->all();
@@ -92,27 +91,8 @@ test('upload photos builds node-compatible multipart fields for selected platfor
     $contents = array_column($parts, 'contents', 'name');
 
     expect($contents['photos[]'])->toBe('https://example.com/photo.jpg')
-        ->and($names)->toContain('platform[]', 'media_type', 'pinterest_board_id')
+        ->and($names)->toContain('platform[]', 'media_type')
         ->and($names)->not->toContain('quote_tweet_id');
-});
-
-test('pinterest ai disclosures are sent as repeated scoped fields', function (): void {
-    $parts = (new UploadPhotosData(
-        photos: ['https://example.com/photo.jpg'],
-        common: new CommonUploadData(user: 'profile', platforms: [Platform::Pinterest], title: 'Photos'),
-        options: new PlatformOptions(
-            pinterest_board_id: 'board-123',
-            pinterest_ai_disclosures: ['AI_MODIFIED', 'SYNTHETIC_PERFORMER'],
-        ),
-    ))->toMultipart()->all();
-
-    $disclosures = array_values(array_filter(
-        $parts,
-        static fn (array $part): bool => $part['name'] === 'pinterest_ai_disclosures[]',
-    ));
-
-    expect($disclosures)->toHaveCount(2)
-        ->and(array_column($disclosures, 'contents'))->toBe(['AI_MODIFIED', 'SYNTHETIC_PERFORMER']);
 });
 
 test('upload document forces linkedin multipart fields', function (): void {
@@ -167,10 +147,8 @@ test('video options include selected platform-specific fields', function (): voi
                 Platform::YouTube,
                 Platform::LinkedIn,
                 Platform::Facebook,
-                Platform::Pinterest,
                 Platform::X,
                 Platform::Threads,
-                Platform::GoogleBusiness,
             ],
             title: 'Video',
         ),
@@ -216,13 +194,6 @@ test('video options include selected platform-specific fields', function (): voi
             facebook_page_id: 'facebook-page',
             video_state: 'PUBLISHED',
             facebook_media_type: 'REELS',
-            pinterest_board_id: 'board',
-            pinterest_alt_text: 'Alt',
-            pinterest_link: 'https://example.com',
-            pinterest_cover_image_url: 'https://example.com/pinterest-cover.jpg',
-            pinterest_cover_image_content_type: 'image/jpeg',
-            pinterest_cover_image_data: 'base64',
-            pinterest_cover_image_key_frame_time: 5,
             reply_settings: 'following',
             nullcast: true,
             geo_place_id: 'geo',
@@ -238,18 +209,6 @@ test('video options include selected platform-specific fields', function (): voi
             threads_long_text_as_post: true,
             threads_thread_media_layout: 'carousel',
             threads_topic_tag: 'php',
-            gbp_location_id: 'locations/123',
-            gbp_topic_type: 'OFFER',
-            gbp_cta_type: 'SHOP',
-            gbp_cta_url: 'https://example.com/shop',
-            gbp_event_title: 'Launch',
-            gbp_event_start_date: '2026-08-01',
-            gbp_event_start_time: '09:00',
-            gbp_event_end_date: '2026-08-02',
-            gbp_event_end_time: '17:00',
-            gbp_coupon_code: 'SAVE20',
-            gbp_redeem_url: 'https://example.com/redeem',
-            gbp_terms: 'Terms apply.',
         ),
     ))->toMultipart()->all();
 
@@ -269,12 +228,10 @@ test('video options include selected platform-specific fields', function (): voi
         'youtube_subtitle_file_0',
         'visibility',
         'facebook_page_id',
-        'pinterest_cover_image_url',
         'tagged_user_ids[]',
         'reply_to_id',
         'exclude_reply_user_ids[]',
         'threads_topic_tag',
-        'gbp_terms',
     )->and($contents['thumbnail'])->toBe('https://example.com/youtube-thumbnail.jpg')
         ->and($filenames['cover_image'])->toBe(basename(__FILE__))
         ->and($names)->not->toContain(
@@ -295,10 +252,8 @@ test('photo options include selected platform-specific fields', function (): voi
                 Platform::Instagram,
                 Platform::LinkedIn,
                 Platform::Facebook,
-                Platform::Pinterest,
                 Platform::X,
                 Platform::Threads,
-                Platform::GoogleBusiness,
             ],
             title: 'Photos',
         ),
@@ -311,7 +266,6 @@ test('photo options include selected platform-specific fields', function (): voi
             visibility: 'PUBLIC',
             facebook_page_id: 'facebook-page',
             facebook_media_type: FacebookMediaType::Posts,
-            pinterest_board_id: 'board',
             reply_settings: 'everyone',
             tagged_user_ids: ['user-1'],
             reply_to_id: 'tweet-123',
@@ -320,11 +274,6 @@ test('photo options include selected platform-specific fields', function (): voi
             threads_long_text_as_post: true,
             threads_thread_media_layout: '5,5',
             threads_topic_tag: 'php',
-            gbp_location_id: 'locations/123',
-            gbp_post_type: 'MEDIA',
-            gbp_upload_to_gallery: true,
-            gbp_media_category: 'EXTERIOR',
-            gbp_language_code: 'en-GB',
         ),
     ))->toMultipart()->all();
 
@@ -339,25 +288,15 @@ test('photo options include selected platform-specific fields', function (): voi
         'visibility',
         'facebook_page_id',
         'facebook_media_type',
-        'pinterest_board_id',
         'tagged_user_ids[]',
         'reply_to_id',
         'exclude_reply_user_ids[]',
         'x_thread_image_layout',
         'threads_thread_media_layout',
         'threads_topic_tag',
-        'gbp_location_id',
-        'gbp_post_type',
-        'gbp_upload_to_gallery',
-        'gbp_media_category',
-        'gbp_language_code',
     )->and($contents['privacy_level'])->toBe('SELF_ONLY')
         ->and($contents['post_mode'])->toBe('MEDIA_UPLOAD')
         ->and($contents['facebook_media_type'])->toBe('POSTS')
-        ->and($contents['gbp_upload_to_gallery'])->toBe('true')
-        ->and($contents['gbp_media_category'])->toBe('EXTERIOR')
-        ->and($contents['gbp_language_code'])->toBe('en-GB')
-        ->and(array_count_values($names)['gbp_language_code'])->toBe(1)
         ->and($names)->not->toContain('reply_settings', 'quote_tweet_id', 'threads_long_text_as_post');
 });
 
@@ -365,7 +304,7 @@ test('text options include selected platform-specific fields', function (): void
     $parts = (new UploadTextData(
         common: new CommonUploadData(
             user: 'profile',
-            platforms: [Platform::LinkedIn, Platform::Facebook, Platform::X, Platform::Threads, Platform::Bluesky, Platform::GoogleBusiness],
+            platforms: [Platform::LinkedIn, Platform::Facebook, Platform::X, Platform::Threads],
             title: 'Text',
         ),
         link_url: 'https://example.com',
@@ -380,13 +319,10 @@ test('text options include selected platform-specific fields', function (): void
             threads_long_text_as_post: true,
             threads_thread_media_layout: '5,5',
             threads_topic_tag: 'php',
-            bluesky_link_url: 'https://bluesky.example.com',
-            gbp_topic_type: 'STANDARD',
         ),
     ))->toMultipart()->all();
 
     $names = array_column($parts, 'name');
-    $contents = array_column($parts, 'contents', 'name');
 
     expect($names)->toContain(
         'linkedin_link_url',
@@ -396,37 +332,23 @@ test('text options include selected platform-specific fields', function (): void
         'exclude_reply_user_ids[]',
         'threads_long_text_as_post',
         'threads_topic_tag',
-        'bluesky_link_url',
-        'gbp_topic_type',
-    )->and($contents['bluesky_link_url'])->toBe('https://bluesky.example.com')
+    )
         ->and($names)->not->toContain('visibility', 'threads_thread_media_layout');
 });
 
-test('bluesky text options include replies without duplicating x fields', function (): void {
-    $parts = (new UploadTextData(
-        common: new CommonUploadData(user: 'profile', platforms: [Platform::Bluesky], title: 'Reply'),
-        options: new PlatformOptions(reply_to_id: 'at://did:plc:123/app.bsky.feed.post/456'),
-    ))->toMultipart()->all();
-
-    expect(array_column($parts, 'contents', 'name')['reply_to_id'])
-        ->toBe('at://did:plc:123/app.bsky.feed.post/456');
-});
-
-test('common upload fields include request id and messaging platform titles', function (): void {
+test('common upload fields include request id and Telegram title', function (): void {
     $payload = new MultipartPayload;
 
     (new CommonUploadData(
         user: 'profile',
-        platforms: [Platform::Discord, Platform::Telegram],
+        platforms: [Platform::Telegram],
         request_id: 'request-123',
-        discord_title: 'Discord caption',
         telegram_title: 'Telegram caption',
     ))->addForTextTo($payload);
 
     $contents = array_column($payload->all(), 'contents', 'name');
 
     expect($contents['request_id'])->toBe('request-123')
-        ->and($contents['discord_title'])->toBe('Discord caption')
         ->and($contents['telegram_title'])->toBe('Telegram caption');
 });
 
@@ -601,7 +523,7 @@ test('explicit platform options preserve documented list, JSON, and media encodi
         photos: [__FILE__],
         common: new CommonUploadData(
             user: 'profile',
-            platforms: [Platform::Instagram, Platform::Facebook, Platform::Threads, Platform::Bluesky],
+            platforms: [Platform::Instagram, Platform::Facebook, Platform::Threads],
             title: 'Photos',
         ),
         options: new PlatformOptions(
@@ -610,7 +532,6 @@ test('explicit platform options preserve documented list, JSON, and media encodi
             facebook_targeting: ['countries' => ['NG']],
             facebook_feed_targeting: ['interests' => ['technology']],
             threads_alt_text: ['Threads image'],
-            bluesky_alt_text: ['Bluesky image'],
         ),
     ))->toMultipart()->all();
 
@@ -620,7 +541,6 @@ test('explicit platform options preserve documented list, JSON, and media encodi
     expect($photoContents['instagram_alt_text'])->toBe('["Instagram image"]')
         ->and($photoContents['facebook_targeting'])->toBe('{"countries":["NG"]}')
         ->and($photoContents['facebook_feed_targeting'])->toBe('{"interests":["technology"]}')
-        ->and($photoContents['bluesky_alt_text'])->toBe('["Bluesky image"]')
         ->and($photoNames)->toContain('facebook_alt_text[]', 'threads_alt_text[]');
 
     $textParts = (new UploadTextData(
