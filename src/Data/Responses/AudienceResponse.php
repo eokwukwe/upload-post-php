@@ -39,15 +39,28 @@ final readonly class AudienceResponse extends ApiResponse
             $raw,
             self::boolOrNull(Arr::get($raw, 'success')),
             self::stringOrNull(Arr::get($raw, 'platform')),
-            self::arrayOrEmpty(Arr::get($raw, 'range')),
-            self::arrayOrEmpty(Arr::get($raw, 'audience')),
+            self::stringKeyedArray(Arr::get($raw, 'range')),
+            self::stringKeyedArray(Arr::get($raw, 'audience')),
             self::listOfArrays(Arr::get($raw, 'activity_by_hour')),
             self::listOfArrays(Arr::get($raw, 'followers_daily')),
-            self::arrayOrEmpty(Arr::get($raw, 'profile_actions')),
+            self::stringKeyedArray(Arr::get($raw, 'profile_actions')),
             self::stringOrNull(Arr::get($raw, 'bio_description')),
             array_values(array_filter(self::arrayOrEmpty(Arr::get($raw, 'benchmark_categories')), is_string(...))),
             is_array(Arr::get($raw, 'benchmark')) ? Arr::get($raw, 'benchmark') : null,
         );
+    }
+
+    /** @return array<string, mixed> */
+    private static function stringKeyedArray(mixed $value): array
+    {
+        $fields = [];
+        foreach (self::arrayOrEmpty($value) as $key => $item) {
+            if (is_string($key)) {
+                $fields[$key] = $item;
+            }
+        }
+
+        return $fields;
     }
 
     /** @return list<array<string, mixed>> */

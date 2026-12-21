@@ -731,13 +731,17 @@ test('current-platform helper responses expose documented fields', function (): 
 
     $audience = AudienceResponse::fromArray([
         'platform' => 'tiktok',
-        'range' => ['start_date' => '2026-08-01'],
+        'range' => ['start_date' => '2026-08-01', 0 => 'invalid'],
+        'audience' => ['countries' => [['country' => 'GB']], 1 => 'invalid'],
+        'profile_actions' => ['email_clicks' => null, 'phone_number_clicks' => 0, 'extra' => false, 2 => 'invalid'],
         'activity_by_hour' => [['hour' => '9']],
         'benchmark_categories' => ['EDUCATION_AND_TRAINING', 123],
     ]);
 
     expect($audience->platform)->toBe('tiktok')
         ->and($audience->range)->toBe(['start_date' => '2026-08-01'])
+        ->and($audience->audience)->toBe(['countries' => [['country' => 'GB']]])
+        ->and($audience->profile_actions)->toBe(['email_clicks' => null, 'phone_number_clicks' => 0, 'extra' => false])
         ->and($audience->activity_by_hour)->toBe([['hour' => '9']])
         ->and($audience->benchmark_categories)->toBe(['EDUCATION_AND_TRAINING']);
 
