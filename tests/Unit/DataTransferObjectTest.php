@@ -1658,6 +1658,26 @@ test('youtube subtitle data adds media subtitle fields', function (): void {
         ->and(is_resource($parts[1]['contents']))->toBeTrue();
 });
 
+test('video uploads reject invalid array inputs instead of dropping or forwarding them', function (string $field, string $value): void {
+    expect(fn () => UploadVideoData::fromArray([
+        'user' => 'profile',
+        'title' => 'Hello',
+        'video' => 'https://example.com/video.mp4',
+        'platforms' => ['youtube'],
+        'options' => [$field => $value],
+    ]))->toThrow(InvalidArgumentException::class, $field);
+})->with([
+    'unknown privacy status' => ['privacyStatus', 'publik'],
+    'invalid boolean' => ['embeddable', 'sometimes'],
+]);
+
+test('common upload data rejects an unknown destination alongside a valid one', function (): void {
+    expect(fn () => CommonUploadData::fromArray([
+        'user' => 'profile',
+        'platforms' => ['youtube', 'instgram'],
+    ]))->toThrow(InvalidArgumentException::class, 'instgram');
+});
+
 test('common upload data validates required fields, unavailable platforms, and dates', function (): void {
     expect(fn (): CommonUploadData => new CommonUploadData(user: '', platforms: [Platform::X]))
         ->toThrow(InvalidArgumentException::class, 'user is required.')

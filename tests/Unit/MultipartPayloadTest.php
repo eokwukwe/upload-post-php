@@ -646,6 +646,87 @@ test('explicit platform options preserve documented list, JSON, and media encodi
         ->and($articleCover['filename'])->toBe(basename(__FILE__));
 });
 
+test('document uploads preserve explicit destinations', function (array $platforms): void {
+    $parts = UploadDocumentData::fromArray([
+        'user' => 'profile',
+        'title' => 'Deck',
+        'document' => 'https://example.com/deck.pdf',
+        'platforms' => $platforms,
+    ])->toMultipart()->all();
+
+    expect(collect($parts)->where('name', 'platform[]')->pluck('contents')->all())->toBe($platforms);
+})->with([
+    'Telegram only' => [['telegram']],
+    'both destinations' => [['linkedin', 'telegram']],
+    'LinkedIn only' => [['linkedin']],
+]);
+
+test('video uploads send the thumbnail URL exactly once', function (array $platforms): void {
+    $parts = (new UploadVideoData(
+        video: 'https://example.com/video.mp4',
+        common: new CommonUploadData(user: 'profile', platforms: $platforms, title: 'Hello'),
+        options: new PlatformOptions(thumbnail_url: 'https://example.com/cover.jpg'),
+    ))->toMultipart()->all();
+
+    expect(collect($parts)->where('name', 'thumbnail_url')->pluck('contents')->all())
+        ->toBe(['https://example.com/cover.jpg']);
+})->with([
+    'X only' => [[Platform::X]],
+    'YouTube and LinkedIn' => [[Platform::YouTube, Platform::LinkedIn]],
+]);
+
+test('Facebook uploads preserve audience restrictions separately from feed targeting', function (string $upload): void {
+    $common = new CommonUploadData(user: 'profile', platforms: [Platform::Facebook], title: 'Hello');
+    $options = new PlatformOptions(
+        facebook_targeting: ['geo_locations' => ['countries' => ['NG']]],
+        facebook_feed_targeting: ['age_min' => 21],
+    );
+    $request = match ($upload) {
+        'text' => new UploadTextData(common: $common, options: $options),
+        'video' => new UploadVideoData(video: 'https://example.com/video.mp4', common: $common, options: $options),
+        'photos' => new UploadPhotosData(photos: ['https://example.com/image.jpg'], common: $common, options: $options),
+    };
+
+    expect(array_column($request->toMultipart()->all(), 'contents', 'name'))->toMatchArray([
+        'facebook_targeting' => '{"geo_locations":{"countries":["NG"]}}',
+        'facebook_feed_targeting' => '{"age_min":21}',
+    ]);
+})->with(['text', 'video', 'photos']);
+
+test('Telegram uploads preserve protection, formatting and explicit false', function (string $upload): void {
+    $common = new CommonUploadData(user: 'profile', platforms: [Platform::Telegram], title: 'Hello');
+    $options = new PlatformOptions(
+        telegram_parse_mode: 'HTML',
+        telegram_disable_notification: false,
+        telegram_protect_content: true,
+    );
+    $request = match ($upload) {
+        'text' => new UploadTextData(common: $common, options: $options),
+        'video' => new UploadVideoData(video: 'https://example.com/video.mp4', common: $common, options: $options),
+        'photos' => new UploadPhotosData(photos: ['https://example.com/image.jpg'], common: $common, options: $options),
+    };
+
+    expect(array_column($request->toMultipart()->all(), 'contents', 'name'))->toMatchArray([
+        'telegram_protect_content' => 'true',
+        'telegram_parse_mode' => 'HTML',
+        'telegram_disable_notification' => 'false',
+    ]);
+})->with(['text', 'video', 'photos']);
+
+test('Instagram retains Reel controls for a single video on the photos endpoint', function (): void {
+    $parts = (new UploadPhotosData(
+        photos: ['https://example.com/reel.mp4'],
+        common: new CommonUploadData(user: 'profile', platforms: [Platform::Instagram]),
+        options: new PlatformOptions(share_to_feed: false, thumb_offset: '0', audio_name: 'Original'),
+    ))->toMultipart()->all();
+
+    expect(array_column($parts, 'contents', 'name'))->toMatchArray([
+        'share_to_feed' => 'false',
+        'thumb_offset' => '0',
+        'audio_name' => 'Original',
+    ]);
+});
+
 test('linkedin document uploads support scheduling', function (): void {
     $scheduledDate = new DateTimeImmutable('+30 days', new DateTimeZone('UTC'));
 
