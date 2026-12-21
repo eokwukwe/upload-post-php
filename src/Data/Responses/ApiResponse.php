@@ -18,6 +18,23 @@ use Softgeng\UploadPost\Data\UserProfileData;
 abstract readonly class ApiResponse extends ResponseData
 {
     /**
+     * @return list<PlatformUploadResult>
+     */
+    public static function platformResultsFrom(mixed $value): array
+    {
+        if (! is_array($value)) {
+            return [];
+        }
+
+        $results = [];
+        foreach ($value as $platform => $result) {
+            $results[] = PlatformUploadResult::fromArray(is_array($result) ? $result : ['value' => $result], is_string($platform) ? $platform : null);
+        }
+
+        return $results;
+    }
+
+    /**
      * @return list<ResponseItem>
      */
     protected static function itemsFrom(mixed $value): array
@@ -72,23 +89,6 @@ abstract readonly class ApiResponse extends ResponseData
     protected static function queueSlotsFrom(mixed $value): array
     {
         return self::mapList($value, static fn (array $item): QueueSlotData => QueueSlotData::fromArray($item));
-    }
-
-    /**
-     * @return list<PlatformUploadResult>
-     */
-    protected static function platformResultsFrom(mixed $value): array
-    {
-        if (! is_array($value)) {
-            return [];
-        }
-
-        $results = [];
-        foreach ($value as $platform => $result) {
-            $results[] = PlatformUploadResult::fromArray(is_array($result) ? $result : ['value' => $result], is_string($platform) ? $platform : null);
-        }
-
-        return $results;
     }
 
     /**

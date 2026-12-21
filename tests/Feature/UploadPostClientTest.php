@@ -163,6 +163,40 @@ it('does not retry JSON mutations but retries read requests', function (): void 
         ->and($readAttempts)->toBe(2);
 });
 
+it('preserves error details and mixed platform outcomes', function (int $status, bool $validation, string $class): void {
+    $payload = [
+        'error' => 'Publishing failed',
+        'error_code' => 'invalid_parameter',
+        'request_id' => 'request-42',
+        'results' => [
+            'x' => ['success' => true, 'post_id' => '123'],
+            'linkedin' => ['success' => false, 'error' => 'Title too long', 'linkedin_status' => 422],
+        ],
+        'extra' => ['reason' => 'provider'],
+    ];
+    $http = new HttpFactory;
+    $http->fake(['*' => $http->response($payload, $status)]);
+    $client = new UploadPostClient(new UploadPostConfig(apiKey: 'test', throwOnValidation: $validation), $http);
+
+    expect(fn () => $client->uploadText(new UploadTextData(
+        common: new CommonUploadData(user: 'profile', platforms: [Platform::X, Platform::LinkedIn], title: 'Hello'),
+    )))->toThrow(function (UploadPostException $e) use ($class, $status, $payload): void {
+        expect($e::class)->toBe($class)
+            ->and($e->status)->toBe($status)
+            ->and($e->error_code)->toBe('invalid_parameter')
+            ->and($e->request_id)->toBe('request-42')
+            ->and($e->results[0]->post_id)->toBe('123')
+            ->and($e->results[1]->platform)->toBe('linkedin')
+            ->and($e->results[1]->error)->toBe('Title too long')
+            ->and($e->results[1]->linkedin_status)->toBe(422)
+            ->and($e->payload)->toBe($payload);
+    });
+})->with([
+    [400, true, UploadPostException::class],
+    [422, true, UploadPostValidationException::class],
+    [422, false, UploadPostException::class],
+]);
+
 it('throws a validation exception for 422 responses by default', function (): void {
     $http = new HttpFactory;
     $http->fake([

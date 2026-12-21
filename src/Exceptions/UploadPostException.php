@@ -6,28 +6,40 @@ namespace Softgeng\UploadPost\Exceptions;
 
 use Exception;
 use Illuminate\Http\Client\Response;
+use Softgeng\UploadPost\Data\PlatformUploadResult;
+use Softgeng\UploadPost\Data\Responses\ApiResponse;
 use Throwable;
 
 class UploadPostException extends Exception
 {
+    public readonly ?string $error_code;
+
+    public readonly ?string $request_id;
+
+    /** @var list<PlatformUploadResult> */
+    public readonly array $results;
+
     /**
      * @param  array<string,mixed>|null  $payload
      */
-    public function __construct(
+    final public function __construct(
         string $message,
         public readonly ?int $status = null,
         public readonly ?array $payload = null,
         ?Throwable $previous = null,
     ) {
         parent::__construct($message, $status ?? 0, $previous);
+        $this->error_code = is_scalar($payload['error_code'] ?? null) ? (string) $payload['error_code'] : null;
+        $this->request_id = is_scalar($payload['request_id'] ?? null) ? (string) $payload['request_id'] : null;
+        $this->results = ApiResponse::platformResultsFrom($payload['results'] ?? null);
     }
 
-    public static function fromResponse(Response $response): self
+    public static function fromResponse(Response $response): static
     {
         $payload = $response->json();
         $payload = is_array($payload) ? $payload : null;
 
-        return new self(
+        return new static(
             sprintf('Upload-Post API error [%s]: %s', $response->status(), self::responseMessage($response, $payload)),
             $response->status(),
             $payload,
