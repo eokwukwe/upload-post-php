@@ -36,7 +36,6 @@ final readonly class UploadDocumentData
             throw new InvalidArgumentException('title is required.');
         }
 
-        $this->options->validateForDocument();
         self::validateScheduledDate($this->scheduled_date, $this->timezone, false);
     }
 

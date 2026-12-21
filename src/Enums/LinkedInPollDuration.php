@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace Softgeng\UploadPost\Enums;
 
-enum LinkedinPollDuration: string
+enum LinkedInPollDuration: string
 {
     case OneDay = 'ONE_DAY';
     case ThreeDays = 'THREE_DAYS';

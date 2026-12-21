@@ -6,7 +6,7 @@ namespace Softgeng\UploadPost\Data\Responses;
 
 use Softgeng\UploadPost\Support\Arr;
 
-final readonly class LinkedinPagesResponse extends ResourceListResponse
+final readonly class LinkedInPagesResponse extends ResourceListResponse
 {
     public function __construct(
         array $raw,

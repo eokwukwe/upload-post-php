@@ -17,6 +17,36 @@ use Softgeng\UploadPost\Support\Media;
 
 trait InteractsWithData
 {
+    protected static function requestBool(mixed $value, string $field): ?bool
+    {
+        if ($value === null) {
+            return null;
+        }
+
+        if (is_bool($value) || is_int($value) || (is_string($value) && trim($value) !== '')) {
+            return filter_var($value, FILTER_VALIDATE_BOOLEAN, FILTER_NULL_ON_FAILURE)
+                ?? throw new InvalidArgumentException("{$field} must be a boolean.");
+        }
+
+        throw new InvalidArgumentException("{$field} must be a boolean.");
+    }
+
+    /**
+     * @template T of BackedEnum
+     *
+     * @param  class-string<T>  $enum
+     * @return T|null
+     */
+    protected static function requestEnum(mixed $value, string $field, string $enum): ?BackedEnum
+    {
+        if ($value === null || $value instanceof $enum) {
+            return $value;
+        }
+
+        return (is_string($value) ? $enum::tryFrom($value) : null)
+            ?? throw new InvalidArgumentException("Invalid {$field}.");
+    }
+
     protected static function enumValue(mixed $value): mixed
     {
         return $value instanceof BackedEnum ? $value->value : $value;

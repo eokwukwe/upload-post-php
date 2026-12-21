@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace Softgeng\UploadPost\Enums;
 
-enum YoutubeLicense: string
+enum YouTubeLicense: string
 {
-    case Youtube = 'youtube';
+    case YouTube = 'youtube';
     case CreativeCommon = 'creativeCommon';
 }

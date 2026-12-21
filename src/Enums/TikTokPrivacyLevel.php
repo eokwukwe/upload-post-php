@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace Softgeng\UploadPost\Enums;
 
-enum TiktokPrivacyLevel: string
+enum TikTokPrivacyLevel: string
 {
     case PublicToEveryone = 'PUBLIC_TO_EVERYONE';
     case MutualFollowFriends = 'MUTUAL_FOLLOW_FRIENDS';

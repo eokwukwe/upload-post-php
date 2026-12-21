@@ -1,17 +1,33 @@
 <?php
 
 declare(strict_types=1);
-
 use Softgeng\UploadPost\Data\CommonUploadData;
 use Softgeng\UploadPost\Data\PlatformOptions;
 use Softgeng\UploadPost\Data\UploadDocumentData;
 use Softgeng\UploadPost\Data\UploadPhotosData;
 use Softgeng\UploadPost\Data\UploadTextData;
 use Softgeng\UploadPost\Data\UploadVideoData;
-use Softgeng\UploadPost\Data\YoutubeSubtitleData;
+use Softgeng\UploadPost\Data\YouTubeSubtitleData;
 use Softgeng\UploadPost\Enums\FacebookMediaType;
+use Softgeng\UploadPost\Enums\FacebookVideoState;
+use Softgeng\UploadPost\Enums\InstagramMediaType;
+use Softgeng\UploadPost\Enums\InstagramShareMode;
+use Softgeng\UploadPost\Enums\LinkedInVisibility;
 use Softgeng\UploadPost\Enums\Platform;
+use Softgeng\UploadPost\Enums\TikTokPostMode;
+use Softgeng\UploadPost\Enums\TikTokPrivacyLevel;
+use Softgeng\UploadPost\Enums\XReplySettings;
+use Softgeng\UploadPost\Enums\YouTubeLicense;
+use Softgeng\UploadPost\Enums\YouTubePrivacyStatus;
 use Softgeng\UploadPost\Support\MultipartPayload;
+
+test('mixed uploads send the shared disclosure once', function (): void {
+    $common = CommonUploadData::fromArray(['user' => 'profile', 'platforms' => ['x', 'facebook'], 'paid_partnership' => 'off']);
+    foreach (['addForVideoTo', 'addForPhotosTo', 'addForTextTo'] as $method) {
+        $parts = $common->$method(new MultipartPayload)->all();
+        expect(array_column(array_filter($parts, fn ($part) => $part['name'] === 'paid_partnership'), 'contents'))->toBe(['false']);
+    }
+});
 
 test('multipart payload converts arrays booleans and enums', function (): void {
     $parts = (new MultipartPayload)
@@ -82,7 +98,7 @@ test('upload photos builds node-compatible multipart fields for selected platfor
         photos: ['https://example.com/photo.jpg'],
         common: new CommonUploadData(user: 'profile', platforms: [Platform::Instagram], title: 'Photos'),
         options: new PlatformOptions(
-            media_type: 'IMAGE',
+            media_type: InstagramMediaType::Image,
             quote_tweet_id: 'tweet-123',
         ),
     ))->toMultipart()->all();
@@ -101,7 +117,7 @@ test('upload document forces linkedin multipart fields', function (): void {
         user: 'profile',
         title: 'Document',
         options: new PlatformOptions(
-            visibility: 'PUBLIC',
+            visibility: LinkedInVisibility::Public,
             facebook_page_id: 'facebook-page',
         ),
         first_comment: 'General first comment',
@@ -154,17 +170,17 @@ test('video options include selected platform-specific fields', function (): voi
         ),
         options: new PlatformOptions(
             disable_comment: true,
-            privacy_level: 'PUBLIC_TO_EVERYONE',
+            privacy_level: TikTokPrivacyLevel::PublicToEveryone,
             disable_duet: true,
             disable_stitch: true,
             cover_timestamp: 3,
             is_aigc: true,
-            post_mode: 'DIRECT_POST',
-            media_type: 'REELS',
+            post_mode: TikTokPostMode::DirectPost,
+            media_type: InstagramMediaType::Reels,
             collaborators: 'user',
             user_tags: 'tag',
             location_id: 'location',
-            share_mode: 'CUSTOM',
+            share_mode: InstagramShareMode::Custom,
             share_to_feed: true,
             cover_url: 'https://example.com/cover.jpg',
             cover_image: new SplFileInfo(__FILE__),
@@ -172,9 +188,9 @@ test('video options include selected platform-specific fields', function (): voi
             thumb_offset: '1',
             tags: ['sdk'],
             categoryId: '22',
-            privacyStatus: 'public',
+            privacyStatus: YouTubePrivacyStatus::Public,
             embeddable: true,
-            license: 'youtube',
+            license: YouTubeLicense::YouTube,
             publicStatsViewable: true,
             thumbnail: 'https://example.com/youtube-thumbnail.jpg',
             thumbnail_url: 'https://example.com/thumb.jpg',
@@ -186,15 +202,15 @@ test('video options include selected platform-specific fields', function (): voi
             hasPaidProductPlacement: true,
             recordingDate: '2026-01-01',
             youtube_playlist_id: 'playlist-123',
-            youtube_subtitles: [new YoutubeSubtitleData(language: 'en', file: __FILE__)],
-            visibility: 'PUBLIC',
+            youtube_subtitles: [new YouTubeSubtitleData(language: 'en', file: __FILE__)],
+            visibility: LinkedInVisibility::Public,
             target_linkedin_page_id: 'linkedin-page',
             linkedin_subtitles_url: 'https://example.com/linkedin-subtitles.srt',
             linkedin_subtitles_text: '1\n00:00:00,000 --> 00:00:01,000\nHello',
             facebook_page_id: 'facebook-page',
-            video_state: 'PUBLISHED',
-            facebook_media_type: 'REELS',
-            reply_settings: 'following',
+            video_state: FacebookVideoState::Published,
+            facebook_media_type: FacebookMediaType::Reels,
+            reply_settings: XReplySettings::Following,
             nullcast: true,
             geo_place_id: 'geo',
             for_super_followers_only: true,
@@ -258,15 +274,15 @@ test('photo options include selected platform-specific fields', function (): voi
             title: 'Photos',
         ),
         options: new PlatformOptions(
-            privacy_level: 'SELF_ONLY',
-            post_mode: 'MEDIA_UPLOAD',
+            privacy_level: TikTokPrivacyLevel::SelfOnly,
+            post_mode: TikTokPostMode::MediaUpload,
             auto_add_music: true,
             photo_cover_index: 1,
-            media_type: 'IMAGE',
-            visibility: 'PUBLIC',
+            media_type: InstagramMediaType::Image,
+            visibility: LinkedInVisibility::Public,
             facebook_page_id: 'facebook-page',
             facebook_media_type: FacebookMediaType::Posts,
-            reply_settings: 'everyone',
+            reply_settings: XReplySettings::Everyone,
             tagged_user_ids: ['user-1'],
             reply_to_id: 'tweet-123',
             exclude_reply_user_ids: ['user-2'],
@@ -309,13 +325,13 @@ test('text options include selected platform-specific fields', function (): void
         ),
         link_url: 'https://example.com',
         options: new PlatformOptions(
-            visibility: 'PUBLIC',
+            visibility: LinkedInVisibility::Public,
             facebook_link_url: 'https://facebook.example.com',
             reply_to_id: 'tweet-123',
             exclude_reply_user_ids: ['user-2'],
             poll_options: ['yes', 'no'],
             poll_duration: 60,
-            poll_reply_settings: 'following',
+            poll_reply_settings: XReplySettings::Following,
             threads_long_text_as_post: true,
             threads_thread_media_layout: '5,5',
             threads_topic_tag: 'php',

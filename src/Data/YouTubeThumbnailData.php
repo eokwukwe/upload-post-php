@@ -6,7 +6,7 @@ namespace Softgeng\UploadPost\Data;
 
 use Softgeng\UploadPost\Support\Arr;
 
-final readonly class YoutubeThumbnailData extends ResponseData
+final readonly class YouTubeThumbnailData extends ResponseData
 {
     /** @param array<string, mixed> $raw */
     public function __construct(

@@ -21,7 +21,7 @@ use Softgeng\UploadPost\Data\Responses\TikTokLocationsResponse;
 use Softgeng\UploadPost\Data\Responses\TikTokMusicResponse;
 use Softgeng\UploadPost\Data\Responses\TikTokPublishingSettingsResponse;
 use Softgeng\UploadPost\Data\Responses\TotalImpressionsResponse;
-use Softgeng\UploadPost\Data\Responses\YoutubeThumbnailResponse;
+use Softgeng\UploadPost\Data\Responses\YouTubeThumbnailResponse;
 use Softgeng\UploadPost\Data\ScheduledPostsQueryData;
 use Softgeng\UploadPost\Data\UploadDocumentData;
 use Softgeng\UploadPost\Data\UploadPhotosData;
@@ -150,8 +150,8 @@ it('calls the current-platform helper endpoints', function (): void {
         ->and($client->getInstagramPublishingLimit('profile', true))->toBeInstanceOf(InstagramPublishingLimitResponse::class)
         ->and($client->getThreadsPublishingLimit('profile', true))->toBeInstanceOf(ThreadsPublishingLimitResponse::class)
         ->and($client->getAudience('profile', ' 2026-08-01 ', ' 2026-08-30 ', 'EDUCATION_AND_TRAINING'))->toBeInstanceOf(AudienceResponse::class)
-        ->and($client->setYoutubeThumbnail('profile', 'video-1', thumbnailUrl: 'https://example.com/thumb.jpg'))->toBeInstanceOf(YoutubeThumbnailResponse::class)
-        ->and($client->setYoutubeThumbnail('profile', 'video-2', thumbnail: __FILE__))->toBeInstanceOf(YoutubeThumbnailResponse::class);
+        ->and($client->setYouTubeThumbnail('profile', 'video-1', thumbnailUrl: 'https://example.com/thumb.jpg'))->toBeInstanceOf(YouTubeThumbnailResponse::class)
+        ->and($client->setYouTubeThumbnail('profile', 'video-2', thumbnail: __FILE__))->toBeInstanceOf(YouTubeThumbnailResponse::class);
 
     $http->assertSent(fn ($request): bool => $request->method() === 'GET'
         && str_contains((string) $request->url(), '/uploadposts/tiktok/settings')
@@ -187,11 +187,11 @@ it('validates helper endpoint identifiers and exclusive inputs', function (): vo
         ->toThrow(InvalidArgumentException::class, 'profile is required.')
         ->and(fn (): mixed => $client->getAudience('profile', '2026-02-30'))
         ->toThrow(InvalidArgumentException::class, 'startDate must be a valid ISO 8601 date.')
-        ->and(fn (): mixed => $client->setYoutubeThumbnail('profile', 'video-1'))
+        ->and(fn (): mixed => $client->setYouTubeThumbnail('profile', 'video-1'))
         ->toThrow(InvalidArgumentException::class, 'Exactly one of thumbnail or thumbnailUrl is required.')
-        ->and(fn (): mixed => $client->setYoutubeThumbnail('profile', 'video-1', thumbnail: 'https://example.com/thumb.jpg'))
+        ->and(fn (): mixed => $client->setYouTubeThumbnail('profile', 'video-1', thumbnail: 'https://example.com/thumb.jpg'))
         ->toThrow(InvalidArgumentException::class, 'thumbnail must be a local file input; use thumbnailUrl for URLs.')
-        ->and(fn (): mixed => $client->setYoutubeThumbnail('profile', 'video-1', thumbnailUrl: 'not-a-url'))
+        ->and(fn (): mixed => $client->setYouTubeThumbnail('profile', 'video-1', thumbnailUrl: 'not-a-url'))
         ->toThrow(InvalidArgumentException::class, 'thumbnailUrl must be an absolute HTTP(S) URL.');
 });
 
@@ -479,7 +479,7 @@ it('validates platform resource identifiers before sending', function (): void {
 
     expect(fn (): mixed => $client->selectFacebookPage('', 'profile'))
         ->toThrow(InvalidArgumentException::class, 'pageId and profileUsername are required.')
-        ->and(fn (): mixed => $client->selectLinkedinPage('', 'profile'))
+        ->and(fn (): mixed => $client->selectLinkedInPage('', 'profile'))
         ->toThrow(InvalidArgumentException::class, 'pageId and profileUsername are required.');
 });
 
@@ -524,10 +524,10 @@ it('calls platform-aware comment and platform resource endpoints', function (): 
         ->and($client->getFacebookPage('profile')->selected_page_id)->toBe('109876543210987')
         ->and($client->selectFacebookPage('109876543210987', 'profile')->facebook_page_id)->toBe('109876543210987')
         ->and($client->clearFacebookPage('profile')->get('status'))->toBe('ok')
-        ->and($client->getLinkedinPages('profile')->pages[0]->account_id)->toBe('1234567890123456')
-        ->and($client->getLinkedinPage('profile')->selected_page_name)->toBe('My Business Page')
-        ->and($client->selectLinkedinPage('1234567890123456', 'profile')->linkedin_page_id)->toBe('1234567890123456')
-        ->and($client->clearLinkedinPage('profile')->get('status'))->toBe('ok');
+        ->and($client->getLinkedInPages('profile')->pages[0]->account_id)->toBe('1234567890123456')
+        ->and($client->getLinkedInPage('profile')->selected_page_name)->toBe('My Business Page')
+        ->and($client->selectLinkedInPage('1234567890123456', 'profile')->linkedin_page_id)->toBe('1234567890123456')
+        ->and($client->clearLinkedInPage('profile')->get('status'))->toBe('ok');
 
     $http->assertSent(
         fn ($request): bool => $request->method() === 'GET'

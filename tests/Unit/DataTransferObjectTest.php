@@ -1,7 +1,6 @@
 <?php
 
 declare(strict_types=1);
-
 use Softgeng\UploadPost\Data\AnalyticsQueryData;
 use Softgeng\UploadPost\Data\CommentActionData;
 use Softgeng\UploadPost\Data\CommentQueryData;
@@ -20,7 +19,7 @@ use Softgeng\UploadPost\Data\Responses\GenericResponse;
 use Softgeng\UploadPost\Data\Responses\HistoryResponse;
 use Softgeng\UploadPost\Data\Responses\InstagramPublishingLimitResponse;
 use Softgeng\UploadPost\Data\Responses\JwtResponse;
-use Softgeng\UploadPost\Data\Responses\LinkedinPagesResponse;
+use Softgeng\UploadPost\Data\Responses\LinkedInPagesResponse;
 use Softgeng\UploadPost\Data\Responses\ListResponse;
 use Softgeng\UploadPost\Data\Responses\MediaResponse;
 use Softgeng\UploadPost\Data\Responses\NotificationConfigResponse;
@@ -43,7 +42,7 @@ use Softgeng\UploadPost\Data\Responses\UploadResponse;
 use Softgeng\UploadPost\Data\Responses\UserPreferencesResponse;
 use Softgeng\UploadPost\Data\Responses\UserProfilesResponse;
 use Softgeng\UploadPost\Data\Responses\UserResponse;
-use Softgeng\UploadPost\Data\Responses\YoutubeThumbnailResponse;
+use Softgeng\UploadPost\Data\Responses\YouTubeThumbnailResponse;
 use Softgeng\UploadPost\Data\ScheduledPostsQueryData;
 use Softgeng\UploadPost\Data\ThreadsPublishingQuotaData;
 use Softgeng\UploadPost\Data\TikTokLocationData;
@@ -52,15 +51,19 @@ use Softgeng\UploadPost\Data\UploadDocumentData;
 use Softgeng\UploadPost\Data\UploadPhotosData;
 use Softgeng\UploadPost\Data\UploadTextData;
 use Softgeng\UploadPost\Data\UploadVideoData;
-use Softgeng\UploadPost\Data\YoutubeSubtitleData;
-use Softgeng\UploadPost\Data\YoutubeThumbnailData;
+use Softgeng\UploadPost\Data\YouTubeSubtitleData;
+use Softgeng\UploadPost\Data\YouTubeThumbnailData;
+use Softgeng\UploadPost\Enums\FacebookMediaType;
 use Softgeng\UploadPost\Enums\FacebookUnpublishedContentType;
+use Softgeng\UploadPost\Enums\InstagramMediaType;
 use Softgeng\UploadPost\Enums\InstagramShareMode;
 use Softgeng\UploadPost\Enums\JwtLanguage;
-use Softgeng\UploadPost\Enums\LinkedinPollDuration;
+use Softgeng\UploadPost\Enums\LinkedInPollDuration;
+use Softgeng\UploadPost\Enums\LinkedInVisibility;
 use Softgeng\UploadPost\Enums\Platform;
 use Softgeng\UploadPost\Enums\WebhookEvent;
-use Softgeng\UploadPost\Enums\YoutubeLicense;
+use Softgeng\UploadPost\Enums\XReplySettings;
+use Softgeng\UploadPost\Enums\YouTubeLicense;
 use Softgeng\UploadPost\Support\MultipartPayload;
 
 test('analytics query data maps platform enums and optional query values', function (): void {
@@ -477,15 +480,15 @@ test('request DTOs can be created from arrays', function (): void {
     expect(UploadPhotosData::fromArray([
         'photos' => ['https://example.com/photo.jpg'],
         'common' => new CommonUploadData(user: 'profile', platforms: ['instagram']),
-        'options' => new PlatformOptions(media_type: 'IMAGE'),
-    ])->options->media_type)->toBe('IMAGE');
+        'options' => new PlatformOptions(media_type: InstagramMediaType::Image),
+    ])->options->media_type)->toBe(InstagramMediaType::Image);
 
     expect(UploadDocumentData::fromArray([
         'document' => 'https://example.com/document.pdf',
         'user' => 'profile',
         'title' => 'Document',
         'visibility' => 'PUBLIC',
-    ])->options->visibility)->toBe('PUBLIC');
+    ])->options->visibility)->toBe(LinkedInVisibility::Public);
 });
 
 test('request DTOs can be converted to arrays', function (): void {
@@ -505,7 +508,7 @@ test('request DTOs can be converted to arrays', function (): void {
             embeddable: false,
             youtube_playlist_id: 'playlist-123',
             youtube_subtitles: [
-                new YoutubeSubtitleData(language: 'en', file: __FILE__),
+                new YouTubeSubtitleData(language: 'en', file: __FILE__),
             ],
         ),
         idempotency_key: 'idem-video',
@@ -641,13 +644,13 @@ test('Instagram share mode and YouTube license enums serialize to API values', f
         ),
         options: new PlatformOptions(
             share_mode: InstagramShareMode::TrialReelsShareToFollowersIfLiked,
-            license: YoutubeLicense::CreativeCommon,
+            license: YouTubeLicense::CreativeCommon,
         ),
     );
 
     expect((new PlatformOptions(
         share_mode: InstagramShareMode::TrialReelsShareToFollowersIfLiked,
-        license: YoutubeLicense::CreativeCommon,
+        license: YouTubeLicense::CreativeCommon,
     ))->toArray())->toMatchArray([
         'share_mode' => 'TRIAL_REELS_SHARE_TO_FOLLOWERS_IF_LIKED',
         'license' => 'creativeCommon',
@@ -725,7 +728,7 @@ test('current-platform helper responses expose documented fields', function (): 
         ->and($audience->activity_by_hour)->toBe([['hour' => '9']])
         ->and($audience->benchmark_categories)->toBe(['EDUCATION_AND_TRAINING']);
 
-    $thumbnail = YoutubeThumbnailResponse::fromArray([
+    $thumbnail = YouTubeThumbnailResponse::fromArray([
         'video_id' => 'video-1',
         'width' => '1280',
         'height' => 720,
@@ -735,7 +738,7 @@ test('current-platform helper responses expose documented fields', function (): 
     expect($thumbnail->video_id)->toBe('video-1')
         ->and($thumbnail->width)->toBe(1280)
         ->and($thumbnail->height)->toBe(720)
-        ->and($thumbnail->thumbnails['default'])->toBeInstanceOf(YoutubeThumbnailData::class)
+        ->and($thumbnail->thumbnails['default'])->toBeInstanceOf(YouTubeThumbnailData::class)
         ->and($thumbnail->thumbnails['default']->url)->toBe('https://example.com/thumb.jpg');
 });
 
@@ -1125,7 +1128,7 @@ test('response DTOs expose typed fields and raw payloads', function (): void {
         'page_name' => 'Current Page Name',
         'profile' => 'profile',
     ]]]);
-    $linkedinPages = LinkedinPagesResponse::fromArray(['success' => true, 'pages' => [['id' => 'linkedin-page', 'vanityName' => 'company', 'followers' => 12]]]);
+    $linkedinPages = LinkedInPagesResponse::fromArray(['success' => true, 'pages' => [['id' => 'linkedin-page', 'vanityName' => 'company', 'followers' => 12]]]);
     $queueSettings = QueueSettingsResponse::fromArray([
         'success' => true,
         'queue_settings' => [
@@ -1436,7 +1439,7 @@ test('response DTOs cover fallback accessors and scalar booleans', function (): 
         ->and(CommentsResponse::fromArray(['comments' => []])->get('missing'))->toBeNull()
         ->and(FacebookPagesResponse::fromArray(['pages' => []])->missing)->toBeNull()
         ->and(HistoryResponse::fromArray(['history' => []])->get('missing'))->toBeNull()
-        ->and(LinkedinPagesResponse::fromArray(['pages' => []])->missing)->toBeNull()
+        ->and(LinkedInPagesResponse::fromArray(['pages' => []])->missing)->toBeNull()
         ->and(MediaResponse::fromArray(['media' => []])->get('missing'))->toBeNull()
         ->and(QueuePreviewResponse::fromArray(['slots' => []])->get('missing'))->toBeNull()
         ->and(ScheduledPostsResponse::fromArray(['scheduled_posts' => []])->get('missing'))->toBeNull()
@@ -1499,7 +1502,7 @@ test('TikTok music and location responses expose typed data and raw payloads', f
 test('youtube subtitle data adds media subtitle fields', function (): void {
     $payload = new MultipartPayload;
 
-    (new YoutubeSubtitleData(language: 'en', file: __FILE__))->addTo($payload, 1);
+    (new YouTubeSubtitleData(language: 'en', file: __FILE__))->addTo($payload, 1);
 
     $parts = $payload->all();
 
@@ -1599,7 +1602,7 @@ test('document uploads include LinkedIn options in multipart payloads', function
         document: 'https://example.com/document.pdf',
         user: 'profile',
         title: 'Document',
-        options: new PlatformOptions(visibility: 'PUBLIC'),
+        options: new PlatformOptions(visibility: LinkedInVisibility::Public),
     ))->toMultipart();
 
     expect(array_column($payload->all(), 'contents', 'name')['visibility'])->toBe('PUBLIC');
@@ -1644,15 +1647,15 @@ test('upload data validates documented conditional constraints', function (): vo
         scheduled_date: $scheduledDate,
         add_to_queue: true,
     ))->toThrow(InvalidArgumentException::class, 'scheduled_date cannot be used with add_to_queue.')
-        ->and(fn (): YoutubeSubtitleData => new YoutubeSubtitleData(
+        ->and(fn (): YouTubeSubtitleData => new YouTubeSubtitleData(
             language: '',
             file: __FILE__,
         ))->toThrow(InvalidArgumentException::class, 'language is required for YouTube subtitles.')
-        ->and(fn (): YoutubeSubtitleData => new YoutubeSubtitleData(
+        ->and(fn (): YouTubeSubtitleData => new YouTubeSubtitleData(
             language: 'en',
             file: '',
         ))->toThrow(InvalidArgumentException::class, 'file is required for YouTube subtitles.')
-        ->and(fn (): YoutubeSubtitleData => new YoutubeSubtitleData(
+        ->and(fn (): YouTubeSubtitleData => new YouTubeSubtitleData(
             language: 'en',
             file: 'https://example.com/subtitles.vtt',
         ))->toThrow(InvalidArgumentException::class, 'YouTube subtitle files must be uploaded files or local file paths.')
@@ -1674,7 +1677,7 @@ test('upload data validates documented conditional constraints', function (): vo
         ->and(fn (): UploadVideoData => new UploadVideoData(
             video: 'https://example.com/video.mp4',
             common: new CommonUploadData(user: 'profile', platforms: [Platform::Instagram], title: 'Post'),
-            options: new PlatformOptions(media_type: 'IMAGE'),
+            options: new PlatformOptions(media_type: InstagramMediaType::Image),
         ))->toThrow(InvalidArgumentException::class, 'Invalid media type for Instagram video uploads.')
         ->and(fn (): UploadVideoData => new UploadVideoData(
             video: 'https://example.com/video.mp4',
@@ -1694,39 +1697,39 @@ test('upload data validates documented conditional constraints', function (): vo
         ->and(fn (): UploadPhotosData => new UploadPhotosData(
             photos: ['https://example.com/photo.jpg'],
             common: new CommonUploadData(user: 'profile', platforms: [Platform::Instagram], title: 'Post'),
-            options: new PlatformOptions(media_type: 'REELS'),
+            options: new PlatformOptions(media_type: InstagramMediaType::Reels),
         ))->toThrow(InvalidArgumentException::class, 'Invalid media type for Instagram photo uploads.')
         ->and(fn (): UploadVideoData => new UploadVideoData(
             video: 'https://example.com/video.mp4',
             common: new CommonUploadData(user: 'profile', platforms: [Platform::Facebook], title: 'Post'),
-            options: new PlatformOptions(facebook_media_type: 'POSTS'),
+            options: new PlatformOptions(facebook_media_type: FacebookMediaType::Posts),
         ))->toThrow(InvalidArgumentException::class, 'Invalid media type for Facebook video uploads.')
         ->and(fn (): UploadPhotosData => new UploadPhotosData(
             photos: ['https://example.com/photo.jpg'],
             common: new CommonUploadData(user: 'profile', platforms: [Platform::Facebook], title: 'Post'),
-            options: new PlatformOptions(facebook_media_type: 'REELS'),
+            options: new PlatformOptions(facebook_media_type: FacebookMediaType::Reels),
         ))->toThrow(InvalidArgumentException::class, 'Invalid media type for Facebook photo uploads.')
         ->and(fn (): UploadPhotosData => new UploadPhotosData(
             photos: ['https://example.com/photo.jpg'],
             common: new CommonUploadData(user: 'profile', platforms: [Platform::LinkedIn], title: 'Post'),
-            options: new PlatformOptions(visibility: 'CONNECTIONS'),
+            options: new PlatformOptions(visibility: LinkedInVisibility::Connections),
         ))->not->toThrow(InvalidArgumentException::class)
         ->and(fn (): UploadPhotosData => new UploadPhotosData(
             photos: ['https://example.com/photo.jpg'],
             common: new CommonUploadData(user: 'profile', platforms: [Platform::LinkedIn], title: 'Post'),
-            options: new PlatformOptions(visibility: 'INVALID'),
+            options: PlatformOptions::fromArray(['visibility' => 'INVALID']),
         ))->toThrow(
             InvalidArgumentException::class,
-            'visibility must be one of PUBLIC, CONNECTIONS, LOGGED_IN, or CONTAINER for LinkedIn photo uploads.'
+            'Invalid visibility.'
         )
         ->and(fn (): UploadDocumentData => new UploadDocumentData(
             document: 'https://example.com/document.pdf',
             user: 'profile',
             title: 'Document',
-            options: new PlatformOptions(visibility: 'INVALID'),
+            options: PlatformOptions::fromArray(['visibility' => 'INVALID']),
         ))->toThrow(
             InvalidArgumentException::class,
-            'visibility must be one of PUBLIC, CONNECTIONS, LOGGED_IN, or CONTAINER for LinkedIn document uploads.'
+            'Invalid visibility.'
         )
         ->and(fn (): UploadTextData => new UploadTextData(
             common: new CommonUploadData(user: 'profile', platforms: [Platform::X], title: 'Post'),
@@ -1758,7 +1761,7 @@ test('upload data validates documented conditional constraints', function (): vo
         ))->toThrow(InvalidArgumentException::class, 'poll_duration must be between 5 and 10080 minutes.')
         ->and(fn (): UploadTextData => new UploadTextData(
             common: new CommonUploadData(user: 'profile', platforms: [Platform::X], title: 'Post'),
-            options: new PlatformOptions(poll_reply_settings: 'following'),
+            options: new PlatformOptions(poll_reply_settings: XReplySettings::Following),
         ))->toThrow(InvalidArgumentException::class, 'poll_reply_settings requires poll_options.')
         ->and(fn (): UploadTextData => new UploadTextData(
             common: new CommonUploadData(user: 'profile', platforms: [Platform::X], title: 'Post'),
@@ -1843,7 +1846,7 @@ test('platform option validators cover Threads and LinkedIn poll edge cases', fu
 });
 
 test('LinkedIn poll durations preserve named and numeric API values', function (): void {
-    expect((new PlatformOptions(linkedin_poll_duration: LinkedinPollDuration::ThreeDays))->toArray())
+    expect((new PlatformOptions(linkedin_poll_duration: LinkedInPollDuration::ThreeDays))->toArray())
         ->toHaveKey('linkedin_poll_duration', 'THREE_DAYS')
         ->and(PlatformOptions::fromArray(['linkedin_poll_duration' => 'FOURTEEN_DAYS'])->toArray())
         ->toHaveKey('linkedin_poll_duration', 'FOURTEEN_DAYS')

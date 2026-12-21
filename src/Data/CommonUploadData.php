@@ -33,6 +33,7 @@ final readonly class CommonUploadData
         public ?string $request_id = null,
         public ?string $external_id = null,
         public ?bool $is_ai_generated = null,
+        public ?bool $paid_partnership = null,
         public ?string $instagram_title = null,
         public ?string $facebook_title = null,
         public ?string $tiktok_title = null,
@@ -91,12 +92,13 @@ final readonly class CommonUploadData
             first_comment: self::stringOrNull($data['first_comment'] ?? null),
             scheduled_date: self::dateFrom($data['scheduled_date'] ?? null),
             timezone: self::stringOrNull($data['timezone'] ?? null),
-            add_to_queue: self::boolOrNull($data['add_to_queue'] ?? null),
+            add_to_queue: self::requestBool($data['add_to_queue'] ?? null, 'add_to_queue'),
             max_posts_per_slot: self::intOrNull($data['max_posts_per_slot'] ?? null),
-            async_upload: self::boolOrNull($data['async_upload'] ?? null),
+            async_upload: self::requestBool($data['async_upload'] ?? null, 'async_upload'),
             request_id: self::stringOrNull($data['request_id'] ?? null),
             external_id: self::stringOrNull($data['external_id'] ?? null),
-            is_ai_generated: self::boolOrNull($data['is_ai_generated'] ?? null),
+            is_ai_generated: self::requestBool($data['is_ai_generated'] ?? null, 'is_ai_generated'),
+            paid_partnership: self::requestBool($data['paid_partnership'] ?? null, 'paid_partnership'),
             instagram_title: self::stringOrNull($data['instagram_title'] ?? null),
             facebook_title: self::stringOrNull($data['facebook_title'] ?? null),
             tiktok_title: self::stringOrNull($data['tiktok_title'] ?? null),
@@ -138,6 +140,7 @@ final readonly class CommonUploadData
             'request_id' => $this->request_id,
             'external_id' => $this->external_id,
             'is_ai_generated' => $this->is_ai_generated,
+            'paid_partnership' => $this->paid_partnership,
             'instagram_title' => $this->instagram_title,
             'facebook_title' => $this->facebook_title,
             'tiktok_title' => $this->tiktok_title,
@@ -270,6 +273,7 @@ final readonly class CommonUploadData
             ->field('async_upload', $this->async_upload)
             ->field('request_id', $this->request_id)
             ->field('external_id', $this->external_id)
+            ->field('paid_partnership', $this->paid_partnership)
             ->field('description', $this->description);
 
         if ($this->hasAnyPlatform($firstCommentPlatforms)) {

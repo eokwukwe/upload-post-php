@@ -9,7 +9,7 @@ use Softgeng\UploadPost\Data\Concerns\InteractsWithData;
 use Softgeng\UploadPost\Support\Media;
 use Softgeng\UploadPost\Support\MultipartPayload;
 
-final readonly class YoutubeSubtitleData
+final readonly class YouTubeSubtitleData
 {
     use InteractsWithData;
 

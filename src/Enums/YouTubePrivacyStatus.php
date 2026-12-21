@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace Softgeng\UploadPost\Enums;
 
-enum YoutubePrivacyStatus: string
+enum YouTubePrivacyStatus: string
 {
     case Public = 'public';
     case Unlisted = 'unlisted';

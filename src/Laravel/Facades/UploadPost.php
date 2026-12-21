@@ -21,7 +21,7 @@ use Softgeng\UploadPost\Data\Responses\FacebookPagesResponse;
 use Softgeng\UploadPost\Data\Responses\HistoryResponse;
 use Softgeng\UploadPost\Data\Responses\InstagramPublishingLimitResponse;
 use Softgeng\UploadPost\Data\Responses\JwtResponse;
-use Softgeng\UploadPost\Data\Responses\LinkedinPagesResponse;
+use Softgeng\UploadPost\Data\Responses\LinkedInPagesResponse;
 use Softgeng\UploadPost\Data\Responses\MediaResponse;
 use Softgeng\UploadPost\Data\Responses\NotificationConfigResponse;
 use Softgeng\UploadPost\Data\Responses\PlatformMetricsResponse;
@@ -42,7 +42,7 @@ use Softgeng\UploadPost\Data\Responses\UploadResponse;
 use Softgeng\UploadPost\Data\Responses\UserPreferencesResponse;
 use Softgeng\UploadPost\Data\Responses\UserProfilesResponse;
 use Softgeng\UploadPost\Data\Responses\UserResponse;
-use Softgeng\UploadPost\Data\Responses\YoutubeThumbnailResponse;
+use Softgeng\UploadPost\Data\Responses\YouTubeThumbnailResponse;
 use Softgeng\UploadPost\Data\ScheduledPostsQueryData;
 use Softgeng\UploadPost\Data\UploadDocumentData;
 use Softgeng\UploadPost\Data\UploadPhotosData;
@@ -96,10 +96,10 @@ use Softgeng\UploadPost\UploadPostClient;
  * @method static FacebookPagesResponse getFacebookPage(string $profileUsername)
  * @method static ActionResponse selectFacebookPage(string $pageId, string $profileUsername)
  * @method static ActionResponse clearFacebookPage(string $profileUsername)
- * @method static LinkedinPagesResponse getLinkedinPages(?string $profile = null)
- * @method static LinkedinPagesResponse getLinkedinPage(string $profileUsername)
- * @method static ActionResponse selectLinkedinPage(string $pageId, string $profileUsername)
- * @method static ActionResponse clearLinkedinPage(string $profileUsername)
+ * @method static LinkedInPagesResponse getLinkedInPages(?string $profile = null)
+ * @method static LinkedInPagesResponse getLinkedInPage(string $profileUsername)
+ * @method static ActionResponse selectLinkedInPage(string $pageId, string $profileUsername)
+ * @method static ActionResponse clearLinkedInPage(string $profileUsername)
  * @method static TikTokMusicResponse getTikTokTrendingMusic(string $profile, ?string $genre = null, ?string $countryCode = null, ?string $dateRange = null)
  * @method static TikTokMusicResponse searchTikTokMusic(string $profile, ?string $q = null, ?string $genre = null, ?string $countryCode = null, ?string $dateRange = null, ?int $limit = null)
  * @method static TikTokLocationsResponse getTikTokLocations(string $profile, string $q)
@@ -107,7 +107,7 @@ use Softgeng\UploadPost\UploadPostClient;
  * @method static InstagramPublishingLimitResponse getInstagramPublishingLimit(string $profile, ?bool $refresh = null)
  * @method static ThreadsPublishingLimitResponse getThreadsPublishingLimit(string $user, ?bool $refresh = null)
  * @method static AudienceResponse getAudience(string $user, ?string $startDate = null, ?string $endDate = null, ?string $benchmarkCategory = null, string $platform = 'tiktok')
- * @method static YoutubeThumbnailResponse setYoutubeThumbnail(string $user, string $videoId, string|object|null $thumbnail = null, ?string $thumbnailUrl = null)
+ * @method static YouTubeThumbnailResponse setYouTubeThumbnail(string $user, string $videoId, string|object|null $thumbnail = null, ?string $thumbnailUrl = null)
  */
 final class UploadPost extends Facade
 {

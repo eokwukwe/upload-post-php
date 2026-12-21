@@ -11,14 +11,14 @@ use Softgeng\UploadPost\Enums\FacebookUnpublishedContentType;
 use Softgeng\UploadPost\Enums\FacebookVideoState;
 use Softgeng\UploadPost\Enums\InstagramMediaType;
 use Softgeng\UploadPost\Enums\InstagramShareMode;
-use Softgeng\UploadPost\Enums\LinkedinPollDuration;
-use Softgeng\UploadPost\Enums\LinkedinVisibility;
+use Softgeng\UploadPost\Enums\LinkedInPollDuration;
+use Softgeng\UploadPost\Enums\LinkedInVisibility;
 use Softgeng\UploadPost\Enums\Platform;
-use Softgeng\UploadPost\Enums\TiktokPostMode;
-use Softgeng\UploadPost\Enums\TiktokPrivacyLevel;
+use Softgeng\UploadPost\Enums\TikTokPostMode;
+use Softgeng\UploadPost\Enums\TikTokPrivacyLevel;
 use Softgeng\UploadPost\Enums\XReplySettings;
-use Softgeng\UploadPost\Enums\YoutubeLicense;
-use Softgeng\UploadPost\Enums\YoutubePrivacyStatus;
+use Softgeng\UploadPost\Enums\YouTubeLicense;
+use Softgeng\UploadPost\Enums\YouTubePrivacyStatus;
 use Softgeng\UploadPost\Support\Media;
 use Softgeng\UploadPost\Support\MultipartPayload;
 
@@ -28,7 +28,7 @@ final readonly class PlatformOptions
 
     /**
      * @param  list<string>  $tags
-     * @param  list<YoutubeSubtitleData>  $youtube_subtitles
+     * @param  list<YouTubeSubtitleData>  $youtube_subtitles
      * @param  list<string>  $tagged_user_ids
      * @param  list<string>  $exclude_reply_user_ids
      * @param  list<string>  $poll_options
@@ -49,12 +49,12 @@ final readonly class PlatformOptions
         public ?bool $disable_comment = null,
         public ?bool $brand_content_toggle = null,
         public ?bool $brand_organic_toggle = null,
-        public TiktokPrivacyLevel|string|null $privacy_level = null,
+        public ?TikTokPrivacyLevel $privacy_level = null,
         public ?bool $disable_duet = null,
         public ?bool $disable_stitch = null,
         public int|string|null $cover_timestamp = null,
         public ?bool $is_aigc = null,
-        public TiktokPostMode|string|null $post_mode = null,
+        public ?TikTokPostMode $post_mode = null,
         public ?bool $auto_add_music = null,
         public ?int $photo_cover_index = null,
         public ?bool $disable_inbox_fallback = null,
@@ -70,11 +70,11 @@ final readonly class PlatformOptions
         public ?int $tiktok_original_sound_volume = null,
         public ?string $tiktok_tto_invite_link = null,
 
-        public InstagramMediaType|string|null $media_type = null,
+        public ?InstagramMediaType $media_type = null,
         public ?string $collaborators = null,
         public ?string $user_tags = null,
         public ?string $location_id = null,
-        public InstagramShareMode|string|null $share_mode = null,
+        public ?InstagramShareMode $share_mode = null,
         public ?bool $share_to_feed = null,
         public ?string $cover_url = null,
         public string|object|null $cover_image = null,
@@ -84,9 +84,9 @@ final readonly class PlatformOptions
 
         public array $tags = [],
         public ?string $categoryId = null,
-        public YoutubePrivacyStatus|string|null $privacyStatus = null,
+        public ?YouTubePrivacyStatus $privacyStatus = null,
         public ?bool $embeddable = null,
-        public YoutubeLicense|string|null $license = null,
+        public ?YouTubeLicense $license = null,
         public ?bool $publicStatsViewable = null,
         public string|object|null $thumbnail = null,
         public ?string $thumbnail_url = null,
@@ -103,7 +103,7 @@ final readonly class PlatformOptions
         public ?bool $youtube_notify_subscribers = null,
         public ?string $youtube_publish_at = null,
 
-        public LinkedinVisibility|string|null $visibility = null,
+        public ?LinkedInVisibility $visibility = null,
         public ?string $target_linkedin_page_id = null,
         public ?string $linkedin_link_url = null,
         public ?bool $linkedin_disable_reshare = null,
@@ -116,15 +116,15 @@ final readonly class PlatformOptions
         public ?string $linkedin_thumbnail_alt_text = null,
         public ?string $linkedin_poll_question = null,
         public array $linkedin_poll_options = [],
-        public LinkedinPollDuration|int|string|null $linkedin_poll_duration = null,
+        public LinkedInPollDuration|int|string|null $linkedin_poll_duration = null,
 
         public ?string $facebook_page_id = null,
-        public FacebookVideoState|string|null $video_state = null,
-        public FacebookMediaType|string|null $facebook_media_type = null,
+        public ?FacebookVideoState $video_state = null,
+        public ?FacebookMediaType $facebook_media_type = null,
         public ?string $facebook_link_url = null,
         public string|array|null $facebook_collaborators = null,
         public ?bool $facebook_is_ai_generated = null,
-        public FacebookUnpublishedContentType|string|null $facebook_unpublished_content_type = null,
+        public ?FacebookUnpublishedContentType $facebook_unpublished_content_type = null,
         public ?bool $facebook_no_story = null,
         public ?bool $facebook_secret = null,
         public string|array|null $facebook_alt_text = null,
@@ -135,7 +135,7 @@ final readonly class PlatformOptions
         public string|array|null $facebook_child_attachments = null,
         public ?bool $facebook_multi_share_end_card = null,
 
-        public XReplySettings|string|null $reply_settings = null,
+        public ?XReplySettings $reply_settings = null,
         public ?bool $nullcast = null,
         public ?string $quote_tweet_id = null,
         public ?string $geo_place_id = null,
@@ -151,7 +151,7 @@ final readonly class PlatformOptions
         public ?string $card_uri = null,
         public array $poll_options = [],
         public int|string|null $poll_duration = null,
-        public XReplySettings|string|null $poll_reply_settings = null,
+        public ?XReplySettings $poll_reply_settings = null,
         public ?bool $made_with_ai = null,
         public string|array|null $x_alt_text = null,
         public ?string $x_subtitles = null,
@@ -199,28 +199,28 @@ final readonly class PlatformOptions
             ?? $data['is_ai_generated']
             ?? null;
         $postMode = $data['post_mode'] ?? null;
-        $uploadToDraft = self::boolOrNull($data['tiktok_upload_to_draft'] ?? $data['upload_to_draft'] ?? null);
+        $uploadToDraft = self::requestBool($data['tiktok_upload_to_draft'] ?? $data['upload_to_draft'] ?? null, 'tiktok_upload_to_draft');
 
         if ($postMode === null && $uploadToDraft === true) {
             $postMode = 'MEDIA_UPLOAD';
         }
 
         return new self(
-            disable_comment: self::boolOrNull($data['disable_comment'] ?? null),
-            brand_content_toggle: self::boolOrNull($data['brand_content_toggle'] ?? null),
-            brand_organic_toggle: self::boolOrNull($data['brand_organic_toggle'] ?? null),
-            privacy_level: self::stringOrNull($data['privacy_level'] ?? null),
-            disable_duet: self::boolOrNull($data['disable_duet'] ?? null),
-            disable_stitch: self::boolOrNull($data['disable_stitch'] ?? null),
+            disable_comment: self::requestBool($data['disable_comment'] ?? null, 'disable_comment'),
+            brand_content_toggle: self::requestBool($data['brand_content_toggle'] ?? null, 'brand_content_toggle'),
+            brand_organic_toggle: self::requestBool($data['brand_organic_toggle'] ?? null, 'brand_organic_toggle'),
+            privacy_level: self::requestEnum($data['privacy_level'] ?? null, 'privacy_level', TikTokPrivacyLevel::class),
+            disable_duet: self::requestBool($data['disable_duet'] ?? null, 'disable_duet'),
+            disable_stitch: self::requestBool($data['disable_stitch'] ?? null, 'disable_stitch'),
             cover_timestamp: self::intStringOrNull($data['cover_timestamp'] ?? null),
-            is_aigc: self::boolOrNull($isAigc),
-            post_mode: self::stringOrNull($postMode),
-            auto_add_music: self::boolOrNull($data['auto_add_music'] ?? null),
+            is_aigc: self::requestBool($isAigc, 'is_aigc'),
+            post_mode: self::requestEnum($postMode, 'post_mode', TikTokPostMode::class),
+            auto_add_music: self::requestBool($data['auto_add_music'] ?? null, 'auto_add_music'),
             photo_cover_index: self::intOrNull($data['photo_cover_index'] ?? null),
-            disable_inbox_fallback: self::boolOrNull($data['disable_inbox_fallback'] ?? null),
+            disable_inbox_fallback: self::requestBool($data['disable_inbox_fallback'] ?? null, 'disable_inbox_fallback'),
             tiktok_cover_image: self::mediaInputOrNull($data['tiktok_cover_image'] ?? null),
             tiktok_cover_image_url: self::stringOrNull($data['tiktok_cover_image_url'] ?? null),
-            tiktok_is_ads_only: self::boolOrNull($data['tiktok_is_ads_only'] ?? null),
+            tiktok_is_ads_only: self::requestBool($data['tiktok_is_ads_only'] ?? null, 'tiktok_is_ads_only'),
             tiktok_location_id: self::stringOrNull($data['tiktok_location_id'] ?? null),
             tiktok_location_name: self::stringOrNull($data['tiktok_location_name'] ?? null),
             tiktok_music_id: self::stringOrNull($data['tiktok_music_id'] ?? null),
@@ -229,12 +229,12 @@ final readonly class PlatformOptions
             tiktok_music_volume: self::intOrNull($data['tiktok_music_volume'] ?? null),
             tiktok_original_sound_volume: self::intOrNull($data['tiktok_original_sound_volume'] ?? null),
             tiktok_tto_invite_link: self::stringOrNull($data['tiktok_tto_invite_link'] ?? null),
-            media_type: self::stringOrNull($data['media_type'] ?? null),
+            media_type: self::requestEnum($data['media_type'] ?? null, 'media_type', InstagramMediaType::class),
             collaborators: self::stringOrNull($data['collaborators'] ?? null),
             user_tags: self::stringOrNull($data['user_tags'] ?? null),
             location_id: self::stringOrNull($data['location_id'] ?? null),
-            share_mode: self::stringOrNull($data['share_mode'] ?? null),
-            share_to_feed: self::boolOrNull($data['share_to_feed'] ?? null),
+            share_mode: self::requestEnum($data['share_mode'] ?? null, 'share_mode', InstagramShareMode::class),
+            share_to_feed: self::requestBool($data['share_to_feed'] ?? null, 'share_to_feed'),
             cover_url: self::stringOrNull($data['cover_url'] ?? null),
             cover_image: self::mediaInputOrNull($data['cover_image'] ?? null),
             audio_name: self::stringOrNull($data['audio_name'] ?? null),
@@ -242,28 +242,28 @@ final readonly class PlatformOptions
             instagram_alt_text: self::stringListOrStringOrNull($data['instagram_alt_text'] ?? null),
             tags: self::stringListFrom($data['tags'] ?? []),
             categoryId: self::stringOrNull($data['categoryId'] ?? null),
-            privacyStatus: self::stringOrNull($data['privacyStatus'] ?? null),
-            embeddable: self::boolOrNull($data['embeddable'] ?? null),
-            license: self::stringOrNull($data['license'] ?? null),
-            publicStatsViewable: self::boolOrNull($data['publicStatsViewable'] ?? null),
+            privacyStatus: self::requestEnum($data['privacyStatus'] ?? null, 'privacyStatus', YouTubePrivacyStatus::class),
+            embeddable: self::requestBool($data['embeddable'] ?? null, 'embeddable'),
+            license: self::requestEnum($data['license'] ?? null, 'license', YouTubeLicense::class),
+            publicStatsViewable: self::requestBool($data['publicStatsViewable'] ?? null, 'publicStatsViewable'),
             thumbnail: self::mediaInputOrNull($data['thumbnail'] ?? null),
             thumbnail_url: self::stringOrNull($data['thumbnail_url'] ?? null),
-            selfDeclaredMadeForKids: self::boolOrNull($data['selfDeclaredMadeForKids'] ?? null),
-            containsSyntheticMedia: self::boolOrNull($data['containsSyntheticMedia'] ?? null),
+            selfDeclaredMadeForKids: self::requestBool($data['selfDeclaredMadeForKids'] ?? null, 'selfDeclaredMadeForKids'),
+            containsSyntheticMedia: self::requestBool($data['containsSyntheticMedia'] ?? null, 'containsSyntheticMedia'),
             defaultLanguage: self::stringOrNull($data['defaultLanguage'] ?? null),
             defaultAudioLanguage: self::stringOrNull($data['defaultAudioLanguage'] ?? null),
             allowedCountries: self::stringOrNull($data['allowedCountries'] ?? null),
             blockedCountries: self::stringOrNull($data['blockedCountries'] ?? null),
-            hasPaidProductPlacement: self::boolOrNull($data['hasPaidProductPlacement'] ?? null),
+            hasPaidProductPlacement: self::requestBool($data['hasPaidProductPlacement'] ?? null, 'hasPaidProductPlacement'),
             recordingDate: self::stringOrNull($data['recordingDate'] ?? null),
             youtube_playlist_id: self::stringOrNull($data['youtube_playlist_id'] ?? null),
             youtube_subtitles: self::youtubeSubtitlesFrom($data['youtube_subtitles'] ?? []),
-            youtube_notify_subscribers: self::boolOrNull($data['youtube_notify_subscribers'] ?? null),
+            youtube_notify_subscribers: self::requestBool($data['youtube_notify_subscribers'] ?? null, 'youtube_notify_subscribers'),
             youtube_publish_at: self::stringOrNull($data['youtube_publish_at'] ?? null),
-            visibility: self::stringOrNull($data['visibility'] ?? null),
+            visibility: self::requestEnum($data['visibility'] ?? null, 'visibility', LinkedInVisibility::class),
             target_linkedin_page_id: self::stringOrNull($data['target_linkedin_page_id'] ?? null),
             linkedin_link_url: self::stringOrNull($data['linkedin_link_url'] ?? null),
-            linkedin_disable_reshare: self::boolOrNull($data['linkedin_disable_reshare'] ?? null),
+            linkedin_disable_reshare: self::requestBool($data['linkedin_disable_reshare'] ?? null, 'linkedin_disable_reshare'),
             linkedin_alt_text: self::stringListOrStringOrNull($data['linkedin_alt_text'] ?? null),
             linkedin_subtitles: self::mediaInputOrNull($data['linkedin_subtitles'] ?? null),
             linkedin_subtitles_url: self::stringOrNull($data['linkedin_subtitles_url'] ?? null),
@@ -275,30 +275,30 @@ final readonly class PlatformOptions
             linkedin_poll_options: self::stringListFrom($data['linkedin_poll_options'] ?? []),
             linkedin_poll_duration: self::linkedinPollDurationFrom($data['linkedin_poll_duration'] ?? null),
             facebook_page_id: self::stringOrNull($data['facebook_page_id'] ?? null),
-            video_state: self::stringOrNull($data['video_state'] ?? null),
-            facebook_media_type: self::stringOrNull($data['facebook_media_type'] ?? null),
+            video_state: self::requestEnum($data['video_state'] ?? null, 'video_state', FacebookVideoState::class),
+            facebook_media_type: self::requestEnum($data['facebook_media_type'] ?? null, 'facebook_media_type', FacebookMediaType::class),
             facebook_link_url: self::stringOrNull($data['facebook_link_url'] ?? null),
             facebook_collaborators: self::stringListOrStringOrNull($data['facebook_collaborators'] ?? null),
-            facebook_is_ai_generated: self::boolOrNull($data['facebook_is_ai_generated'] ?? null),
-            facebook_unpublished_content_type: self::stringOrNull($data['facebook_unpublished_content_type'] ?? null),
-            facebook_no_story: self::boolOrNull($data['facebook_no_story'] ?? null),
-            facebook_secret: self::boolOrNull($data['facebook_secret'] ?? null),
+            facebook_is_ai_generated: self::requestBool($data['facebook_is_ai_generated'] ?? null, 'facebook_is_ai_generated'),
+            facebook_unpublished_content_type: self::requestEnum($data['facebook_unpublished_content_type'] ?? null, 'facebook_unpublished_content_type', FacebookUnpublishedContentType::class),
+            facebook_no_story: self::requestBool($data['facebook_no_story'] ?? null, 'facebook_no_story'),
+            facebook_secret: self::requestBool($data['facebook_secret'] ?? null, 'facebook_secret'),
             facebook_alt_text: self::stringListOrStringOrNull($data['facebook_alt_text'] ?? null),
             facebook_place_id: self::stringOrNull($data['facebook_place_id'] ?? null),
             facebook_targeting: self::arrayOrStringOrNull($data['facebook_targeting'] ?? null),
             facebook_feed_targeting: self::arrayOrStringOrNull($data['facebook_feed_targeting'] ?? null),
             facebook_call_to_action: self::arrayOrStringOrNull($data['facebook_call_to_action'] ?? null),
             facebook_child_attachments: self::arrayListOrStringOrNull($data['facebook_child_attachments'] ?? null),
-            facebook_multi_share_end_card: self::boolOrNull($data['facebook_multi_share_end_card'] ?? null),
-            reply_settings: self::stringOrNull($data['reply_settings'] ?? null),
-            nullcast: self::boolOrNull($data['nullcast'] ?? null),
+            facebook_multi_share_end_card: self::requestBool($data['facebook_multi_share_end_card'] ?? null, 'facebook_multi_share_end_card'),
+            reply_settings: self::requestEnum($data['reply_settings'] ?? null, 'reply_settings', XReplySettings::class),
+            nullcast: self::requestBool($data['nullcast'] ?? null, 'nullcast'),
             quote_tweet_id: self::stringOrNull($data['quote_tweet_id'] ?? null),
             geo_place_id: self::stringOrNull($data['geo_place_id'] ?? null),
-            for_super_followers_only: self::boolOrNull($data['for_super_followers_only'] ?? null),
+            for_super_followers_only: self::requestBool($data['for_super_followers_only'] ?? null, 'for_super_followers_only'),
             community_id: self::stringOrNull($data['community_id'] ?? null),
-            share_with_followers: self::boolOrNull($data['share_with_followers'] ?? null),
+            share_with_followers: self::requestBool($data['share_with_followers'] ?? null, 'share_with_followers'),
             direct_message_deep_link: self::stringOrNull($data['direct_message_deep_link'] ?? null),
-            x_long_text_as_post: self::boolOrNull($data['x_long_text_as_post'] ?? null),
+            x_long_text_as_post: self::requestBool($data['x_long_text_as_post'] ?? null, 'x_long_text_as_post'),
             tagged_user_ids: self::stringListFrom($data['tagged_user_ids'] ?? []),
             reply_to_id: self::stringOrNull($data['reply_to_id'] ?? null),
             exclude_reply_user_ids: self::stringListFrom($data['exclude_reply_user_ids'] ?? []),
@@ -306,20 +306,20 @@ final readonly class PlatformOptions
             card_uri: self::stringOrNull($data['card_uri'] ?? null),
             poll_options: self::stringListFrom($data['poll_options'] ?? []),
             poll_duration: self::intStringOrNull($data['poll_duration'] ?? null),
-            poll_reply_settings: self::stringOrNull($data['poll_reply_settings'] ?? null),
-            made_with_ai: self::boolOrNull($data['made_with_ai'] ?? null),
+            poll_reply_settings: self::requestEnum($data['poll_reply_settings'] ?? null, 'poll_reply_settings', XReplySettings::class),
+            made_with_ai: self::requestBool($data['made_with_ai'] ?? null, 'made_with_ai'),
             x_alt_text: self::stringListOrStringOrNull($data['x_alt_text'] ?? null),
             x_subtitles: self::stringOrNull($data['x_subtitles'] ?? null),
             x_subtitles_url: self::stringOrNull($data['x_subtitles_url'] ?? null),
             x_subtitles_language: self::stringOrNull($data['x_subtitles_language'] ?? null),
             x_subtitles_name: self::stringOrNull($data['x_subtitles_name'] ?? null),
-            x_paid_partnership: self::boolOrNull($data['x_paid_partnership'] ?? null),
+            x_paid_partnership: self::requestBool($data['x_paid_partnership'] ?? null, 'x_paid_partnership'),
             x_article_title: self::stringOrNull($data['x_article_title'] ?? null),
             x_article_body: self::stringOrNull($data['x_article_body'] ?? null),
             x_article_content_state: self::stringOrNull($data['x_article_content_state'] ?? null),
-            x_article_draft: self::boolOrNull($data['x_article_draft'] ?? null),
+            x_article_draft: self::requestBool($data['x_article_draft'] ?? null, 'x_article_draft'),
             x_article_cover_media: self::articleCoverMediaOrNull($data['x_article_cover_media'] ?? null),
-            threads_long_text_as_post: self::boolOrNull($data['threads_long_text_as_post'] ?? null),
+            threads_long_text_as_post: self::requestBool($data['threads_long_text_as_post'] ?? null, 'threads_long_text_as_post'),
             threads_thread_media_layout: self::stringOrNull($data['threads_thread_media_layout'] ?? null),
             threads_topic_tag: self::stringOrNull($data['threads_topic_tag'] ?? null),
             threads_alt_text: self::stringListOrStringOrNull($data['threads_alt_text'] ?? null),
@@ -328,12 +328,12 @@ final readonly class PlatformOptions
             threads_quote_post_id: self::stringOrNull($data['threads_quote_post_id'] ?? null),
             threads_link_attachment: self::stringOrNull($data['threads_link_attachment'] ?? null),
             threads_poll_options: self::stringListFrom($data['threads_poll_options'] ?? []),
-            threads_auto_publish_text: self::boolOrNull($data['threads_auto_publish_text'] ?? null),
+            threads_auto_publish_text: self::requestBool($data['threads_auto_publish_text'] ?? null, 'threads_auto_publish_text'),
             telegram_parse_mode: self::stringOrNull($data['telegram_parse_mode'] ?? null),
-            telegram_has_spoiler: self::boolOrNull($data['telegram_has_spoiler'] ?? null),
-            telegram_as_document: self::boolOrNull($data['telegram_as_document'] ?? null),
-            telegram_disable_notification: self::boolOrNull($data['telegram_disable_notification'] ?? null),
-            telegram_protect_content: self::boolOrNull($data['telegram_protect_content'] ?? null),
+            telegram_has_spoiler: self::requestBool($data['telegram_has_spoiler'] ?? null, 'telegram_has_spoiler'),
+            telegram_as_document: self::requestBool($data['telegram_as_document'] ?? null, 'telegram_as_document'),
+            telegram_disable_notification: self::requestBool($data['telegram_disable_notification'] ?? null, 'telegram_disable_notification'),
+            telegram_protect_content: self::requestBool($data['telegram_protect_content'] ?? null, 'telegram_protect_content'),
         );
     }
 
@@ -395,7 +395,7 @@ final readonly class PlatformOptions
             'recordingDate' => $this->recordingDate,
             'youtube_playlist_id' => $this->youtube_playlist_id,
             'youtube_subtitles' => array_map(
-                static fn (YoutubeSubtitleData $subtitle): array => $subtitle->toArray(),
+                static fn (YouTubeSubtitleData $subtitle): array => $subtitle->toArray(),
                 $this->youtube_subtitles
             ),
             'youtube_notify_subscribers' => $this->youtube_notify_subscribers,
@@ -535,14 +535,6 @@ final readonly class PlatformOptions
             $this->validateMediaType($this->facebook_media_type, ['POSTS', 'STORIES'], 'Facebook photo');
         }
 
-        if ($this->hasPlatform($platforms, Platform::LinkedIn)) {
-            $this->validateLinkedinVisibility('photo uploads');
-        }
-    }
-
-    public function validateForDocument(): void
-    {
-        $this->validateLinkedinVisibility('document uploads');
     }
 
     /**
@@ -619,7 +611,7 @@ final readonly class PlatformOptions
         }
 
         if ($this->hasPlatform($platforms, Platform::LinkedIn)) {
-            $this->validateLinkedinPoll($link_url);
+            $this->validateLinkedInPoll($link_url);
         }
 
         if ($this->hasPlatform($platforms, Platform::Facebook)) {
@@ -637,16 +629,16 @@ final readonly class PlatformOptions
     public function addForVideo(MultipartPayload $payload, array $platforms): MultipartPayload
     {
         if ($this->hasPlatform($platforms, Platform::TikTok)) {
-            $this->addTiktok($payload, true);
+            $this->addTikTok($payload, true);
         }
         if ($this->hasPlatform($platforms, Platform::Instagram)) {
             $this->addInstagram($payload, true);
         }
         if ($this->hasPlatform($platforms, Platform::YouTube)) {
-            $this->addYoutube($payload);
+            $this->addYouTube($payload);
         }
         if ($this->hasPlatform($platforms, Platform::LinkedIn)) {
-            $this->addLinkedin($payload, false, null, true);
+            $this->addLinkedIn($payload, false, null, true);
         }
         if ($this->hasPlatform($platforms, Platform::Facebook)) {
             $this->addFacebook($payload, true, false);
@@ -669,13 +661,13 @@ final readonly class PlatformOptions
     public function addForPhotos(MultipartPayload $payload, array $platforms): MultipartPayload
     {
         if ($this->hasPlatform($platforms, Platform::TikTok)) {
-            $this->addTiktok($payload, false);
+            $this->addTikTok($payload, false);
         }
         if ($this->hasPlatform($platforms, Platform::Instagram)) {
             $this->addInstagram($payload, false);
         }
         if ($this->hasPlatform($platforms, Platform::LinkedIn)) {
-            $this->addLinkedin($payload, false);
+            $this->addLinkedIn($payload, false);
         }
         if ($this->hasPlatform($platforms, Platform::Facebook)) {
             $this->addFacebook($payload, false, false);
@@ -701,7 +693,7 @@ final readonly class PlatformOptions
         ?string $link_url = null
     ): MultipartPayload {
         if ($this->hasPlatform($platforms, Platform::LinkedIn)) {
-            $this->addLinkedin($payload, true, $link_url);
+            $this->addLinkedIn($payload, true, $link_url);
         }
         if ($this->hasPlatform($platforms, Platform::Facebook)) {
             $this->addFacebook($payload, false, true);
@@ -720,19 +712,19 @@ final readonly class PlatformOptions
 
     public function addForDocument(MultipartPayload $payload): MultipartPayload
     {
-        return $this->addLinkedin($payload, false);
+        return $this->addLinkedIn($payload, false);
     }
 
     /**
-     * @return list<YoutubeSubtitleData>
+     * @return list<YouTubeSubtitleData>
      */
     private static function youtubeSubtitlesFrom(mixed $value): array
     {
         return array_values(array_filter(
             array_map(
-                static fn (mixed $subtitle): ?YoutubeSubtitleData => match (true) {
-                    $subtitle instanceof YoutubeSubtitleData => $subtitle,
-                    is_array($subtitle) => YoutubeSubtitleData::fromArray($subtitle),
+                static fn (mixed $subtitle): ?YouTubeSubtitleData => match (true) {
+                    $subtitle instanceof YouTubeSubtitleData => $subtitle,
+                    is_array($subtitle) => YouTubeSubtitleData::fromArray($subtitle),
                     default => null,
                 },
                 self::listFrom($value)
@@ -773,9 +765,9 @@ final readonly class PlatformOptions
         return is_string($value) || is_object($value) || is_int($value) ? $value : null;
     }
 
-    private static function linkedinPollDurationFrom(mixed $value): LinkedinPollDuration|int|string|null
+    private static function linkedinPollDurationFrom(mixed $value): LinkedInPollDuration|int|string|null
     {
-        if ($value instanceof LinkedinPollDuration || is_int($value)) {
+        if ($value instanceof LinkedInPollDuration || is_int($value)) {
             return $value;
         }
 
@@ -789,7 +781,7 @@ final readonly class PlatformOptions
             return null;
         }
 
-        $enum = LinkedinPollDuration::tryFrom(strtoupper($value));
+        $enum = LinkedInPollDuration::tryFrom(strtoupper($value));
 
         if ($enum !== null) {
             return $enum;
@@ -975,21 +967,6 @@ final readonly class PlatformOptions
         }
     }
 
-    private function validateLinkedinVisibility(string $uploadType): void
-    {
-        $visibility = self::enumValue($this->visibility);
-
-        if (
-            $visibility !== null
-            && trim((string) $visibility) !== ''
-            && LinkedinVisibility::tryFrom((string) $visibility) === null
-        ) {
-            throw new InvalidArgumentException(
-                "visibility must be one of PUBLIC, CONNECTIONS, LOGGED_IN, or CONTAINER for LinkedIn {$uploadType}."
-            );
-        }
-    }
-
     /**
      * @param  list<string>  $allowed
      */
@@ -1006,7 +983,7 @@ final readonly class PlatformOptions
         return $value !== null && trim($value) !== '';
     }
 
-    private function validateLinkedinPoll(?string $link_url): void
+    private function validateLinkedInPoll(?string $link_url): void
     {
         $duration = self::enumValue($this->linkedin_poll_duration);
 
@@ -1067,7 +1044,7 @@ final readonly class PlatformOptions
         }
     }
 
-    private function addTiktok(MultipartPayload $p, bool $is_video): MultipartPayload
+    private function addTikTok(MultipartPayload $p, bool $is_video): MultipartPayload
     {
         $p->field('disable_comment', $this->disable_comment)
             ->field('brand_content_toggle', $this->brand_content_toggle)
@@ -1111,7 +1088,7 @@ final readonly class PlatformOptions
         return $p;
     }
 
-    private function addYoutube(MultipartPayload $p): MultipartPayload
+    private function addYouTube(MultipartPayload $p): MultipartPayload
     {
         $p->field('tags[]', $this->tags)
             ->field('categoryId', $this->categoryId)
@@ -1141,7 +1118,7 @@ final readonly class PlatformOptions
         return $p;
     }
 
-    private function addLinkedin(
+    private function addLinkedIn(
         MultipartPayload $p,
         bool $is_text,
         ?string $link_url = null,

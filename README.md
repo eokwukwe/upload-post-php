@@ -90,6 +90,7 @@ $common = new CommonUploadData(
     title: 'Uploaded from PHP',
     external_id: 'post_123',
     is_ai_generated: true,
+    paid_partnership: false,
 );
 ```
 
@@ -148,7 +149,7 @@ $response = $client->uploadText(new UploadTextData(
     link_url: 'https://example.com',
     options: new PlatformOptions(
         x_long_text_as_post: true,
-        visibility: 'PUBLIC',
+        visibility: \Softgeng\UploadPost\Enums\LinkedInVisibility::Public,
     ),
 ));
 ```
@@ -181,8 +182,8 @@ use Softgeng\UploadPost\Data\PlatformOptions;
 use Softgeng\UploadPost\Data\UploadPhotosData;
 use Softgeng\UploadPost\Enums\FacebookMediaType;
 use Softgeng\UploadPost\Enums\Platform;
-use Softgeng\UploadPost\Enums\TiktokPostMode;
-use Softgeng\UploadPost\Enums\TiktokPrivacyLevel;
+use Softgeng\UploadPost\Enums\TikTokPostMode;
+use Softgeng\UploadPost\Enums\TikTokPrivacyLevel;
 
 $response = $client->uploadPhotos(new UploadPhotosData(
     photos: [__DIR__ . '/photo.jpg'],
@@ -192,20 +193,20 @@ $response = $client->uploadPhotos(new UploadPhotosData(
         title: 'Photo post',
     ),
     options: new PlatformOptions(
-        privacy_level: TiktokPrivacyLevel::PublicToEveryone,
-        post_mode: TiktokPostMode::DirectPost,
+        privacy_level: TikTokPrivacyLevel::PublicToEveryone,
+        post_mode: TikTokPostMode::DirectPost,
         facebook_media_type: FacebookMediaType::Posts,
     ),
 ));
 ```
 
-YouTube subtitles are supported on video uploads. Every track requires a BCP-47 language code and a local or uploaded subtitle file; subtitle URLs are not accepted by `YoutubeSubtitleData` because the API documents subtitle inputs as multipart files.
+YouTube subtitles are supported on video uploads. Every track requires a BCP-47 language code and a local or uploaded subtitle file; subtitle URLs are not accepted by `YouTubeSubtitleData` because the API documents subtitle inputs as multipart files.
 
 ```php
 use Softgeng\UploadPost\Data\CommonUploadData;
 use Softgeng\UploadPost\Data\PlatformOptions;
 use Softgeng\UploadPost\Data\UploadVideoData;
-use Softgeng\UploadPost\Data\YoutubeSubtitleData;
+use Softgeng\UploadPost\Data\YouTubeSubtitleData;
 use Softgeng\UploadPost\Enums\Platform;
 
 $response = $client->uploadVideo(new UploadVideoData(
@@ -217,7 +218,7 @@ $response = $client->uploadVideo(new UploadVideoData(
     ),
     options: new PlatformOptions(
         youtube_subtitles: [
-            new YoutubeSubtitleData(
+            new YouTubeSubtitleData(
                 language: 'en',
                 file: __DIR__ . '/subtitles-en.srt',
                 name: 'English',
@@ -241,14 +242,14 @@ $response = $client->uploadDocument(new UploadDocumentData(
     first_comment: 'Questions are welcome below.',
     linkedin_first_comment: 'Download the supporting resources from our website.',
     options: new PlatformOptions(
-        visibility: 'PUBLIC',
+        visibility: \Softgeng\UploadPost\Enums\LinkedInVisibility::Public,
     ),
 ));
 ```
 
 The `video` input and every item in the `photos` array accept local file path strings, `SplFileInfo`, Laravel/Symfony uploaded file objects, or public `http(s)` URLs. Document uploads accept the same inputs.
 
-File-only inputs—`YoutubeSubtitleData::$file`, Instagram's `cover_image`, TikTok's `tiktok_cover_image` and LinkedIn's `linkedin_subtitles`—accept local file path strings, `SplFileInfo`, and Laravel/Symfony uploaded file objects, but not URLs. For URL variants, use `cover_url`, `tiktok_cover_image_url`, or `linkedin_subtitles_url` respectively.
+File-only inputs—`YouTubeSubtitleData::$file`, Instagram's `cover_image`, TikTok's `tiktok_cover_image` and LinkedIn's `linkedin_subtitles`—accept local file path strings, `SplFileInfo`, and Laravel/Symfony uploaded file objects, but not URLs. For URL variants, use `cover_url`, `tiktok_cover_image_url`, or `linkedin_subtitles_url` respectively.
 
 Platform-specific fields are only included when their platform is selected in `CommonUploadData::$platforms`. They are also filtered by upload type so options can be safely reused:
 
@@ -428,7 +429,7 @@ Current response types:
 | `getQueuePreview()` | `QueuePreviewResponse` | `success`, `timezone`, `max_posts_per_slot`, `slots`, `next_available`; each slot exposes `scheduled_posts` and the legacy `scheduled_post` when present |
 | `markQueueSlotFull()`, `unmarkQueueSlotFull()` | `QueueSlotFullResponse` | `success`, `message`, `full_slots` |
 | `getNextAvailableSlot()` | `QueueNextSlotResponse` | `success`, `next_slot`, `message` |
-| `cancelScheduled()`, `deleteUser()`, `createComment()`, `deleteComment()`, `actOnComment()`, `selectFacebookPage()`, `clearFacebookPage()`, `selectLinkedinPage()`, `clearLinkedinPage()` | `ActionResponse` | `success`, `message`, `credits_refunded`, `recipient_id`, `message_id`, `id`, `platform`, `action`, `comment_id`, `facebook_page_id`, `facebook_page_name`, `linkedin_page_id`, `linkedin_page_name`, `result` |
+| `cancelScheduled()`, `deleteUser()`, `createComment()`, `deleteComment()`, `actOnComment()`, `selectFacebookPage()`, `clearFacebookPage()`, `selectLinkedInPage()`, `clearLinkedInPage()` | `ActionResponse` | `success`, `message`, `credits_refunded`, `recipient_id`, `message_id`, `id`, `platform`, `action`, `comment_id`, `facebook_page_id`, `facebook_page_name`, `linkedin_page_id`, `linkedin_page_name`, `result` |
 | `listUsers()` | `UserProfilesResponse` | `success`, `profiles`, `limit`, `plan` |
 | `getUser()`, `createUser()`, `validateJwt()` | `UserResponse` | `success`, `username`, `profile` |
 | `generateJwt()` | `JwtResponse` | `success`, `jwt`, `url`, `access_url`, `duration` |
@@ -437,9 +438,9 @@ Current response types:
 | `getPostComments()` | `CommentsResponse` | `success`, `comments`, `pagination` |
 | `getFacebookPages()` | `FacebookPagesResponse` | `success`, `pages` |
 | `getFacebookPage()` | `FacebookPagesResponse` | `success`, `pages`, `selected_page_id`, `selected_page_name` |
-| `getLinkedinPages()` | `LinkedinPagesResponse` | `success`, `pages` |
-| `getLinkedinPage()` | `LinkedinPagesResponse` | `success`, `pages`, `selected_page_id`, `selected_page_name` |
-| `setYoutubeThumbnail()` | `YoutubeThumbnailResponse` | `success`, `video_id`, dimensions, and thumbnail variants |
+| `getLinkedInPages()` | `LinkedInPagesResponse` | `success`, `pages` |
+| `getLinkedInPage()` | `LinkedInPagesResponse` | `success`, `pages`, `selected_page_id`, `selected_page_name` |
+| `setYouTubeThumbnail()` | `YouTubeThumbnailResponse` | `success`, `video_id`, dimensions, and thumbnail variants |
 
 `GenericResponse` remains available for custom/raw integrations. Analytics, platform metrics, and total impressions expose dedicated response DTOs while retaining `raw` access through `get()` and `toArray()`.
 

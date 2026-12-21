@@ -28,7 +28,7 @@ use Softgeng\UploadPost\Data\Responses\FacebookPagesResponse;
 use Softgeng\UploadPost\Data\Responses\HistoryResponse;
 use Softgeng\UploadPost\Data\Responses\InstagramPublishingLimitResponse;
 use Softgeng\UploadPost\Data\Responses\JwtResponse;
-use Softgeng\UploadPost\Data\Responses\LinkedinPagesResponse;
+use Softgeng\UploadPost\Data\Responses\LinkedInPagesResponse;
 use Softgeng\UploadPost\Data\Responses\MediaResponse;
 use Softgeng\UploadPost\Data\Responses\NotificationConfigResponse;
 use Softgeng\UploadPost\Data\Responses\PlatformMetricsResponse;
@@ -49,7 +49,7 @@ use Softgeng\UploadPost\Data\Responses\UploadResponse;
 use Softgeng\UploadPost\Data\Responses\UserPreferencesResponse;
 use Softgeng\UploadPost\Data\Responses\UserProfilesResponse;
 use Softgeng\UploadPost\Data\Responses\UserResponse;
-use Softgeng\UploadPost\Data\Responses\YoutubeThumbnailResponse;
+use Softgeng\UploadPost\Data\Responses\YouTubeThumbnailResponse;
 use Softgeng\UploadPost\Data\ScheduledPostsQueryData;
 use Softgeng\UploadPost\Data\UploadDocumentData;
 use Softgeng\UploadPost\Data\UploadPhotosData;
@@ -623,23 +623,23 @@ final readonly class UploadPostClient
         );
     }
 
-    public function getLinkedinPages(?string $profile = null): LinkedinPagesResponse
+    public function getLinkedInPages(?string $profile = null): LinkedInPagesResponse
     {
-        return LinkedinPagesResponse::fromArray(
+        return LinkedInPagesResponse::fromArray(
             $this->get('/uploadposts/linkedin/pages', $this->clean(['profile' => $profile]))
         );
     }
 
-    public function getLinkedinPage(string $profileUsername): LinkedinPagesResponse
+    public function getLinkedInPage(string $profileUsername): LinkedInPagesResponse
     {
         $this->requireNonBlank($profileUsername, 'profileUsername');
 
-        return LinkedinPagesResponse::fromArray(
+        return LinkedInPagesResponse::fromArray(
             $this->get('/uploadposts/users/linkedin-page', $this->clean(['profile_username' => $profileUsername]))
         );
     }
 
-    public function selectLinkedinPage(string $pageId, string $profileUsername): ActionResponse
+    public function selectLinkedInPage(string $pageId, string $profileUsername): ActionResponse
     {
         if (trim($pageId) === '' || trim($profileUsername) === '') {
             throw new InvalidArgumentException('pageId and profileUsername are required.');
@@ -653,7 +653,7 @@ final readonly class UploadPostClient
         );
     }
 
-    public function clearLinkedinPage(string $profileUsername): ActionResponse
+    public function clearLinkedInPage(string $profileUsername): ActionResponse
     {
         $this->requireNonBlank($profileUsername, 'profileUsername');
 
@@ -662,12 +662,12 @@ final readonly class UploadPostClient
         );
     }
 
-    public function setYoutubeThumbnail(
+    public function setYouTubeThumbnail(
         string $user,
         string $videoId,
         string|object|null $thumbnail = null,
         ?string $thumbnailUrl = null,
-    ): YoutubeThumbnailResponse {
+    ): YouTubeThumbnailResponse {
         $this->requireNonBlank($user, 'user');
         $this->requireNonBlank($videoId, 'videoId');
 
@@ -690,12 +690,12 @@ final readonly class UploadPostClient
             $payload = new MultipartPayload;
             $payload->field('user', $user)->field('video_id', $videoId)->media('thumbnail', $media);
 
-            return YoutubeThumbnailResponse::fromArray(
+            return YouTubeThumbnailResponse::fromArray(
                 $this->multipart('/uploadposts/youtube/thumbnail', $payload->all())
             );
         }
 
-        return YoutubeThumbnailResponse::fromArray($this->post('/uploadposts/youtube/thumbnail', [
+        return YouTubeThumbnailResponse::fromArray($this->post('/uploadposts/youtube/thumbnail', [
             'user' => $user,
             'video_id' => $videoId,
             'thumbnail_url' => $thumbnailUrl,

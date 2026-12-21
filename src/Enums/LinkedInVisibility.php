@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace Softgeng\UploadPost\Enums;
 
-enum LinkedinVisibility: string
+enum LinkedInVisibility: string
 {
     case Public = 'PUBLIC';
     case Connections = 'CONNECTIONS';
