@@ -309,4 +309,20 @@ trait InteractsWithData
     {
         return is_array($value) ? self::stringListFrom($value) : self::stringOrNull($value);
     }
+
+    /**
+     * @param  list<string>  $allowed
+     */
+    protected function validateMediaType(mixed $value, array $allowed, string $upload): void
+    {
+        $value = self::enumValue($value);
+        if ($value !== null && ! in_array($value, $allowed, true)) {
+            throw new InvalidArgumentException("Invalid media type for {$upload} uploads.");
+        }
+    }
+
+    protected function hasText(?string $value): bool
+    {
+        return $value !== null && trim($value) !== '';
+    }
 }

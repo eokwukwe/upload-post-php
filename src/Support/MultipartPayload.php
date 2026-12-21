@@ -34,6 +34,16 @@ final class MultipartPayload
         return $this;
     }
 
+    /** @param array<array-key, mixed>|string|null $value */
+    public function json(string $name, array|string|null $value): self
+    {
+        if ($value === []) {
+            return $this;
+        }
+
+        return $this->field($name, is_array($value) ? json_encode($value, JSON_THROW_ON_ERROR) : $value);
+    }
+
     public function media(string $name, Media $media): self
     {
         $this->parts[] = $media->toMultipartPart($name);

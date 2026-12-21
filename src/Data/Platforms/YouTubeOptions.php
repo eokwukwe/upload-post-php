@@ -4,10 +4,12 @@ declare(strict_types=1);
 
 namespace Softgeng\UploadPost\Data\Platforms;
 
+use InvalidArgumentException;
 use Softgeng\UploadPost\Data\Concerns\InteractsWithData;
 use Softgeng\UploadPost\Data\YouTubeSubtitleData;
 use Softgeng\UploadPost\Enums\YouTubeLicense;
 use Softgeng\UploadPost\Enums\YouTubePrivacyStatus;
+use Softgeng\UploadPost\Support\MultipartPayload;
 
 final readonly class YouTubeOptions
 {
@@ -105,6 +107,41 @@ final readonly class YouTubeOptions
             'youtube_description' => $this->youtube_description,
             'youtube_first_comment' => $this->youtube_first_comment,
         ]);
+    }
+
+    public function validateForVideo(): void
+    {
+        if ($this->hasText($this->allowedCountries) && $this->hasText($this->blockedCountries)) {
+            throw new InvalidArgumentException('allowedCountries and blockedCountries cannot be used together.');
+        }
+    }
+
+    public function addTo(MultipartPayload $payload): void
+    {
+        $payload->field('tags[]', $this->tags)
+            ->field('categoryId', $this->categoryId)
+            ->field('privacyStatus', $this->privacyStatus)
+            ->field('embeddable', $this->embeddable)
+            ->field('license', $this->license)
+            ->field('publicStatsViewable', $this->publicStatsViewable)
+            ->field('selfDeclaredMadeForKids', $this->selfDeclaredMadeForKids)
+            ->field('containsSyntheticMedia', $this->containsSyntheticMedia)
+            ->field('defaultLanguage', $this->defaultLanguage)
+            ->field('defaultAudioLanguage', $this->defaultAudioLanguage)
+            ->field('allowedCountries', $this->allowedCountries)
+            ->field('blockedCountries', $this->blockedCountries)
+            ->field('hasPaidProductPlacement', $this->hasPaidProductPlacement)
+            ->field('recordingDate', $this->recordingDate)
+            ->field('youtube_playlist_id', $this->youtube_playlist_id);
+
+        foreach ($this->youtube_subtitles as $idx => $subtitle) {
+            $subtitle->addTo($payload, (int) $idx);
+        }
+        $payload->field('youtube_title', $this->youtube_title);
+        $payload->field('youtube_description', $this->youtube_description);
+        $payload->field('youtube_first_comment', $this->youtube_first_comment);
+        $payload->field('youtube_notify_subscribers', $this->youtube_notify_subscribers);
+        $payload->field('youtube_publish_at', $this->youtube_publish_at);
     }
 
     /**

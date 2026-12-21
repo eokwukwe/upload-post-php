@@ -588,12 +588,11 @@ test('explicit platform options preserve documented list, JSON, and media encodi
     ))->toMultipart()->all();
 
     $photoContents = array_column($photoParts, 'contents', 'name');
-    $photoNames = array_column($photoParts, 'name');
-
     expect($photoContents['instagram_alt_text'])->toBe('["Instagram image"]')
         ->and($photoContents['facebook_targeting'])->toBe('{"countries":["NG"]}')
         ->and($photoContents['facebook_feed_targeting'])->toBe('{"interests":["technology"]}')
-        ->and($photoNames)->toContain('facebook_alt_text[]', 'threads_alt_text[]');
+        ->and($photoContents['facebook_alt_text'])->toBe('["Facebook image"]')
+        ->and($photoContents['threads_alt_text'])->toBe('["Threads image"]');
 
     $textParts = (new UploadTextData(
         common: new CommonUploadData(
@@ -750,6 +749,61 @@ test('Instagram retains Reel controls for a single video on the photos endpoint'
         'audio_name' => 'Original',
     ]);
 });
+
+test('Facebook targeting requires objects and excludes Stories', function (string $field): void {
+    $target = ['geo_locations' => ['countries' => ['GB']]];
+    $json = '{"geo_locations":{"countries":["GB"]}}';
+    expect(FacebookOptions::fromArray([$field => $json])->toArray())->toBe([$field => $target]);
+    foreach (['{', 'null', '[1]', false, ['GB']] as $invalid) {
+        expect(fn () => FacebookOptions::fromArray([$field => $invalid]))->toThrow(InvalidArgumentException::class, $field);
+    }
+    expect(fn () => new FacebookOptions(...['facebook_media_type' => FacebookMediaType::Stories, $field => $target]))
+        ->toThrow(InvalidArgumentException::class, $field);
+})->with(['facebook_targeting', 'facebook_feed_targeting']);
+
+test('Instagram rejects incompatible Reel controls', function (): void {
+    $trial = InstagramShareMode::TrialReelsShareToFollowersIfLiked;
+    expect(fn () => UploadPhotosData::fromArray([
+        'user' => 'profile', 'platforms' => ['instagram'], 'photos' => ['https://example.com/reel.mp4'],
+        'options' => ['instagram' => ['share_mode' => $trial->value]],
+    ]))->toThrow(InvalidArgumentException::class, 'share_mode');
+    expect(fn () => new InstagramOptions(media_type: InstagramMediaType::Stories, share_to_feed: false))
+        ->toThrow(InvalidArgumentException::class, 'share_to_feed');
+    expect(fn () => new InstagramOptions(media_type: InstagramMediaType::Stories, share_mode: $trial))
+        ->toThrow(InvalidArgumentException::class, 'share_mode');
+    expect(fn () => InstagramOptions::fromArray(['share_mode' => $trial->value, 'collaborators' => 'alice']))
+        ->toThrow(InvalidArgumentException::class, 'collaborators');
+    expect(fn () => InstagramOptions::fromArray(['share_mode' => 'TRIAL_REELS_DONT_SHARE_TO_FOLLOWERS', 'share_to_feed' => true]))
+        ->toThrow(InvalidArgumentException::class, 'share_to_feed');
+});
+
+test('Instagram recognizes a local MP4 without an extension', function (): void {
+    $path = tempnam(sys_get_temp_dir(), 'reel');
+    try {
+        file_put_contents($path, pack('N', 24).'ftypisom'.pack('N', 512).'isommp42');
+        $parts = UploadPhotosData::fromArray([
+            'user' => 'profile', 'platforms' => ['instagram'], 'photos' => [new SplFileInfo($path)],
+            'options' => ['instagram' => ['share_to_feed' => false]],
+        ])->toMultipart()->all();
+        expect(array_column($parts, 'contents', 'name')['share_to_feed'])->toBe('false');
+    } finally {
+        unset($parts);
+        unlink($path);
+    }
+})->skip(! function_exists('mime_content_type'), 'Requires fileinfo');
+
+test('Instagram scopes Reel controls to a single video', function (array $photos, bool $reel): void {
+    $parts = UploadPhotosData::fromArray([
+        'user' => 'profile', 'platforms' => ['instagram'], 'photos' => $photos,
+        'options' => ['instagram' => ['share_to_feed' => false, 'instagram_alt_text' => []]],
+    ])->toMultipart()->all();
+    expect(in_array('share_to_feed', array_column($parts, 'name'), true))->toBe($reel)
+        ->and(array_column($parts, 'name'))->not->toContain('instagram_alt_text');
+})->with([
+    [['https://example.com/reel.MOV?token=123'], true],
+    [['https://example.com/image.jpg?name=reel.mp4'], false],
+    [['https://example.com/reel.mp4', 'https://example.com/image.jpg'], false],
+]);
 
 test('linkedin document uploads support scheduling', function (): void {
     $scheduledDate = new DateTimeImmutable('+30 days', new DateTimeZone('UTC'));

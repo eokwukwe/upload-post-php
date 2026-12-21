@@ -37,6 +37,24 @@ it('posts text upload as multipart', function (): void {
     $http->assertSent(fn ($request): bool => $request->hasHeader('Authorization', 'Apikey test'));
 });
 
+it('keeps shared and per-image alt text distinct on the wire', function (): void {
+    $http = new HttpFactory;
+    $http->fake(['*' => $http->response(['success' => true])]);
+    $client = new UploadPostClient(new UploadPostConfig(apiKey: 'test'), $http);
+    $client->uploadPhotos(UploadPhotosData::fromArray([
+        'user' => 'profile', 'platforms' => ['threads', 'x'],
+        'photos' => ['https://example.com/a.jpg', 'https://example.com/b.jpg'],
+        'options' => ['threads' => ['threads_alt_text' => 'Shared'], 'x' => ['x_alt_text' => ['First', 'Second']]],
+    ]));
+
+    $body = $http->recorded()->first()[0]->body();
+    expect(substr_count($body, 'name="photos[]"'))->toBe(2)
+        ->and(substr_count($body, 'name="platform[]"'))->toBe(2)
+        ->and($body)->toMatch('/name="threads_alt_text"[^\r]*\r\n(?:[^\r]+\r\n)*\r\nShared\r\n/')
+        ->not->toContain('name="threads_alt_text[]"')
+        ->toContain('name="x_alt_text"', '["First","Second"]');
+});
+
 it('sends idempotency keys with the documented upload types', function (): void {
     $http = new HttpFactory;
     $http->fake([
@@ -70,6 +88,11 @@ it('sends idempotency keys with the documented upload types', function (): void 
         user: 'profile',
         title: 'Document',
     ));
+
+    foreach ($http->recorded() as [$request]) {
+        expect($request->header('Content-Type')[0])->toStartWith('multipart/form-data;')
+            ->and($request->body())->toContain('name="platform[]"', 'linkedin');
+    }
 
     $http->assertSent(fn ($request): bool => $request->url() === 'https://api.upload-post.com/api/upload'
         && $request->hasHeader('X-Idempotency-Key', 'idem-video'));

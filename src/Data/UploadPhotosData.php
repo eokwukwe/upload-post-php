@@ -80,7 +80,7 @@ final readonly class UploadPhotosData
             $payload->media('photos[]', Media::from($photo));
         }
         $this->common->addForPhotosTo($payload);
-        $this->options->addForPhotos($payload, $this->common->platforms);
+        $this->options->addForPhotos($payload, $this->common->platforms, $this->photos);
 
         return $payload;
     }

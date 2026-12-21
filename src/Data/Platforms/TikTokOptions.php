@@ -4,9 +4,13 @@ declare(strict_types=1);
 
 namespace Softgeng\UploadPost\Data\Platforms;
 
+use InvalidArgumentException;
 use Softgeng\UploadPost\Data\Concerns\InteractsWithData;
 use Softgeng\UploadPost\Enums\TikTokPostMode;
 use Softgeng\UploadPost\Enums\TikTokPrivacyLevel;
+use Softgeng\UploadPost\Enums\UploadType;
+use Softgeng\UploadPost\Support\Media;
+use Softgeng\UploadPost\Support\MultipartPayload;
 
 final readonly class TikTokOptions
 {
@@ -121,5 +125,62 @@ final readonly class TikTokOptions
             'tiktok_description' => $this->tiktok_description,
             'tiktok_first_comment' => $this->tiktok_first_comment,
         ]);
+    }
+
+    public function validateForVideo(): void
+    {
+        $this->validateLocation();
+        if (self::mediaIsUrl($this->tiktok_cover_image)) {
+            throw new InvalidArgumentException('URLs must use tiktok_cover_image_url instead of tiktok_cover_image.');
+        }
+    }
+
+    public function validateLocation(): void
+    {
+        if ($this->hasText($this->tiktok_location_id) && ! $this->hasText($this->tiktok_location_name)) {
+            throw new InvalidArgumentException('tiktok_location_name is required when tiktok_location_id is set.');
+        }
+    }
+
+    public function addTo(MultipartPayload $payload, UploadType $type): void
+    {
+        $payload->field('disable_comment', $this->disable_comment)
+            ->field('brand_content_toggle', $this->brand_content_toggle)
+            ->field('brand_organic_toggle', $this->brand_organic_toggle)
+            ->field('privacy_level', $this->privacy_level)
+            ->field('post_mode', $this->post_mode)
+            ->field('is_aigc', $this->is_aigc);
+
+        if ($type === UploadType::Video) {
+            $payload->field('disable_duet', $this->disable_duet)
+                ->field('disable_stitch', $this->disable_stitch)
+                ->field('cover_timestamp', $this->cover_timestamp);
+        } else {
+            $payload->field('auto_add_music', $this->auto_add_music)
+                ->field('photo_cover_index', $this->photo_cover_index);
+        }
+        $payload->field('tiktok_title', $this->tiktok_title);
+        $payload->field('tiktok_first_comment', $this->tiktok_first_comment);
+        $payload->field('disable_inbox_fallback', $this->disable_inbox_fallback);
+        $payload->field('tiktok_location_id', $this->tiktok_location_id);
+        $payload->field('tiktok_location_name', $this->tiktok_location_name);
+        $payload->field('tiktok_music_id', $this->tiktok_music_id);
+
+        if ($type === UploadType::Video) {
+            if ($this->tiktok_cover_image !== null) {
+                $payload->media('tiktok_cover_image', $this->tiktok_cover_image instanceof Media ? $this->tiktok_cover_image : Media::from($this->tiktok_cover_image));
+            }
+            $payload->field('tiktok_cover_image_url', $this->tiktok_cover_image_url);
+            $payload->field('tiktok_is_ads_only', $this->tiktok_is_ads_only);
+            $payload->field('tiktok_music_start', $this->tiktok_music_start);
+            $payload->field('tiktok_music_end', $this->tiktok_music_end);
+            $payload->field('tiktok_music_volume', $this->tiktok_music_volume);
+            $payload->field('tiktok_original_sound_volume', $this->tiktok_original_sound_volume);
+            $payload->field('tiktok_tto_invite_link', $this->tiktok_tto_invite_link);
+        }
+
+        if ($type === UploadType::Photos) {
+            $payload->field('tiktok_description', $this->tiktok_description);
+        }
     }
 }

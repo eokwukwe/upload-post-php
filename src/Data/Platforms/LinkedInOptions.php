@@ -4,9 +4,13 @@ declare(strict_types=1);
 
 namespace Softgeng\UploadPost\Data\Platforms;
 
+use InvalidArgumentException;
 use Softgeng\UploadPost\Data\Concerns\InteractsWithData;
 use Softgeng\UploadPost\Enums\LinkedInPollDuration;
 use Softgeng\UploadPost\Enums\LinkedInVisibility;
+use Softgeng\UploadPost\Enums\UploadType;
+use Softgeng\UploadPost\Support\Media;
+use Softgeng\UploadPost\Support\MultipartPayload;
 
 final readonly class LinkedInOptions
 {
@@ -88,6 +92,99 @@ final readonly class LinkedInOptions
             'linkedin_description' => $this->linkedin_description,
             'linkedin_first_comment' => $this->linkedin_first_comment,
         ]);
+    }
+
+    public function validateForVideo(): void
+    {
+        if (self::mediaIsUrl($this->linkedin_subtitles)) {
+            throw new InvalidArgumentException('URLs must use linkedin_subtitles_url instead of linkedin_subtitles.');
+        }
+    }
+
+    public function validateForText(?string $linkUrl): void
+    {
+        $duration = self::enumValue($this->linkedin_poll_duration);
+
+        if ($duration !== null) {
+            $durationValue = is_string($duration) ? strtoupper(trim($duration)) : (string) $duration;
+
+            if (! in_array($durationValue, ['ONE_DAY', 'THREE_DAYS', 'SEVEN_DAYS', 'FOURTEEN_DAYS', '1', '3', '7', '14'], true)) {
+                throw new InvalidArgumentException('linkedin_poll_duration must be one of ONE_DAY, THREE_DAYS, SEVEN_DAYS, FOURTEEN_DAYS, 1, 3, 7, or 14.');
+            }
+        }
+
+        $hasQuestion = $this->hasText($this->linkedin_poll_question);
+        $hasOptions = $this->linkedin_poll_options !== [];
+
+        if (! $hasQuestion && ! $hasOptions) {
+            return;
+        }
+
+        if (! $hasQuestion) {
+            throw new InvalidArgumentException('linkedin_poll_question is required when linkedin_poll_options is set.');
+        }
+
+        if (! $hasOptions) {
+            throw new InvalidArgumentException('linkedin_poll_options is required when linkedin_poll_question is set.');
+        }
+
+        if (mb_strlen(trim((string) $this->linkedin_poll_question)) > 140) {
+            throw new InvalidArgumentException('linkedin_poll_question must be 140 characters or fewer.');
+        }
+
+        if (count($this->linkedin_poll_options) < 2 || count($this->linkedin_poll_options) > 4) {
+            throw new InvalidArgumentException('linkedin_poll_options must contain between 2 and 4 options.');
+        }
+
+        foreach ($this->linkedin_poll_options as $option) {
+            if (mb_strlen($option) > 30) {
+                throw new InvalidArgumentException('Each LinkedIn poll option must be 30 characters or fewer.');
+            }
+        }
+
+        if ($this->hasText($this->linkedin_link_url) || $this->hasText($linkUrl)) {
+            throw new InvalidArgumentException('LinkedIn polls cannot be combined with link previews.');
+        }
+    }
+
+    public function addTo(MultipartPayload $payload, UploadType $type, ?string $linkUrl = null): void
+    {
+        $payload->field('visibility', $this->visibility);
+
+        $payload->field('target_linkedin_page_id', $this->target_linkedin_page_id);
+        $payload->field('linkedin_first_comment', $this->linkedin_first_comment);
+        if ($type === UploadType::Document) {
+            return;
+        }
+
+        if ($type === UploadType::Text) {
+            $payload->field('linkedin_link_url', $this->linkedin_link_url ?? $linkUrl);
+        }
+        $payload->field('linkedin_title', $this->linkedin_title);
+        $payload->field('linkedin_disable_reshare', $this->linkedin_disable_reshare);
+
+        if ($type === UploadType::Video) {
+            $payload->field('linkedin_description', $this->linkedin_description);
+            if ($this->linkedin_subtitles !== null) {
+                $payload->media('linkedin_subtitles', $this->linkedin_subtitles instanceof Media ? $this->linkedin_subtitles : Media::from($this->linkedin_subtitles));
+            }
+            $payload->field('linkedin_subtitles_url', $this->linkedin_subtitles_url);
+            $payload->field('linkedin_subtitles_text', $this->linkedin_subtitles_text);
+        }
+
+        if ($type === UploadType::Photos) {
+            $payload->field('linkedin_description', $this->linkedin_description);
+            $payload->field('linkedin_alt_text', $this->linkedin_alt_text);
+        }
+
+        if ($type === UploadType::Text) {
+            $payload->field('linkedin_link_title', $this->linkedin_link_title);
+            $payload->field('linkedin_link_description', $this->linkedin_link_description);
+            $payload->field('linkedin_thumbnail_alt_text', $this->linkedin_thumbnail_alt_text);
+            $payload->field('linkedin_poll_question', $this->linkedin_poll_question);
+            $payload->field('linkedin_poll_options[]', $this->linkedin_poll_options);
+            $payload->field('linkedin_poll_duration', $this->linkedin_poll_duration);
+        }
     }
 
     private static function linkedinPollDurationFrom(mixed $value): LinkedInPollDuration|int|string|null

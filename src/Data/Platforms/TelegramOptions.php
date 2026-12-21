@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace Softgeng\UploadPost\Data\Platforms;
 
 use Softgeng\UploadPost\Data\Concerns\InteractsWithData;
+use Softgeng\UploadPost\Enums\UploadType;
+use Softgeng\UploadPost\Support\MultipartPayload;
 
 final readonly class TelegramOptions
 {
@@ -49,5 +51,22 @@ final readonly class TelegramOptions
             'telegram_protect_content' => $this->telegram_protect_content,
             'telegram_title' => $this->telegram_title,
         ]);
+    }
+
+    public function addTo(MultipartPayload $payload, UploadType $type): void
+    {
+        $payload->field('telegram_parse_mode', $this->telegram_parse_mode);
+        $payload->field('telegram_title', $this->telegram_title);
+        $payload->field('telegram_disable_notification', $this->telegram_disable_notification);
+        $payload->field('telegram_protect_content', $this->telegram_protect_content);
+
+        if ($type === UploadType::Video) {
+            $payload->field('telegram_has_spoiler', $this->telegram_has_spoiler);
+            $payload->field('telegram_as_document', $this->telegram_as_document);
+        }
+
+        if ($type === UploadType::Photos) {
+            $payload->field('telegram_has_spoiler', $this->telegram_has_spoiler);
+        }
     }
 }
