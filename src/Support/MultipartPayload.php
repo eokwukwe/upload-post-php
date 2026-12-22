@@ -11,9 +11,9 @@ final class MultipartPayload
     /** @var list<array{name:string,contents:mixed,filename?:string}> */
     private array $parts = [];
 
-    public function field(string $name, mixed $value): self
+    public function field(string $name, mixed $value, bool $allowEmpty = false): self
     {
-        if ($value === null || $value === '') {
+        if ($value === null || ($value === '' && ! $allowEmpty)) {
             return $this;
         }
         if (is_bool($value)) {

@@ -19,6 +19,16 @@ final readonly class LinkedInOptions
     /**
      * @param  list<string>  $linkedin_alt_text
      * @param  list<string>  $linkedin_poll_options
+     * @param  list<string>  $linkedin_target_geo_locations
+     * @param  list<string>  $linkedin_target_industries
+     * @param  list<string>  $linkedin_target_seniorities
+     * @param  list<string>  $linkedin_target_job_functions
+     * @param  list<string>  $linkedin_target_degrees
+     * @param  list<string>  $linkedin_target_fields_of_study
+     * @param  list<string>  $linkedin_target_organizations
+     * @param  list<string>  $linkedin_target_staff_count_ranges
+     * @param  list<string>  $linkedin_target_interface_locales
+     * @param  array<string,mixed>  $linkedin_target_entities
      */
     public function __construct(
         public ?LinkedInVisibility $visibility = null,
@@ -38,7 +48,32 @@ final readonly class LinkedInOptions
         public ?string $linkedin_title = null,
         public ?string $linkedin_description = null,
         public ?string $linkedin_first_comment = null,
-    ) {}
+        public array $linkedin_target_geo_locations = [],
+        public array $linkedin_target_industries = [],
+        public array $linkedin_target_seniorities = [],
+        public array $linkedin_target_job_functions = [],
+        public array $linkedin_target_degrees = [],
+        public array $linkedin_target_fields_of_study = [],
+        public array $linkedin_target_organizations = [],
+        public array $linkedin_target_staff_count_ranges = [],
+        public array $linkedin_target_interface_locales = [],
+        public array $linkedin_target_entities = [],
+        public ?bool $linkedin_target_check_audience = null,
+    ) {
+        foreach ($this->targeting() as $field => $values) {
+            if (in_array(strtolower(trim((string) $target_linkedin_page_id)), ['personal', 'person', 'me', 'member'], true)) {
+                throw new InvalidArgumentException("{$field} requires a LinkedIn company page.");
+            }
+            if ($field === 'linkedin_target_entities') {
+                if (array_is_list($values)) {
+                    throw new InvalidArgumentException('linkedin_target_entities must be an object.');
+                }
+
+                continue;
+            }
+            self::targetList($field, $values);
+        }
+    }
 
     /**
      * @param  array<string, mixed>  $data
@@ -46,6 +81,28 @@ final readonly class LinkedInOptions
     public static function fromArray(array $data): self
     {
         self::checkFields($data);
+        $targets = [];
+        $entities = $data['linkedin_target_entities'] ?? [];
+        if (is_string($entities)) {
+            $entities = json_decode($entities, true);
+            if ($entities === []) {
+                throw new InvalidArgumentException('linkedin_target_entities must be a nonempty object.');
+            }
+        }
+        if (! is_array($entities)) {
+            throw new InvalidArgumentException('linkedin_target_entities must be an object.');
+        }
+        foreach ($data as $field => $value) {
+            if (str_starts_with($field, 'linkedin_target_') && ! in_array($field, ['linkedin_target_entities', 'linkedin_target_check_audience'], true) && $value !== null) {
+                if (is_string($value)) {
+                    $value = trim($value);
+                    $value = str_starts_with($value, '[') || str_starts_with($value, '{')
+                        ? json_decode($value)
+                        : array_map(trim(...), explode(',', $value));
+                }
+                $targets[$field] = self::targetList($field, $value);
+            }
+        }
 
         return new self(
             visibility: self::requestEnum($data['visibility'] ?? null, 'visibility', LinkedInVisibility::class),
@@ -65,6 +122,17 @@ final readonly class LinkedInOptions
             linkedin_title: self::stringOrNull($data['linkedin_title'] ?? null),
             linkedin_description: self::stringOrNull($data['linkedin_description'] ?? null),
             linkedin_first_comment: self::stringOrNull($data['linkedin_first_comment'] ?? null),
+            linkedin_target_geo_locations: $targets['linkedin_target_geo_locations'] ?? [],
+            linkedin_target_industries: $targets['linkedin_target_industries'] ?? [],
+            linkedin_target_seniorities: $targets['linkedin_target_seniorities'] ?? [],
+            linkedin_target_job_functions: $targets['linkedin_target_job_functions'] ?? [],
+            linkedin_target_degrees: $targets['linkedin_target_degrees'] ?? [],
+            linkedin_target_fields_of_study: $targets['linkedin_target_fields_of_study'] ?? [],
+            linkedin_target_organizations: $targets['linkedin_target_organizations'] ?? [],
+            linkedin_target_staff_count_ranges: $targets['linkedin_target_staff_count_ranges'] ?? [],
+            linkedin_target_interface_locales: $targets['linkedin_target_interface_locales'] ?? [],
+            linkedin_target_entities: $entities,
+            linkedin_target_check_audience: self::requestBool($data['linkedin_target_check_audience'] ?? null, 'linkedin_target_check_audience'),
         );
     }
 
@@ -91,6 +159,8 @@ final readonly class LinkedInOptions
             'linkedin_title' => $this->linkedin_title,
             'linkedin_description' => $this->linkedin_description,
             'linkedin_first_comment' => $this->linkedin_first_comment,
+            'linkedin_target_check_audience' => $this->linkedin_target_check_audience,
+            ...$this->targeting(),
         ]);
     }
 
@@ -152,6 +222,10 @@ final readonly class LinkedInOptions
         $payload->field('visibility', $this->visibility);
 
         $payload->field('target_linkedin_page_id', $this->target_linkedin_page_id);
+        foreach ($this->targeting() as $field => $values) {
+            $payload->json($field, $values);
+        }
+        $payload->field('linkedin_target_check_audience', $this->linkedin_target_check_audience);
         $payload->field('linkedin_first_comment', $this->linkedin_first_comment);
         if ($type === UploadType::Document) {
             return;
@@ -187,6 +261,23 @@ final readonly class LinkedInOptions
         }
     }
 
+    /** @return list<string> */
+    private static function targetList(string $field, mixed $values): array
+    {
+        if (! is_array($values) || ! array_is_list($values)) {
+            throw new InvalidArgumentException("{$field} must be a list.");
+        }
+        $result = [];
+        foreach ($values as $value) {
+            if (! is_string($value) || trim($value) === '') {
+                throw new InvalidArgumentException("{$field} requires nonempty strings.");
+            }
+            $result[] = $value;
+        }
+
+        return $result;
+    }
+
     private static function linkedinPollDurationFrom(mixed $value): LinkedInPollDuration|int|string|null
     {
         if ($value instanceof LinkedInPollDuration || is_int($value)) {
@@ -210,5 +301,11 @@ final readonly class LinkedInOptions
         }
 
         return ctype_digit($value) ? (int) $value : $value;
+    }
+
+    /** @return array<string,array<array-key,mixed>> */
+    private function targeting(): array
+    {
+        return array_filter(get_object_vars($this), static fn ($value, $key): bool => str_starts_with($key, 'linkedin_target_') && is_array($value) && $value !== [], ARRAY_FILTER_USE_BOTH);
     }
 }

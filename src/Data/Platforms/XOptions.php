@@ -8,6 +8,7 @@ use InvalidArgumentException;
 use Softgeng\UploadPost\Data\Concerns\InteractsWithData;
 use Softgeng\UploadPost\Enums\UploadType;
 use Softgeng\UploadPost\Enums\XReplySettings;
+use Softgeng\UploadPost\Enums\XVideoCta;
 use Softgeng\UploadPost\Support\Media;
 use Softgeng\UploadPost\Support\MultipartPayload;
 
@@ -53,6 +54,16 @@ final readonly class XOptions
         public string|object|int|null $x_article_cover_media = null,
         public ?string $x_title = null,
         public ?string $x_first_comment = null,
+        public ?string $x_clip_post_id = null,
+        public ?int $x_clip_start_seconds = null,
+        public ?int $x_clip_end_seconds = null,
+        public ?string $x_video_title = null,
+        public ?string $x_video_description = null,
+        public ?XVideoCta $x_video_cta = null,
+        public ?string $x_video_cta_url = null,
+        public ?string $x_video_cta_app_store_id = null,
+        public ?string $x_video_cta_ipad_app_store_id = null,
+        public ?string $x_video_cta_play_store_id = null,
     ) {}
 
     /**
@@ -61,6 +72,11 @@ final readonly class XOptions
     public static function fromArray(array $data): self
     {
         self::checkFields($data);
+        foreach (['x_clip_post_id', 'x_video_title', 'x_video_description', 'x_video_cta_url', 'x_video_cta_app_store_id', 'x_video_cta_ipad_app_store_id', 'x_video_cta_play_store_id'] as $field) {
+            if (isset($data[$field]) && ! is_string($data[$field]) && ! is_int($data[$field])) {
+                throw new InvalidArgumentException("Invalid {$field}.");
+            }
+        }
 
         return new self(
             reply_settings: self::requestEnum($data['reply_settings'] ?? null, 'reply_settings', XReplySettings::class),
@@ -94,6 +110,16 @@ final readonly class XOptions
             x_article_cover_media: self::articleCoverMediaOrNull($data['x_article_cover_media'] ?? null),
             x_title: self::stringOrNull($data['x_title'] ?? null),
             x_first_comment: self::stringOrNull($data['x_first_comment'] ?? null),
+            x_clip_post_id: self::stringOrNull($data['x_clip_post_id'] ?? null),
+            x_clip_start_seconds: self::clipSeconds($data['x_clip_start_seconds'] ?? null, 'x_clip_start_seconds'),
+            x_clip_end_seconds: self::clipSeconds($data['x_clip_end_seconds'] ?? null, 'x_clip_end_seconds'),
+            x_video_title: self::stringOrNull($data['x_video_title'] ?? null),
+            x_video_description: self::stringOrNull($data['x_video_description'] ?? null),
+            x_video_cta: self::requestEnum($data['x_video_cta'] ?? null, 'x_video_cta', XVideoCta::class),
+            x_video_cta_url: self::stringOrNull($data['x_video_cta_url'] ?? null),
+            x_video_cta_app_store_id: self::stringOrNull($data['x_video_cta_app_store_id'] ?? null),
+            x_video_cta_ipad_app_store_id: self::stringOrNull($data['x_video_cta_ipad_app_store_id'] ?? null),
+            x_video_cta_play_store_id: self::stringOrNull($data['x_video_cta_play_store_id'] ?? null),
         );
     }
 
@@ -134,12 +160,36 @@ final readonly class XOptions
             'x_article_cover_media' => $this->x_article_cover_media,
             'x_title' => $this->x_title,
             'x_first_comment' => $this->x_first_comment,
+            'x_clip_post_id' => $this->x_clip_post_id,
+            'x_clip_start_seconds' => $this->x_clip_start_seconds,
+            'x_clip_end_seconds' => $this->x_clip_end_seconds,
+            'x_video_title' => $this->x_video_title,
+            'x_video_description' => $this->x_video_description,
+            'x_video_cta' => $this->x_video_cta?->value,
+            'x_video_cta_url' => $this->x_video_cta_url,
+            'x_video_cta_app_store_id' => $this->x_video_cta_app_store_id,
+            'x_video_cta_ipad_app_store_id' => $this->x_video_cta_ipad_app_store_id,
+            'x_video_cta_play_store_id' => $this->x_video_cta_play_store_id,
         ]);
     }
 
     public function validateForMedia(string $type): void
     {
         $this->validate();
+        if ($type === 'video') {
+            $hasApp = $this->hasText($this->x_video_cta_app_store_id) || $this->hasText($this->x_video_cta_ipad_app_store_id) || $this->hasText($this->x_video_cta_play_store_id);
+            if (($this->x_video_cta === XVideoCta::AppInstall) !== $hasApp) {
+                throw new InvalidArgumentException('x_video_cta app_install and at least one store id must be used together.');
+            }
+            $url = $this->x_video_cta_url;
+            if (in_array($this->x_video_cta, [XVideoCta::VisitSite, XVideoCta::WatchNow], true)) {
+                if (! filter_var($url, FILTER_VALIDATE_URL) || ! str_starts_with(strtolower((string) $url), 'https://')) {
+                    throw new InvalidArgumentException('x_video_cta_url must be an HTTPS URL.');
+                }
+            } elseif ($url !== null) {
+                throw new InvalidArgumentException('x_video_cta_url requires visit_site or watch_now.');
+            }
+        }
         if ($this->hasText($this->quote_tweet_id)) {
             throw new InvalidArgumentException("quote_tweet_id cannot be used with X {$type} uploads.");
         }
@@ -148,6 +198,16 @@ final readonly class XOptions
     public function validateForText(): void
     {
         $this->validate();
+        $start = $this->x_clip_start_seconds;
+        $end = $this->x_clip_end_seconds;
+        if ($this->x_clip_post_id !== null || $start !== null || $end !== null) {
+            if (! ctype_digit($this->x_clip_post_id ?? '')) {
+                throw new InvalidArgumentException('A numeric x_clip_post_id is required.');
+            }
+            if ($start === null || $start < 0 || $end === null || $end - $start < 5 || $end - $start > 60) {
+                throw new InvalidArgumentException('x_clip_start_seconds and x_clip_end_seconds must specify a 5–60 second clip.');
+            }
+        }
         $hasArticleTitle = $this->hasText($this->x_article_title);
         $hasArticleFields = $this->x_article_body !== null
             || $this->x_article_content_state !== null
@@ -208,13 +268,16 @@ final readonly class XOptions
             }
         }
 
-        if ($this->poll_reply_settings !== null && $this->poll_options === []) {
+        if ($this->poll_reply_settings instanceof XReplySettings && $this->poll_options === []) {
             throw new InvalidArgumentException('poll_reply_settings requires poll_options.');
         }
     }
 
     public function addTo(MultipartPayload $payload, UploadType $type): void
     {
+        if ($type === UploadType::Document) {
+            return;
+        }
         $reply = self::enumValue($this->reply_settings);
 
         if ($reply === 'everyone') {
@@ -233,6 +296,9 @@ final readonly class XOptions
             ->field('exclude_reply_user_ids[]', $this->exclude_reply_user_ids);
 
         if ($type === UploadType::Text) {
+            $payload->field('x_clip_post_id', $this->x_clip_post_id);
+            $payload->field('x_clip_start_seconds', $this->x_clip_start_seconds);
+            $payload->field('x_clip_end_seconds', $this->x_clip_end_seconds);
             $payload->field('quote_tweet_id', $this->quote_tweet_id)
                 ->field('card_uri', $this->card_uri)
                 ->field('poll_options[]', $this->poll_options)
@@ -252,6 +318,13 @@ final readonly class XOptions
         $payload->field('x_paid_partnership', $this->x_paid_partnership);
 
         if ($type === UploadType::Video) {
+            $payload->field('x_video_title', $this->x_video_title);
+            $payload->field('x_video_description', $this->x_video_description);
+            $payload->field('x_video_cta', $this->x_video_cta);
+            $payload->field('x_video_cta_url', $this->x_video_cta_url);
+            $payload->field('x_video_cta_app_store_id', $this->x_video_cta_app_store_id);
+            $payload->field('x_video_cta_ipad_app_store_id', $this->x_video_cta_ipad_app_store_id);
+            $payload->field('x_video_cta_play_store_id', $this->x_video_cta_play_store_id);
             $payload->field('x_subtitles', $this->x_subtitles);
             $payload->field('x_subtitles_url', $this->x_subtitles_url);
             $payload->field('x_subtitles_language', $this->x_subtitles_language);
@@ -270,6 +343,18 @@ final readonly class XOptions
                 $payload->field('x_article_cover_media', $cover);
             }
         }
+    }
+
+    private static function clipSeconds(mixed $value, string $field): ?int
+    {
+        if ($value === null) {
+            return null;
+        }
+        if ((! is_string($value) && ! is_int($value)) || filter_var($value, FILTER_VALIDATE_INT) === false) {
+            throw new InvalidArgumentException("{$field} must be an integer.");
+        }
+
+        return (int) $value;
     }
 
     private static function articleCoverMediaOrNull(mixed $value): string|object|int|null

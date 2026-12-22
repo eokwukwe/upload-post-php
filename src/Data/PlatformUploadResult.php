@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Softgeng\UploadPost\Data;
 
+use Softgeng\UploadPost\Enums\ThreadsCrossreshareStatus;
 use Softgeng\UploadPost\Support\Arr;
 
 final readonly class PlatformUploadResult extends ResponseData
@@ -57,6 +58,9 @@ final readonly class PlatformUploadResult extends ResponseData
         public ?bool $first_comment_posted = null,
         /** @var list<string> */
         public array $warnings = [],
+        public ?int $audience_count = null,
+        public ?bool $thumbnail_set = null,
+        public ?ThreadsCrossreshareStatus $crossreshare_to_ig_status = null,
     ) {
         parent::__construct($raw);
     }
@@ -110,6 +114,9 @@ final readonly class PlatformUploadResult extends ResponseData
             self::arrayOrEmpty(Arr::get($raw, 'prevalidation_metadata')),
             self::boolOrNull(Arr::get($raw, 'first_comment_posted')),
             array_values(array_filter(self::arrayOrEmpty(Arr::get($raw, 'warnings')), is_string(...))),
+            self::intOrNull(Arr::get($raw, 'audience_count')),
+            self::boolOrNull(Arr::get($raw, 'thumbnail_set')),
+            ThreadsCrossreshareStatus::tryFrom(self::stringOrNull($raw['crossreshare_to_ig_status'] ?? null) ?? ''),
         );
     }
 }

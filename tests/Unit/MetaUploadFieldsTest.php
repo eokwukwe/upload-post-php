@@ -1,0 +1,127 @@
+<?php
+
+declare(strict_types=1);
+
+use Softgeng\UploadPost\Data\Platforms\FacebookOptions;
+use Softgeng\UploadPost\Data\Platforms\InstagramOptions;
+use Softgeng\UploadPost\Data\Responses\UploadResponse;
+use Softgeng\UploadPost\Enums\FacebookBackdatedTimeGranularity;
+use Softgeng\UploadPost\Enums\FacebookLongReel;
+use Softgeng\UploadPost\Enums\UploadType;
+use Softgeng\UploadPost\Support\MultipartPayload;
+
+it('keeps Facebook thumbnail status separate from publishing success', function (array $fields, ?bool $expected): void {
+    $result = UploadResponse::fromArray(['results' => ['facebook' => ['success' => true] + $fields]])->results[0];
+    expect($result->success)->toBeTrue()
+        ->and($result->thumbnail_set)->toBe($expected)
+        ->and($result->thumbnail_error)->toBe($fields['thumbnail_error'] ?? null);
+})->with([
+    [['thumbnail_set' => false, 'thumbnail_error' => 'Image rejected'], false],
+    [['thumbnail_set' => true], true],
+    [[], null],
+]);
+
+it('sends caption additions and independent sponsors once for mixed photos', function (): void {
+    $ig = new InstagramOptions(instagram_description: 'Which?', instagram_poll: ['Yes', 'No'], instagram_poll_extended: false, instagram_paid_partnership: true, instagram_sponsor_ids: ['12', '34']);
+    $fb = new FacebookOptions(facebook_sponsor_id: '56', facebook_backdated_time: '123');
+    foreach ([$ig, InstagramOptions::fromArray($ig->toArray())] as $options) {
+        $payload = new MultipartPayload;
+        $options->validateForPhotos();
+        $options->addTo($payload, UploadType::Photos);
+        $fb->validateForPhotos();
+        $fb->addTo($payload, UploadType::Photos);
+        expect($payload->all())->toHaveCount(6)
+            ->and(array_column($payload->all(), 'contents', 'name'))->toBe([
+                'instagram_description' => 'Which?', 'instagram_poll' => '["Yes","No"]',
+                'instagram_poll_extended' => 'false', 'instagram_paid_partnership' => 'true',
+                'instagram_sponsor_ids' => '["12","34"]', 'facebook_sponsor_id' => '56',
+            ]);
+    }
+});
+
+it('sends Reel audio, prompt, placement and duration policy', function (): void {
+    $ig = InstagramOptions::fromArray(['instagram_audio_id' => 123, 'instagram_audio_volume' => '1', 'instagram_video_volume' => 100, 'instagram_comment_prompt' => 'true', 'instagram_description' => 'Why?']);
+    expect($ig)->toEqual(new InstagramOptions(instagram_description: 'Why?', instagram_comment_prompt: true, instagram_audio_id: '123', instagram_audio_volume: 1, instagram_video_volume: 100));
+    $fb = FacebookOptions::fromArray(['facebook_long_reel' => 'trim', 'facebook_place_id' => '42']);
+    expect($fb->facebook_long_reel)->toBe(FacebookLongReel::Trim);
+    $payload = new MultipartPayload;
+    foreach ([$ig, $fb] as $options) {
+        $options->validateForVideo();
+        $options->addTo($payload, UploadType::Video);
+    }
+    expect($payload->all())->toHaveCount(7)
+        ->and(array_column($payload->all(), 'contents', 'name'))->toBe([
+            'instagram_audio_id' => '123', 'instagram_audio_volume' => '1', 'instagram_video_volume' => '100',
+            'instagram_description' => 'Why?', 'instagram_comment_prompt' => 'true',
+            'facebook_place_id' => '42', 'facebook_long_reel' => 'trim',
+        ]);
+});
+
+it('backdates Facebook text only', function (): void {
+    $fb = new FacebookOptions(facebook_sponsor_id: '12', facebook_backdated_time: '2019-05-04T10:00:00Z', facebook_backdated_time_granularity: FacebookBackdatedTimeGranularity::Day);
+    $payload = new MultipartPayload;
+    FacebookOptions::fromArray($fb->toArray())->addTo($payload, UploadType::Text);
+    expect($payload->all())->toHaveCount(3)->and(array_column($payload->all(), 'contents', 'name'))->toBe($fb->toArray());
+});
+
+it('uploads a Facebook Reel thumbnail once as a file', function (): void {
+    $path = tempnam(sys_get_temp_dir(), 'cover');
+    try {
+        file_put_contents($path, base64_decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRZkAAAAASUVORK5CYII='));
+        $fb = FacebookOptions::fromArray(['facebook_thumbnail' => $path]);
+        $fb->validateForVideo();
+        $payload = new MultipartPayload;
+        $fb->addTo($payload, UploadType::Video);
+        expect(array_column($payload->all(), 'name'))->toBe(['facebook_thumbnail']);
+        fclose($payload->all()[0]['contents']);
+    } finally {
+        unlink($path);
+    }
+});
+
+it('recognizes a single video by its file object name before the file exists', function (): void {
+    $payload = new MultipartPayload;
+    (new InstagramOptions(share_to_feed: false))->addTo($payload, UploadType::Photos, [new SplFileInfo('clip.MP4')]);
+    expect(array_column($payload->all(), 'contents', 'name'))->toBe(['share_to_feed' => 'false']);
+});
+
+it('rejects invalid Facebook video options', function (array $data, string $field): void {
+    expect(fn () => FacebookOptions::fromArray($data)->validateForVideo())->toThrow(InvalidArgumentException::class, $field);
+})->with([
+    [['facebook_sponsor_id' => 'brand'], 'facebook_sponsor_id must be numeric'],
+    [['facebook_backdated_time_granularity' => 'day'], 'facebook_backdated_time_granularity requires'],
+    [['facebook_sponsor_id' => []], 'Invalid facebook_sponsor_id'],
+    [['facebook_thumbnail' => false], 'Invalid facebook_thumbnail'],
+    [['facebook_sponsor_id' => '12'], 'facebook_sponsor_id requires Facebook VIDEO'],
+    [['facebook_media_type' => 'VIDEO', 'facebook_long_reel' => 'trim'], 'facebook_long_reel requires'],
+    [['facebook_thumbnail' => new SplFileInfo(__FILE__)], 'facebook_thumbnail must be a JPG or PNG'],
+]);
+
+it('rejects sponsorship on Facebook photo Stories', function (): void {
+    $fb = FacebookOptions::fromArray(['facebook_media_type' => 'STORIES', 'facebook_sponsor_id' => '12']);
+    expect(fn () => $fb->validateForPhotos())->toThrow(InvalidArgumentException::class, 'facebook_sponsor_id');
+});
+
+it('rejects invalid Instagram photo options', function (array $data, string $field): void {
+    expect(fn () => InstagramOptions::fromArray($data)->validateForPhotos())->toThrow(InvalidArgumentException::class, $field);
+})->with([
+    [['instagram_poll' => ['yes', ' ']], 'instagram_poll options'],
+    [['instagram_poll_extended' => true], 'instagram_poll_extended'],
+    [['instagram_sponsor_ids' => [12], 'instagram_paid_partnership' => false], 'instagram_sponsor_ids requires'],
+    [['instagram_sponsor_ids' => ['brand']], 'instagram_sponsor_ids must be numeric'],
+    [['media_type' => 'STORIES', 'instagram_comment_prompt' => true], 'unavailable on Stories'],
+    [['media_type' => 'STORIES', 'instagram_audio_id' => 12], 'only available for Reels'],
+    [['instagram_audio_volume' => '1.5'], 'instagram_audio_volume must be an integer'],
+    [['instagram_poll' => true], 'Invalid instagram_poll'],
+    [['instagram_description' => []], 'instagram_description must be a string'],
+    [['instagram_audio_id' => 12], 'instagram_audio_id requires UploadVideoData'],
+]);
+
+it('rejects invalid caption, disclosure, audio and date combinations', function (): void {
+    expect(fn (): InstagramOptions => new InstagramOptions(instagram_poll: ['a', 'b'], instagram_comment_prompt: true))->toThrow(InvalidArgumentException::class, 'instagram_comment_prompt')
+        ->and(fn (): InstagramOptions => InstagramOptions::fromArray(['instagram_poll' => '["one"]']))->toThrow(InvalidArgumentException::class, 'instagram_poll')
+        ->and(fn (): InstagramOptions => new InstagramOptions(instagram_sponsor_ids: '12,12'))->toThrow(InvalidArgumentException::class, 'instagram_sponsor_ids')
+        ->and(fn (): InstagramOptions => new InstagramOptions(instagram_audio_id: '12', instagram_video_volume: 0))->toThrow(InvalidArgumentException::class, 'instagram_video_volume')
+        ->and(fn (): FacebookOptions => new FacebookOptions(facebook_backdated_time: '2020-02-31'))->toThrow(InvalidArgumentException::class, 'facebook_backdated_time')
+        ->and(fn () => (new FacebookOptions(facebook_thumbnail: 'https://example.com/a.jpg'))->validateForVideo())->toThrow(InvalidArgumentException::class, 'facebook_thumbnail');
+});

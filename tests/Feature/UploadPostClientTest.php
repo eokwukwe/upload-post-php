@@ -83,10 +83,10 @@ it('sends idempotency keys with the documented upload types', function (): void 
         idempotency_key: 'idem-text',
     ));
     $client->uploadDocument(new UploadDocumentData(
-        platforms: ['linkedin'],
         document: 'https://example.com/document.pdf',
         user: 'profile',
         title: 'Document',
+        platforms: ['linkedin'],
     ));
 
     foreach ($http->recorded() as [$request]) {
@@ -178,7 +178,7 @@ it('preserves error details and mixed platform outcomes', function (int $status,
     $http->fake(['*' => $http->response($payload, $status)]);
     $client = new UploadPostClient(new UploadPostConfig(apiKey: 'test', throwOnValidation: $validation), $http);
 
-    expect(fn () => $client->uploadText(new UploadTextData(
+    expect(fn (): UploadResponse => $client->uploadText(new UploadTextData(
         common: new CommonUploadData(user: 'profile', platforms: [Platform::X, Platform::LinkedIn], title: 'Hello'),
     )))->toThrow(function (UploadPostException $e) use ($class, $status, $payload): void {
         expect($e::class)->toBe($class)

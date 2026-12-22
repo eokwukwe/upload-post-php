@@ -18,6 +18,7 @@ final readonly class YouTubeOptions
     /**
      * @param  list<string>  $tags
      * @param  list<YouTubeSubtitleData>  $youtube_subtitles
+     * @param  array<string, array{title:string, description?:string}>  $youtube_localizations
      */
     public function __construct(
         public array $tags = [],
@@ -41,7 +42,17 @@ final readonly class YouTubeOptions
         public ?string $youtube_title = null,
         public ?string $youtube_description = null,
         public ?string $youtube_first_comment = null,
-    ) {}
+        public array $youtube_localizations = [],
+        public ?string $youtube_brand_partner = null,
+    ) {
+        if ($youtube_brand_partner !== null && ! preg_match('/^UC[\w-]{22}$/D', $youtube_brand_partner)) {
+            throw new InvalidArgumentException('youtube_brand_partner must be a 24-character UC channel ID.');
+        }
+        if ($youtube_localizations !== [] && ! $this->hasText($defaultLanguage)) {
+            throw new InvalidArgumentException('youtube_localizations requires defaultLanguage.');
+        }
+        $this->validateTracksAndTranslations($youtube_subtitles, $youtube_localizations);
+    }
 
     /**
      * @param  array<string, mixed>  $data
@@ -49,6 +60,16 @@ final readonly class YouTubeOptions
     public static function fromArray(array $data): self
     {
         self::checkFields($data);
+        $localizations = $data['youtube_localizations'] ?? [];
+        if (is_string($localizations)) {
+            $localizations = json_decode($localizations, true);
+        }
+        if (! is_array($localizations)) {
+            throw new InvalidArgumentException('youtube_localizations must be a language map.');
+        }
+        if (isset($data['youtube_brand_partner']) && ! is_string($data['youtube_brand_partner'])) {
+            throw new InvalidArgumentException('youtube_brand_partner must be a string.');
+        }
 
         return new self(
             tags: self::stringListFrom($data['tags'] ?? []),
@@ -72,6 +93,8 @@ final readonly class YouTubeOptions
             youtube_title: self::stringOrNull($data['youtube_title'] ?? null),
             youtube_description: self::stringOrNull($data['youtube_description'] ?? null),
             youtube_first_comment: self::stringOrNull($data['youtube_first_comment'] ?? null),
+            youtube_localizations: $localizations,
+            youtube_brand_partner: $data['youtube_brand_partner'] ?? null,
         );
     }
 
@@ -95,6 +118,8 @@ final readonly class YouTubeOptions
             'blockedCountries' => $this->blockedCountries,
             'hasPaidProductPlacement' => $this->hasPaidProductPlacement,
             'recordingDate' => $this->recordingDate,
+            'youtube_localizations' => $this->youtube_localizations,
+            'youtube_brand_partner' => $this->youtube_brand_partner,
             'youtube_playlist_id' => $this->youtube_playlist_id,
             'youtube_subtitles' => array_map(
                 static fn (YouTubeSubtitleData $subtitle): array => $subtitle->toArray(),
@@ -132,6 +157,8 @@ final readonly class YouTubeOptions
             ->field('blockedCountries', $this->blockedCountries)
             ->field('hasPaidProductPlacement', $this->hasPaidProductPlacement)
             ->field('recordingDate', $this->recordingDate)
+            ->json('youtube_localizations', $this->youtube_localizations)
+            ->field('youtube_brand_partner', $this->youtube_brand_partner)
             ->field('youtube_playlist_id', $this->youtube_playlist_id);
 
         foreach ($this->youtube_subtitles as $idx => $subtitle) {
@@ -149,15 +176,38 @@ final readonly class YouTubeOptions
      */
     private static function youtubeSubtitlesFrom(mixed $value): array
     {
-        return array_values(array_filter(
-            array_map(
-                static fn (mixed $subtitle): ?YouTubeSubtitleData => match (true) {
-                    $subtitle instanceof YouTubeSubtitleData => $subtitle,
-                    is_array($subtitle) => YouTubeSubtitleData::fromArray($subtitle),
-                    default => null,
-                },
-                self::listFrom($value)
-            )
-        ));
+        if (! is_array($value) || ! array_is_list($value)) {
+            throw new InvalidArgumentException('youtube_subtitles must be a list.');
+        }
+
+        return array_map(static fn (mixed $subtitle): YouTubeSubtitleData => match (true) {
+            $subtitle instanceof YouTubeSubtitleData => $subtitle,
+            is_array($subtitle) => YouTubeSubtitleData::fromArray($subtitle),
+            default => throw new InvalidArgumentException('Invalid youtube_subtitles entry.'),
+        }, $value);
+    }
+
+    /**
+     * @param  array<array-key, mixed>  $youtube_subtitles
+     * @param  array<array-key, mixed>  $youtube_localizations
+     */
+    private function validateTracksAndTranslations(array $youtube_subtitles, array $youtube_localizations): void
+    {
+        foreach ($youtube_localizations as $language => $translation) {
+            if (! is_string($language) || ! preg_match('/^[a-z]{2,8}(?:-[a-z0-9]{1,8})*$/iD', $language)
+                || ! is_array($translation) || array_diff_key($translation, ['title' => true, 'description' => true])
+                || ! is_string($translation['title'] ?? null) || trim($translation['title']) === '' || mb_strlen($translation['title']) > 100
+                || (array_key_exists('description', $translation) && (! is_string($translation['description']) || strlen($translation['description']) > 5000))) {
+                throw new InvalidArgumentException("Invalid youtube_localizations entry for {$language}.");
+            }
+        }
+        if (! array_is_list($youtube_subtitles)) {
+            throw new InvalidArgumentException('youtube_subtitles must be a list.');
+        }
+        foreach ($youtube_subtitles as $subtitle) {
+            if (! $subtitle instanceof YouTubeSubtitleData) {
+                throw new InvalidArgumentException('youtube_subtitles requires YouTubeSubtitleData entries.');
+            }
+        }
     }
 }

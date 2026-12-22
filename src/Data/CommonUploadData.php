@@ -156,6 +156,10 @@ final readonly class CommonUploadData
             Platform::LinkedIn,
         ]);
 
+        if ($this->hasPlatform(Platform::Threads)) {
+            $payload->field('is_ai_generated', $this->is_ai_generated);
+        }
+
         return $payload;
     }
 

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Softgeng\UploadPost\Data;
 
+use Softgeng\UploadPost\Enums\ThreadsCrossreshareStatus;
 use Softgeng\UploadPost\Support\Arr;
 
 final readonly class HistoryItemData extends ResponseData
@@ -35,6 +36,7 @@ final readonly class HistoryItemData extends ResponseData
         public array $changes = [],
         /** @var array<int|string, mixed> */
         public array $prevalidation_metadata = [],
+        public ?ThreadsCrossreshareStatus $crossreshare_to_ig_status = null,
     ) {
         parent::__construct($raw);
     }
@@ -66,6 +68,7 @@ final readonly class HistoryItemData extends ResponseData
             self::boolOrNull(Arr::get($raw, 'fallback_to_inbox')),
             self::arrayOrEmpty(Arr::get($raw, 'changes')),
             self::arrayOrEmpty(Arr::get($raw, 'prevalidation_metadata')),
+            ThreadsCrossreshareStatus::tryFrom(self::stringOrNull($raw['crossreshare_to_ig_status'] ?? null) ?? ''),
         );
     }
 }

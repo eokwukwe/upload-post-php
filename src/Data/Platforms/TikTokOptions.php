@@ -43,7 +43,14 @@ final readonly class TikTokOptions
         public ?string $tiktok_title = null,
         public ?string $tiktok_description = null,
         public ?string $tiktok_first_comment = null,
-    ) {}
+        public ?bool $disclose_commercial = null,
+        public ?bool $your_brand = null,
+        public ?bool $branded_content = null,
+    ) {
+        if ($disclose_commercial && ! $your_brand && ! $branded_content) {
+            throw new InvalidArgumentException('disclose_commercial requires your_brand or branded_content.');
+        }
+    }
 
     /**
      * @param  array<string, mixed>  $data
@@ -89,6 +96,9 @@ final readonly class TikTokOptions
             tiktok_title: self::stringOrNull($data['tiktok_title'] ?? null),
             tiktok_description: self::stringOrNull($data['tiktok_description'] ?? null),
             tiktok_first_comment: self::stringOrNull($data['tiktok_first_comment'] ?? null),
+            disclose_commercial: self::requestBool($data['disclose_commercial'] ?? null, 'disclose_commercial'),
+            your_brand: self::requestBool($data['your_brand'] ?? null, 'your_brand'),
+            branded_content: self::requestBool($data['branded_content'] ?? null, 'branded_content'),
         );
     }
 
@@ -98,6 +108,9 @@ final readonly class TikTokOptions
     public function toArray(): array
     {
         return self::withoutBlankValues([
+            'disclose_commercial' => $this->disclose_commercial,
+            'your_brand' => $this->your_brand,
+            'branded_content' => $this->branded_content,
             'disable_comment' => $this->disable_comment,
             'brand_content_toggle' => $this->brand_content_toggle,
             'brand_organic_toggle' => $this->brand_organic_toggle,
@@ -130,6 +143,9 @@ final readonly class TikTokOptions
     public function validateForVideo(): void
     {
         $this->validateLocation();
+        if ($this->hasText($this->tiktok_tto_invite_link) && ! $this->brand_content_toggle && (! $this->disclose_commercial || ! $this->branded_content)) {
+            throw new InvalidArgumentException('tiktok_tto_invite_link requires branded content.');
+        }
         if (self::mediaIsUrl($this->tiktok_cover_image)) {
             throw new InvalidArgumentException('URLs must use tiktok_cover_image_url instead of tiktok_cover_image.');
         }
@@ -145,6 +161,9 @@ final readonly class TikTokOptions
     public function addTo(MultipartPayload $payload, UploadType $type): void
     {
         $payload->field('disable_comment', $this->disable_comment)
+            ->field('disclose_commercial', $this->disclose_commercial)
+            ->field('your_brand', $this->your_brand)
+            ->field('branded_content', $this->branded_content)
             ->field('brand_content_toggle', $this->brand_content_toggle)
             ->field('brand_organic_toggle', $this->brand_organic_toggle)
             ->field('privacy_level', $this->privacy_level)
