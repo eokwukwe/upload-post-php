@@ -735,10 +735,10 @@ test('current-platform helper responses expose documented fields', function (): 
     ]);
 
     expect($audience->platform)->toBe('tiktok')
-        ->and($audience->range)->toBe(['start_date' => '2026-08-01'])
-        ->and($audience->audience)->toBe(['countries' => [['country' => 'GB']]])
+        ->and($audience->range?->start_date)->toBe('2026-08-01')
+        ->and($audience->audience?->countries)->toBe([['country' => 'GB']])
         ->and($audience->profile_actions)->toBe(['email_clicks' => null, 'phone_number_clicks' => 0, 'extra' => false])
-        ->and($audience->activity_by_hour)->toBe([['hour' => '9']])
+        ->and($audience->activity_by_hour[0]->hour)->toBe('9')
         ->and($audience->benchmark_categories)->toBe(['EDUCATION_AND_TRAINING']);
 
     $thumbnail = YouTubeThumbnailResponse::fromArray([

@@ -436,6 +436,24 @@ An original failure stays failed even after a successful retry. Check `$result->
 
 `$profile->display_name` labels the profile. Each `social_accounts` entry is a `SocialAccountData` object or `null` for an unconnected placeholder. For example, `($profile->social_accounts['instagram'] ?? null)?->reauth_required` distinguishes an expired connection from a missing flag. Use `username` for the account identifier and `handle` for its public name.
 
+`getAnalytics()` returns a `ProfileAnalyticsData` object per platform. Check for an explicit failure: a successful platform can omit `success`. Missing counts are `null`; a reported zero stays zero.
+
+```php
+foreach ($analytics->data as $platform => $metrics) {
+    if ($metrics->success === false) {
+        $errors[$platform] = $metrics->error ?? $metrics->message;
+        continue;
+    }
+
+    $followers[$platform] = $metrics->followers;
+    foreach ($metrics->reach_timeseries ?? [] as $point) {
+        $series[$platform][$point->date] = $point->value;
+    }
+}
+```
+
+Demographic keys remain dynamic, for example `$metrics->follower_demographics?->country['NG'] ?? null`. `getAudience()` exposes `$audience->range?->start_date`, `$audience->audience?->countries`, hourly activity, daily follower records and `$audience->benchmark?->average_engagement_rate`. Use `toArray()` for the original response.
+
 Current response types:
 
 | Method | Response type | Common fields |

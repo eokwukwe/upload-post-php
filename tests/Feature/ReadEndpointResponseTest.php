@@ -40,9 +40,9 @@ it('preserves top-level platform analytics as typed response data', function ():
     ));
 
     expect($response)->toBeInstanceOf(AnalyticsResponse::class)
-        ->and($response->data['instagram']['followers'])->toBe(47)
-        ->and($response->data['youtube']['views'])->toBe(3400)
-        ->and($response->toArray())->toBe($response->data);
+        ->and($response->data['instagram']->followers)->toBe(47)
+        ->and($response->data['youtube']->views)->toBe(3400)
+        ->and($response->toArray())->toBe(['instagram' => ['followers' => 47, 'reach' => 1250], 'youtube' => ['followers' => 120, 'views' => 3400]]);
 });
 
 it('requires at least one platform before requesting analytics', function (): void {
