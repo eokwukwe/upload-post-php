@@ -83,7 +83,7 @@ function uploadPostClientWithFake(HttpFactory $http, array $payload = []): Uploa
             'success' => true,
             'preferences' => ['weekStartDay' => 1],
             'notifications' => [
-                'channels' => ['webhook' => true, 'telegram' => false],
+                'channels' => ['webhook' => true],
                 'webhook_url' => 'https://example.com/webhook',
                 'webhook_secret' => 'whsec_test',
                 'webhook_events' => ['upload_completed' => true],
@@ -187,6 +187,8 @@ it('validates helper endpoint identifiers and exclusive inputs', function (): vo
         ->toThrow(InvalidArgumentException::class, 'profile is required.')
         ->and(fn (): mixed => $client->getAudience('profile', '2026-02-30'))
         ->toThrow(InvalidArgumentException::class, 'startDate must be a valid ISO 8601 date.')
+        ->and(fn (): mixed => $client->getAudience('profile', null, '2026-02-30'))
+        ->toThrow(InvalidArgumentException::class, 'endDate must be a valid ISO 8601 date.')
         ->and(fn (): mixed => $client->setYouTubeThumbnail('profile', 'video-1'))
         ->toThrow(InvalidArgumentException::class, 'Exactly one of thumbnail or thumbnailUrl is required.')
         ->and(fn (): mixed => $client->setYouTubeThumbnail('profile', 'video-1', thumbnail: 'https://example.com/thumb.jpg'))
@@ -210,10 +212,10 @@ it('calls upload endpoints', function (): void {
             common: $common,
         ))->request_id)->toBe('req_123')
         ->and($client->uploadDocument(new UploadDocumentData(
-            platforms: ['linkedin'],
             document: 'https://example.com/deck.pdf',
             user: 'profile',
             title: 'Deck',
+            platforms: ['linkedin'],
         ))->request_id)->toBe('req_123');
 
     $http->assertSent(fn ($request): bool => $request->method() === 'POST' && str_ends_with((string) $request->url(), '/upload'));
@@ -298,7 +300,6 @@ it('calls scheduling and user endpoints', function (): void {
         ->toBe('https://example.com/webhook')
         ->and($client->configureNotifications(new NotificationConfigData(
             webhook: true,
-            telegram: false,
             webhook_url: 'https://example.com/webhook',
             webhook_events: ['upload_completed' => true],
         ))->notifications?->webhook_url)->toBe('https://example.com/webhook')

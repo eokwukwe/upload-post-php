@@ -6,7 +6,6 @@ use Softgeng\UploadPost\Data\PlatformOptions;
 use Softgeng\UploadPost\Data\Platforms\FacebookOptions;
 use Softgeng\UploadPost\Data\Platforms\InstagramOptions;
 use Softgeng\UploadPost\Data\Platforms\LinkedInOptions;
-use Softgeng\UploadPost\Data\Platforms\TelegramOptions;
 use Softgeng\UploadPost\Data\Platforms\ThreadsOptions;
 use Softgeng\UploadPost\Data\Platforms\TikTokOptions;
 use Softgeng\UploadPost\Data\Platforms\XOptions;
@@ -33,7 +32,7 @@ test('mixed uploads send the shared disclosure once', function (): void {
     $common = CommonUploadData::fromArray(['user' => 'profile', 'platforms' => ['x', 'facebook'], 'paid_partnership' => 'off']);
     foreach (['addForVideoTo', 'addForPhotosTo', 'addForTextTo'] as $method) {
         $parts = $common->$method(new MultipartPayload)->all();
-        expect(array_column(array_filter($parts, fn ($part) => $part['name'] === 'paid_partnership'), 'contents'))->toBe(['false']);
+        expect(array_column(array_filter($parts, fn (array $part): bool => $part['name'] === 'paid_partnership'), 'contents'))->toBe(['false']);
     }
 });
 
@@ -117,10 +116,10 @@ test('upload photos builds node-compatible multipart fields for selected platfor
 
 test('upload document sends selected linkedin multipart fields', function (): void {
     $parts = (new UploadDocumentData(
-        platforms: ['linkedin'],
         document: 'https://example.com/deck.pdf',
         user: 'profile',
         title: 'Document',
+        platforms: ['linkedin'],
         options: new PlatformOptions(
             linkedin: new LinkedInOptions(visibility: LinkedInVisibility::Public, linkedin_first_comment: 'LinkedIn first comment'),
         ),
@@ -144,10 +143,10 @@ test('linkedin thumbnails are limited to video uploads', function (): void {
     ))->toMultipart()->all();
 
     $documentParts = (new UploadDocumentData(
-        platforms: ['linkedin'],
         document: __FILE__,
         user: 'profile',
         title: 'Document',
+        platforms: ['linkedin'],
     ))->toMultipart()->all();
 
     expect(array_column($photoParts, 'name'))->not->toContain('thumbnail', 'thumbnail_url')
@@ -168,9 +167,9 @@ test('video options include selected platform-specific fields', function (): voi
                 Platform::X,
                 Platform::Threads,
             ],
+            title: 'Video',
             thumbnail: 'https://example.com/youtube-thumbnail.jpg',
             thumbnail_url: 'https://example.com/thumb.jpg',
-            title: 'Video',
         ),
         options: new PlatformOptions(
             tiktok: new TikTokOptions(
@@ -380,20 +379,18 @@ test('text options include selected platform-specific fields', function (): void
         ->and($names)->not->toContain('visibility', 'threads_thread_media_layout');
 });
 
-test('common upload fields include request id and Telegram title', function (): void {
+test('common upload fields include request id', function (): void {
     $payload = new MultipartPayload;
 
     (new CommonUploadData(
         user: 'profile',
-        platforms: [Platform::Telegram],
+        platforms: [Platform::LinkedIn],
         request_id: 'request-123',
     ))->addForTextTo($payload);
-    (new PlatformOptions(telegram: new TelegramOptions(telegram_title: 'Telegram caption')))->addForText($payload, [Platform::Telegram]);
 
     $contents = array_column($payload->all(), 'contents', 'name');
 
-    expect($contents['request_id'])->toBe('request-123')
-        ->and($contents['telegram_title'])->toBe('Telegram caption');
+    expect($contents['request_id'])->toBe('request-123');
 });
 
 test('common upload fields are scoped to the endpoint and selected platforms', function (): void {
@@ -405,8 +402,8 @@ test('common upload fields are scoped to the endpoint and selected platforms', f
         first_comment: 'General comment',
     ))->addForTextTo($textPayload);
     $options = new PlatformOptions(
-        x: new XOptions(x_title: 'X post', x_first_comment: 'X comment'),
         youtube: new YouTubeOptions(youtube_title: 'YouTube post', youtube_description: 'YouTube description', youtube_first_comment: 'YouTube comment'),
+        x: new XOptions(x_title: 'X post', x_first_comment: 'X comment'),
     );
     $options->addForText($textPayload, [Platform::X]);
 
@@ -621,20 +618,16 @@ test('explicit platform options preserve documented list, JSON, and media encodi
         ->and($articleCover['filename'])->toBe(basename(__FILE__));
 });
 
-test('document uploads preserve explicit destinations', function (array $platforms): void {
+test('document uploads preserve the explicit LinkedIn destination', function (): void {
     $parts = UploadDocumentData::fromArray([
         'user' => 'profile',
         'title' => 'Deck',
         'document' => 'https://example.com/deck.pdf',
-        'platforms' => $platforms,
+        'platforms' => ['linkedin'],
     ])->toMultipart()->all();
 
-    expect(collect($parts)->where('name', 'platform[]')->pluck('contents')->all())->toBe($platforms);
-})->with([
-    'Telegram only' => [['telegram']],
-    'both destinations' => [['linkedin', 'telegram']],
-    'LinkedIn only' => [['linkedin']],
-]);
+    expect(collect($parts)->where('name', 'platform[]')->pluck('contents')->all())->toBe(['linkedin']);
+});
 
 test('grouped options preserve overrides across array round trips', function (): void {
     $options = PlatformOptions::fromArray([
@@ -650,14 +643,14 @@ test('destinations are required but platform overrides are optional', function (
     $common = new CommonUploadData(user: 'profile', platforms: ['youtube', 'x'], title: 'Video');
     $video = new UploadVideoData(video: __FILE__, common: $common);
     expect(collect($video->toMultipart()->all())->where('name', 'platform[]')->pluck('contents')->all())->toBe(['youtube', 'x'])
-        ->and(fn () => new UploadVideoData(video: __FILE__, common: $common, options: new PlatformOptions(tiktok: new TikTokOptions(disable_comment: false))))
+        ->and(fn (): UploadVideoData => new UploadVideoData(video: __FILE__, common: $common, options: new PlatformOptions(tiktok: new TikTokOptions(disable_comment: false))))
         ->toThrow(InvalidArgumentException::class, 'tiktok')
-        ->and(fn () => UploadDocumentData::fromArray(['document' => __FILE__, 'title' => 'Deck', 'user' => 'profile']))
+        ->and(fn (): UploadDocumentData => UploadDocumentData::fromArray(['document' => __FILE__, 'title' => 'Deck', 'user' => 'profile']))
         ->toThrow(InvalidArgumentException::class, 'platforms');
 });
 
 test('invalid option groups never silently drop settings', function (array $options, string $field): void {
-    expect(fn () => UploadVideoData::fromArray(['user' => 'profile', 'platforms' => ['youtube'], 'title' => 'Video', 'video' => __FILE__, 'options' => $options]))
+    expect(fn (): UploadVideoData => UploadVideoData::fromArray(['user' => 'profile', 'platforms' => ['youtube'], 'title' => 'Video', 'video' => __FILE__, 'options' => $options]))
         ->toThrow(InvalidArgumentException::class, $field);
 })->with([
     [['youtube' => ['youtube_title' => 'Title'], 'privacyStatus' => 'private'], 'privacyStatus'],
@@ -670,8 +663,8 @@ test('X accepts thumbnail files and Facebook requires VIDEO for thumbnail URLs',
     $video = UploadVideoData::fromArray(['video' => __FILE__, 'user' => 'profile', 'platforms' => ['x'], 'thumbnail' => __FILE__]);
     expect(array_column($video->toMultipart()->all(), 'filename', 'name')['thumbnail'])->toBe(basename(__FILE__));
     $common = new CommonUploadData(user: 'profile', platforms: ['facebook'], thumbnail_url: 'https://example.com/thumb.jpg');
-    $request = fn (FacebookMediaType $type) => new UploadVideoData(video: __FILE__, common: $common, options: new PlatformOptions(facebook: new FacebookOptions(facebook_media_type: $type)));
-    expect(fn () => $request(FacebookMediaType::Reels))->toThrow(InvalidArgumentException::class, 'thumbnail_url')
+    $request = fn (FacebookMediaType $type): UploadVideoData => new UploadVideoData(video: __FILE__, common: $common, options: new PlatformOptions(facebook: new FacebookOptions(facebook_media_type: $type)));
+    expect(fn (): UploadVideoData => $request(FacebookMediaType::Reels))->toThrow(InvalidArgumentException::class, 'thumbnail_url')
         ->and(array_column($request(FacebookMediaType::Video)->toMultipart()->all(), 'contents', 'name')['thumbnail_url'])->toBe($common->thumbnail_url);
 });
 
@@ -708,27 +701,10 @@ test('Facebook uploads preserve audience restrictions separately from feed targe
     ]);
 })->with(['text', 'video', 'photos']);
 
-test('Telegram uploads preserve protection, formatting and explicit false', function (string $upload): void {
-    $common = new CommonUploadData(user: 'profile', platforms: [Platform::Telegram], title: 'Hello');
-    $options = new PlatformOptions(
-        telegram: new TelegramOptions(
-            telegram_parse_mode: 'HTML',
-            telegram_disable_notification: false,
-            telegram_protect_content: true,
-        ),
-    );
-    $request = match ($upload) {
-        'text' => new UploadTextData(common: $common, options: $options),
-        'video' => new UploadVideoData(video: 'https://example.com/video.mp4', common: $common, options: $options),
-        'photos' => new UploadPhotosData(photos: ['https://example.com/image.jpg'], common: $common, options: $options),
-    };
-
-    expect(array_column($request->toMultipart()->all(), 'contents', 'name'))->toMatchArray([
-        'telegram_protect_content' => 'true',
-        'telegram_parse_mode' => 'HTML',
-        'telegram_disable_notification' => 'false',
-    ]);
-})->with(['text', 'video', 'photos']);
+test('grouped platform options reject scalar values', function (): void {
+    expect(fn (): PlatformOptions => PlatformOptions::fromArray(['linkedin' => false]))
+        ->toThrow(InvalidArgumentException::class, 'Invalid linkedin options.');
+});
 
 test('Instagram retains Reel controls for a single video on the photos endpoint', function (): void {
     $parts = (new UploadPhotosData(
@@ -737,8 +713,8 @@ test('Instagram retains Reel controls for a single video on the photos endpoint'
         options: new PlatformOptions(
             instagram: new InstagramOptions(
                 share_to_feed: false,
-                thumb_offset: '0',
                 audio_name: 'Original',
+                thumb_offset: '0',
             ),
         ),
     ))->toMultipart()->all();
@@ -755,25 +731,25 @@ test('Facebook targeting requires objects and excludes Stories', function (strin
     $json = '{"geo_locations":{"countries":["GB"]}}';
     expect(FacebookOptions::fromArray([$field => $json])->toArray())->toBe([$field => $target]);
     foreach (['{', 'null', '[1]', false, ['GB']] as $invalid) {
-        expect(fn () => FacebookOptions::fromArray([$field => $invalid]))->toThrow(InvalidArgumentException::class, $field);
+        expect(fn (): FacebookOptions => FacebookOptions::fromArray([$field => $invalid]))->toThrow(InvalidArgumentException::class, $field);
     }
-    expect(fn () => new FacebookOptions(...['facebook_media_type' => FacebookMediaType::Stories, $field => $target]))
+    expect(fn (): FacebookOptions => new FacebookOptions(...['facebook_media_type' => FacebookMediaType::Stories, $field => $target]))
         ->toThrow(InvalidArgumentException::class, $field);
 })->with(['facebook_targeting', 'facebook_feed_targeting']);
 
 test('Instagram rejects incompatible Reel controls', function (): void {
     $trial = InstagramShareMode::TrialReelsShareToFollowersIfLiked;
-    expect(fn () => UploadPhotosData::fromArray([
+    expect(fn (): UploadPhotosData => UploadPhotosData::fromArray([
         'user' => 'profile', 'platforms' => ['instagram'], 'photos' => ['https://example.com/reel.mp4'],
         'options' => ['instagram' => ['share_mode' => $trial->value]],
     ]))->toThrow(InvalidArgumentException::class, 'share_mode');
-    expect(fn () => new InstagramOptions(media_type: InstagramMediaType::Stories, share_to_feed: false))
+    expect(fn (): InstagramOptions => new InstagramOptions(media_type: InstagramMediaType::Stories, share_to_feed: false))
         ->toThrow(InvalidArgumentException::class, 'share_to_feed');
-    expect(fn () => new InstagramOptions(media_type: InstagramMediaType::Stories, share_mode: $trial))
+    expect(fn (): InstagramOptions => new InstagramOptions(media_type: InstagramMediaType::Stories, share_mode: $trial))
         ->toThrow(InvalidArgumentException::class, 'share_mode');
-    expect(fn () => InstagramOptions::fromArray(['share_mode' => $trial->value, 'collaborators' => 'alice']))
+    expect(fn (): InstagramOptions => InstagramOptions::fromArray(['share_mode' => $trial->value, 'collaborators' => 'alice']))
         ->toThrow(InvalidArgumentException::class, 'collaborators');
-    expect(fn () => InstagramOptions::fromArray(['share_mode' => 'TRIAL_REELS_DONT_SHARE_TO_FOLLOWERS', 'share_to_feed' => true]))
+    expect(fn (): InstagramOptions => InstagramOptions::fromArray(['share_mode' => 'TRIAL_REELS_DONT_SHARE_TO_FOLLOWERS', 'share_to_feed' => true]))
         ->toThrow(InvalidArgumentException::class, 'share_to_feed');
 });
 
@@ -809,10 +785,10 @@ test('linkedin document uploads support scheduling', function (): void {
     $scheduledDate = new DateTimeImmutable('+30 days', new DateTimeZone('UTC'));
 
     $parts = (new UploadDocumentData(
-        platforms: ['linkedin'],
         document: __FILE__,
         user: 'profile',
         title: 'Deck',
+        platforms: ['linkedin'],
         scheduled_date: $scheduledDate,
         timezone: 'Africa/Lagos',
     ))->toMultipart()->all();

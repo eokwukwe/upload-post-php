@@ -9,7 +9,6 @@ use Softgeng\UploadPost\Data\Concerns\InteractsWithData;
 use Softgeng\UploadPost\Data\Platforms\FacebookOptions;
 use Softgeng\UploadPost\Data\Platforms\InstagramOptions;
 use Softgeng\UploadPost\Data\Platforms\LinkedInOptions;
-use Softgeng\UploadPost\Data\Platforms\TelegramOptions;
 use Softgeng\UploadPost\Data\Platforms\ThreadsOptions;
 use Softgeng\UploadPost\Data\Platforms\TikTokOptions;
 use Softgeng\UploadPost\Data\Platforms\XOptions;
@@ -30,7 +29,6 @@ final readonly class PlatformOptions
         public ?FacebookOptions $facebook = null,
         public ?XOptions $x = null,
         public ?ThreadsOptions $threads = null,
-        public ?TelegramOptions $telegram = null,
     ) {}
 
     public static function empty(): self
@@ -53,7 +51,6 @@ final readonly class PlatformOptions
             facebook: self::readOptions($data, 'facebook', FacebookOptions::fromArray(...)),
             x: self::readOptions($data, 'x', XOptions::fromArray(...)),
             threads: self::readOptions($data, 'threads', ThreadsOptions::fromArray(...)),
-            telegram: self::readOptions($data, 'telegram', TelegramOptions::fromArray(...)),
         );
     }
 
@@ -147,10 +144,6 @@ final readonly class PlatformOptions
             $this->threads?->addTo($payload, UploadType::Video);
         }
 
-        if ($this->hasPlatform($platforms, Platform::Telegram)) {
-            $this->telegram?->addTo($payload, UploadType::Video);
-        }
-
         return $payload;
     }
 
@@ -179,10 +172,6 @@ final readonly class PlatformOptions
             $this->threads?->addTo($payload, UploadType::Photos);
         }
 
-        if ($this->hasPlatform($platforms, Platform::Telegram)) {
-            $this->telegram?->addTo($payload, UploadType::Photos);
-        }
-
         return $payload;
     }
 
@@ -207,10 +196,6 @@ final readonly class PlatformOptions
             $this->threads?->addTo($payload, UploadType::Text);
         }
 
-        if ($this->hasPlatform($platforms, Platform::Telegram)) {
-            $this->telegram?->addTo($payload, UploadType::Text);
-        }
-
         return $payload;
     }
 
@@ -222,7 +207,7 @@ final readonly class PlatformOptions
     }
 
     /**
-     * @template T of TikTokOptions|InstagramOptions|YouTubeOptions|LinkedInOptions|FacebookOptions|XOptions|ThreadsOptions|TelegramOptions
+     * @template T of TikTokOptions|InstagramOptions|YouTubeOptions|LinkedInOptions|FacebookOptions|XOptions|ThreadsOptions
      *
      * @param  array<string,mixed>  $data
      * @param  callable(array<string, mixed>): T  $factory

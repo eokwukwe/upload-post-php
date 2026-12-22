@@ -12,6 +12,5 @@ enum Platform: string
     case LinkedIn = 'linkedin';
     case Facebook = 'facebook';
     case Threads = 'threads';
-    case Telegram = 'telegram';
     case X = 'x';
 }

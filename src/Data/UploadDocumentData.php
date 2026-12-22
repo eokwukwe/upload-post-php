@@ -38,8 +38,8 @@ final readonly class UploadDocumentData
         }
 
         self::validateScheduledDate($this->scheduled_date, $this->timezone, false);
-        if ($platforms === [] || array_diff(self::platformsToValues($platforms), ['linkedin', 'telegram'])) {
-            throw new InvalidArgumentException('Document platforms must include LinkedIn and/or Telegram only.');
+        if (self::platformsToValues($platforms) !== ['linkedin']) {
+            throw new InvalidArgumentException('Document platforms must include LinkedIn only.');
         }
         $options->validateDestinations($platforms);
     }
@@ -52,10 +52,10 @@ final readonly class UploadDocumentData
         self::checkFields($data, ['platform', 'platform[]']);
 
         return new self(
-            platforms: self::platformListFrom($data['platforms'] ?? $data['platform'] ?? $data['platform[]'] ?? []),
             document: self::mediaInputFrom($data['document'] ?? null),
             user: self::stringOrNull($data['user'] ?? null) ?? '',
             title: self::stringOrNull($data['title'] ?? null) ?? '',
+            platforms: self::platformListFrom($data['platforms'] ?? $data['platform'] ?? $data['platform[]'] ?? []),
             description: self::stringOrNull($data['description'] ?? null),
             options: self::optionsFrom($data),
             first_comment: self::stringOrNull($data['first_comment'] ?? null),

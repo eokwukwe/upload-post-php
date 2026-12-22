@@ -337,6 +337,9 @@ test('comment request DTOs cover supported platform variants and array factories
 });
 
 test('comment request DTOs enforce endpoint target and platform rules', function (): void {
+    expect(fn (): CommentQueryData => new CommentQueryData(user: 'profile', platform: 'telegram', post_id: '123'))
+        ->toThrow(InvalidArgumentException::class, 'telegram is not supported for listing comments.');
+
     expect(fn (): CommentQueryData => new CommentQueryData(user: 'profile'))
         ->toThrow(InvalidArgumentException::class, 'Exactly one of comment_id, post_id, or post_url is required.')
         ->and(fn (): CreateCommentData => new CreateCommentData(
@@ -370,11 +373,6 @@ test('comment request DTOs enforce endpoint target and platform rules', function
             post_id: 'video_123',
             ban_author: false,
         ))->not->toThrow(InvalidArgumentException::class)
-        ->and(fn (): CommentQueryData => new CommentQueryData(
-            user: 'profile',
-            platform: Platform::Telegram,
-            post_id: 'post_123',
-        ))->toThrow(InvalidArgumentException::class, 'telegram is not supported for listing comments.')
         ->and(fn (): CommentQueryData => new CommentQueryData(
             user: 'profile',
             platform: Platform::TikTok,
@@ -432,9 +430,8 @@ test('request DTOs can be created from arrays', function (): void {
     ]);
 
     expect(NotificationConfigData::fromArray([
-        'channels' => ['webhook' => 'true', 'telegram' => 'false'],
+        'channels' => ['webhook' => 'true'],
         'webhook_url' => 'https://example.com/webhook',
-        'telegram_chat_id' => 123456789,
         'webhook_events' => [
             'upload_completed' => 'true',
             'social_account_connected' => 'false',
@@ -442,9 +439,8 @@ test('request DTOs can be created from arrays', function (): void {
             'ignored' => 'maybe',
         ],
     ])->toArray())->toBe([
-        'channels' => ['webhook' => true, 'telegram' => false],
+        'channels' => ['webhook' => true],
         'webhook_url' => 'https://example.com/webhook',
-        'telegram_chat_id' => '123456789',
         'webhook_events' => [
             'upload_completed' => true,
             'social_account_connected' => false,
@@ -572,7 +568,7 @@ test('request DTOs can be converted to arrays', function (): void {
     ]);
 
     expect(NotificationConfigData::webhook('https://example.com/webhook')->toArray())->toBe([
-        'channels' => ['webhook' => true, 'telegram' => false],
+        'channels' => ['webhook' => true],
         'webhook_url' => 'https://example.com/webhook',
         'webhook_events' => [
             'upload_completed' => true,
@@ -584,7 +580,7 @@ test('request DTOs can be converted to arrays', function (): void {
         WebhookEvent::SocialAccountReauthRequired->value => false,
         WebhookEvent::UploadCompleted,
     ])->toArray())->toBe([
-        'channels' => ['webhook' => true, 'telegram' => false],
+        'channels' => ['webhook' => true],
         'webhook_url' => 'https://example.com/webhook',
         'webhook_events' => [
             'upload_completed' => true,
@@ -831,13 +827,6 @@ test('explicit current platform options round trip without an additional fields 
             'threads_poll_options' => ['Yes', 'No'],
             'threads_auto_publish_text' => true,
         ],
-        'telegram' => [
-            'telegram_parse_mode' => 'HTML',
-            'telegram_has_spoiler' => true,
-            'telegram_as_document' => true,
-            'telegram_disable_notification' => true,
-            'telegram_protect_content' => true,
-        ],
     ]);
 
     expect(array_merge(...array_values($options->toArray())))->toMatchArray([
@@ -854,13 +843,13 @@ test('explicit current platform options round trip without an additional fields 
 test('documented common upload fields and platforms round trip through arrays', function (): void {
     $common = CommonUploadData::fromArray([
         'user' => 'profile',
-        'platforms' => [Platform::X, Platform::Telegram],
+        'platforms' => [Platform::X, Platform::LinkedIn],
         'request_id' => 'request-123',
     ]);
 
     expect($common->toArray())->toBe([
         'user' => 'profile',
-        'platforms' => ['x', 'telegram'],
+        'platforms' => ['x', 'linkedin'],
         'request_id' => 'request-123',
     ]);
 });
@@ -921,16 +910,16 @@ test('request DTO array factories cover defensive branches', function (): void {
     ))->toThrow(InvalidArgumentException::class, 'At least one photo is required.');
 
     expect(fn (): UploadDocumentData => new UploadDocumentData(
-        platforms: ['linkedin'],
         document: 'https://example.com/document.pdf',
         user: '',
         title: 'Document',
+        platforms: ['linkedin'],
     ))->toThrow(InvalidArgumentException::class, 'user is required.')
         ->and(fn (): UploadDocumentData => new UploadDocumentData(
-            platforms: ['linkedin'],
             document: 'https://example.com/document.pdf',
             user: 'profile',
             title: '',
+            platforms: ['linkedin'],
         ))->toThrow(InvalidArgumentException::class, 'title is required.');
 
 });
@@ -1546,7 +1535,7 @@ test('youtube subtitle data adds media subtitle fields', function (): void {
 });
 
 test('video uploads reject invalid array inputs instead of dropping or forwarding them', function (string $field, string $value): void {
-    expect(fn () => UploadVideoData::fromArray([
+    expect(fn (): UploadVideoData => UploadVideoData::fromArray([
         'user' => 'profile',
         'title' => 'Hello',
         'video' => 'https://example.com/video.mp4',
@@ -1559,7 +1548,7 @@ test('video uploads reject invalid array inputs instead of dropping or forwardin
 ]);
 
 test('common upload data rejects an unknown destination alongside a valid one', function (): void {
-    expect(fn () => CommonUploadData::fromArray([
+    expect(fn (): CommonUploadData => CommonUploadData::fromArray([
         'user' => 'profile',
         'platforms' => ['youtube', 'instgram'],
     ]))->toThrow(InvalidArgumentException::class, 'instgram');
@@ -1567,7 +1556,7 @@ test('common upload data rejects an unknown destination alongside a valid one', 
 
 test('the SDK exposes only the supported publishing destinations', function (): void {
     expect(array_column(Platform::cases(), 'value'))->toEqualCanonicalizing([
-        'youtube', 'instagram', 'x', 'facebook', 'threads', 'tiktok', 'linkedin', 'telegram',
+        'youtube', 'instagram', 'x', 'facebook', 'threads', 'tiktok', 'linkedin',
     ]);
 });
 
@@ -1590,10 +1579,10 @@ test('common upload data validates required fields and dates', function (): void
             scheduled_date: 'invalid-date',
         ))->toThrow(InvalidArgumentException::class, 'scheduled_date must be a valid ISO 8601 date.')
         ->and(fn (): UploadDocumentData => new UploadDocumentData(
-            platforms: ['linkedin'],
             document: __FILE__,
             user: 'profile',
             title: 'Document',
+            platforms: ['linkedin'],
             scheduled_date: '2020-01-01T00:00:00Z',
         ))->toThrow(InvalidArgumentException::class, 'scheduled_date must be in the future.');
 
@@ -1625,19 +1614,19 @@ test('upload DTOs reject invalid media inputs during construction', function ():
             common: new CommonUploadData(user: 'profile', platforms: [Platform::Instagram]),
         ))->toThrow(InvalidArgumentException::class, 'Invalid media for photos[].')
         ->and(fn (): UploadDocumentData => new UploadDocumentData(
-            platforms: ['linkedin'],
             document: new stdClass,
             user: 'profile',
             title: 'Document',
+            platforms: ['linkedin'],
         ))->toThrow(InvalidArgumentException::class, 'Invalid media for document.');
 });
 
 test('document uploads include LinkedIn options in multipart payloads', function (): void {
     $payload = (new UploadDocumentData(
-        platforms: ['linkedin'],
         document: 'https://example.com/document.pdf',
         user: 'profile',
         title: 'Document',
+        platforms: ['linkedin'],
         options: new PlatformOptions(linkedin: new LinkedInOptions(visibility: LinkedInVisibility::Public)),
     ))->toMultipart();
 
@@ -1764,10 +1753,10 @@ test('upload data validates documented conditional constraints', function (): vo
             'Invalid visibility.'
         )
         ->and(fn (): UploadDocumentData => new UploadDocumentData(
-            platforms: ['linkedin'],
             document: 'https://example.com/document.pdf',
             user: 'profile',
             title: 'Document',
+            platforms: ['linkedin'],
             options: PlatformOptions::fromArray(['linkedin' => ['visibility' => 'INVALID']]),
         ))->toThrow(
             InvalidArgumentException::class,

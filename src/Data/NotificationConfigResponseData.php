@@ -15,10 +15,8 @@ final readonly class NotificationConfigResponseData extends ResponseData
     public function __construct(
         array $raw,
         public ?bool $webhook = null,
-        public ?bool $telegram = null,
         public ?string $webhook_url = null,
         public ?string $webhook_secret = null,
-        public ?string $telegram_chat_id = null,
         public array $webhook_events = [],
     ) {
         parent::__construct($raw);
@@ -43,10 +41,8 @@ final readonly class NotificationConfigResponseData extends ResponseData
         return new self(
             $raw,
             self::boolOrNull(Arr::get($raw, 'webhook') ?? Arr::get($channels, 'webhook')),
-            self::boolOrNull(Arr::get($raw, 'telegram') ?? Arr::get($channels, 'telegram')),
             self::stringOrNull(Arr::get($raw, 'webhook_url')),
             self::stringOrNull(Arr::get($raw, 'webhook_secret')),
-            self::stringOrNull(Arr::get($raw, 'telegram_chat_id')),
             $eventData,
         );
     }

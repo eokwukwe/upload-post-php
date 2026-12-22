@@ -19,9 +19,7 @@ final readonly class NotificationConfigData
      */
     public function __construct(
         public ?bool $webhook = null,
-        public ?bool $telegram = null,
         public ?string $webhook_url = null,
-        public ?string $telegram_chat_id = null,
         array $webhook_events = [],
     ) {
         $this->webhook_events = self::webhookEventsFrom($webhook_events);
@@ -34,7 +32,6 @@ final readonly class NotificationConfigData
     {
         return new self(
             webhook: true,
-            telegram: false,
             webhook_url: $webhook_url,
             webhook_events: self::webhookEventsFrom($events, defaultToAll: true),
         );
@@ -50,9 +47,7 @@ final readonly class NotificationConfigData
 
         return new self(
             webhook: $webhook,
-            telegram: self::boolOrNull($data['telegram'] ?? $channels['telegram'] ?? null),
             webhook_url: self::stringOrNull($data['webhook_url'] ?? null),
-            telegram_chat_id: self::stringOrNull($data['telegram_chat_id'] ?? null),
             webhook_events: self::webhookEventsFrom(
                 $data['webhook_events'] ?? [],
                 defaultToAll: $webhook === true,
@@ -67,7 +62,6 @@ final readonly class NotificationConfigData
     {
         $channels = self::withoutBlankValues([
             'webhook' => $this->webhook,
-            'telegram' => $this->telegram,
         ]);
         $webhookEvents = $this->webhook_events;
 
@@ -78,7 +72,6 @@ final readonly class NotificationConfigData
         return self::withoutBlankValues([
             'channels' => $channels,
             'webhook_url' => $this->webhook_url,
-            'telegram_chat_id' => $this->telegram_chat_id,
             'webhook_events' => $webhookEvents,
         ]);
     }
