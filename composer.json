@@ -53,7 +53,7 @@
     "lint": "pint --parallel",
     "analyse": "phpstan analyse --ansi",
     "test": "@php vendor/bin/pest --colors=always",
-    "test:coverage": "@php vendor/bin/pest --coverage --colors=always --compact --min=90",
+    "test:coverage": "@php vendor/bin/pest --coverage --colors=always --compact --min=100",
     "test:refactor": "rector process --dry-run",
     "test:lint": "pint --test --parallel",
     "codecheck": [
