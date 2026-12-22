@@ -4,6 +4,33 @@ declare(strict_types=1);
 
 use Softgeng\UploadPost\Data\Responses\AnalyticsResponse;
 use Softgeng\UploadPost\Data\Responses\AudienceResponse;
+use Softgeng\UploadPost\Data\Responses\PlatformMetricsResponse;
+use Softgeng\UploadPost\Data\Responses\PostAnalyticsResponse;
+use Softgeng\UploadPost\Data\UserProfileData;
+use Softgeng\UploadPost\Enums\Platform;
+
+test('platform properties and iteration cover exactly the supported response entries', function (): void {
+    $names = array_column(Platform::cases(), 'value');
+    $raw = array_fill_keys($names, ['future' => true]) + ['unknown' => ['views' => 5]];
+    $profile = AnalyticsResponse::fromArray($raw);
+    $containers = [
+        $profile->data,
+        PostAnalyticsResponse::fromArray(['platforms' => $raw])->platforms,
+        PlatformMetricsResponse::fromArray($raw)->platforms,
+        UserProfileData::fromArray(['social_accounts' => $raw])->social_accounts,
+    ];
+    foreach ($containers as $container) {
+        expect(array_keys(iterator_to_array($container)))->toEqualCanonicalizing($names);
+        foreach ($container as $name => $entry) {
+            expect($entry)->toBe($container->{$name});
+        }
+    }
+
+    $partial = AnalyticsResponse::fromArray(['x' => ['success' => false], 'facebook' => null]);
+    expect($profile->toArray())->toBe($raw)
+        ->and($partial->data->instagram)->toBeNull()
+        ->and(iterator_to_array($partial->data))->toBe(['x' => $partial->data->x]);
+});
 
 test('profile analytics preserve independent errors, missing counts and zero values', function (): void {
     $raw = ['data' => [
@@ -19,16 +46,16 @@ test('profile analytics preserve independent errors, missing counts and zero val
     ]];
     $response = AnalyticsResponse::fromArray($raw);
     $data = $response->data;
-    expect($data['facebook']->success)->toBeFalse()
-        ->and($data['facebook']->needs_reconnect)->toBeTrue()
-        ->and($data['facebook']->error)->toBe('Session expired')
-        ->and($data['youtube']->success)->toBeNull()
-        ->and($data['youtube']->views)->toBe(0)
-        ->and($data['youtube']->likes)->toBeNull()
-        ->and($data['youtube']->average_view_duration_seconds)->toBe(3.25)
-        ->and($data['youtube']->get('future'))->toBe(42);
+    expect($data->facebook->success)->toBeFalse()
+        ->and($data->facebook->needs_reconnect)->toBeTrue()
+        ->and($data->facebook->error)->toBe('Session expired')
+        ->and($data->youtube->success)->toBeNull()
+        ->and($data->youtube->views)->toBe(0)
+        ->and($data->youtube->likes)->toBeNull()
+        ->and($data->youtube->average_view_duration_seconds)->toBe(3.25)
+        ->and($data->youtube->get('future'))->toBe(42);
 
-    $instagram = $data['instagram'];
+    $instagram = $data->instagram;
     expect($instagram->profileViews)->toBe(7)
         ->and($instagram->reach_timeseries[0]->value)->toBe(0)
         ->and($instagram->reach_timeseries[0]->date)->toBe('2026-08-01')

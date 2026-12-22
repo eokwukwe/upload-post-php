@@ -10,14 +10,13 @@ final readonly class UserProfileData extends ResponseData
 {
     /**
      * @param  array<string, mixed>  $raw
-     * @param  array<string, SocialAccountData|null>  $social_accounts
      * @param  array<string, string>  $ui_labels
      */
     public function __construct(
         array $raw,
         public ?string $username = null,
         public ?string $created_at = null,
-        public array $social_accounts = [],
+        public SocialAccounts $social_accounts = new SocialAccounts,
         public array $ui_labels = [],
         public ?string $facebook_page_id = null,
         public ?string $facebook_page_name = null,
@@ -37,7 +36,7 @@ final readonly class UserProfileData extends ResponseData
             $raw,
             self::stringOrNull(Arr::get($raw, 'username')),
             self::stringOrNull(Arr::get($raw, 'created_at')),
-            self::socialAccountsFrom(Arr::get($raw, 'social_accounts')),
+            SocialAccounts::fromArray(self::arrayOrEmpty($raw['social_accounts'] ?? null)),
             self::uiLabelsFrom(Arr::get($raw, 'ui_labels')),
             self::stringOrNull(Arr::get($raw, 'facebook_page_id')),
             self::stringOrNull(Arr::get($raw, 'facebook_page_name')),
@@ -47,23 +46,6 @@ final readonly class UserProfileData extends ResponseData
             self::stringOrNull(Arr::get($raw, 'selected_page_name')),
             self::stringOrNull($raw['display_name'] ?? null),
         );
-    }
-
-    /** @return array<string, SocialAccountData|null> */
-    private static function socialAccountsFrom(mixed $value): array
-    {
-        if (! is_array($value)) {
-            return [];
-        }
-
-        $accounts = [];
-        foreach ($value as $platform => $account) {
-            if (is_string($platform)) {
-                $accounts[$platform] = is_array($account) ? SocialAccountData::fromArray($account) : null;
-            }
-        }
-
-        return $accounts;
     }
 
     /** @return array<string, string> */

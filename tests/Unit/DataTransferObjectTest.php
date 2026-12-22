@@ -1257,14 +1257,14 @@ test('response DTOs expose typed fields and raw payloads', function (): void {
         ->and($postAnalytics->success)->toBeTrue()
         ->and($postAnalytics->post?->request_id)->toBe('request-123')
         ->and($postAnalytics->post?->source)->toBe('api_uploaded')
-        ->and($postAnalytics->platforms['youtube']->post_url)->toBe('https://youtube.com/watch?v=video-123')
-        ->and($postAnalytics->platforms['youtube']->post_metrics['views'])->toBe(42)
-        ->and($postAnalytics->platforms['youtube']->available_metrics)->toBe(['views'])
-        ->and($postAnalytics->platforms['youtube']->metric_labels)->toBe(['views' => 'Video Views'])
-        ->and($postAnalytics->platforms['youtube']->primary_impressions_field)->toBe('views')
-        ->and($platformMetrics->platforms['youtube']->primary_impressions_field)->toBe('impressions')
-        ->and($platformMetrics->platforms['youtube']->available_metrics)->toBe(['followers', 'views'])
-        ->and($platformMetrics->platforms['youtube']->metric_labels)->toBe(['views' => 'Video Views'])
+        ->and($postAnalytics->platforms->youtube->post_url)->toBe('https://youtube.com/watch?v=video-123')
+        ->and($postAnalytics->platforms->youtube->post_metrics['views'])->toBe(42)
+        ->and($postAnalytics->platforms->youtube->available_metrics)->toBe(['views'])
+        ->and($postAnalytics->platforms->youtube->metric_labels)->toBe(['views' => 'Video Views'])
+        ->and($postAnalytics->platforms->youtube->primary_impressions_field)->toBe('views')
+        ->and($platformMetrics->platforms->youtube->primary_impressions_field)->toBe('impressions')
+        ->and($platformMetrics->platforms->youtube->available_metrics)->toBe(['followers', 'views'])
+        ->and($platformMetrics->platforms->youtube->metric_labels)->toBe(['views' => 'Video Views'])
         ->and($status->last_update)->toBe('2026-01-01T00:00:00Z')
         ->and($upload->request_id)->toBe('123')
         ->and($upload->external_id)->toBe('post-123')
@@ -1424,9 +1424,9 @@ test('response collections expose endpoint-specific DTO fields and preserve unkn
         ->and($history->history[0]->platform_post_id)->toBe('post-1')
         ->and($history->history[0]->request_id)->toBe('req-1')
         ->and($history->history[0]->dashboard)->toBeTrue()
-        ->and(array_keys($profiles->profiles[0]->social_accounts))->toBe(['instagram'])
-        ->and($profiles->profiles[0]->social_accounts['instagram']?->display_name)->toBe('Instagram profile')
-        ->and($profiles->profiles[1]->social_accounts)->toBe([]);
+        ->and(array_keys(iterator_to_array($profiles->profiles[0]->social_accounts)))->toBe(['instagram'])
+        ->and($profiles->profiles[0]->social_accounts->instagram?->display_name)->toBe('Instagram profile')
+        ->and(iterator_to_array($profiles->profiles[1]->social_accounts))->toBe([]);
 });
 
 test('response DTOs convert empty values to null', function (): void {

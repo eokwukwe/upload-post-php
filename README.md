@@ -434,7 +434,9 @@ The endpoint response wrappers live in `Softgeng\UploadPost\Data\Responses`; the
 
 An original failure stays failed even after a successful retry. Check `$result->retried_in?->success` before resubmitting. `$status->retries` lists the attempts and their platform results. For TikTok, read `platform_post_id` and `post_id_resolved_late` on status and history items separately from the initial upload's `post_id`.
 
-`$profile->display_name` labels the profile. Each `social_accounts` entry is a `SocialAccountData` object or `null` for an unconnected placeholder. For example, `($profile->social_accounts['instagram'] ?? null)?->reauth_required` distinguishes an expired connection from a missing flag. Use `username` for the account identifier and `handle` for its public name.
+`$profile->display_name` labels the profile. Use `$profile->social_accounts->instagram?->reauth_required` to check whether the account needs reconnection. Use `username` for the account identifier and `handle` for its public name.
+
+Read platforms as nullable properties: `$analytics->data->instagram?->followers`, `$postAnalytics->platforms->youtube?->post_url`, or `$metrics->platforms->facebook?->available_metrics`. All four containers support `foreach` over returned SDK platforms, skipping missing entries and disconnected placeholders. The original response, including unknown platforms, remains available through `toArray()`.
 
 `getAnalytics()` returns a `ProfileAnalyticsData` object per platform. Check for an explicit failure: a successful platform can omit `success`. Missing counts are `null`; a reported zero stays zero.
 
