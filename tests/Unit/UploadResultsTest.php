@@ -16,19 +16,20 @@ test('every supported destination has a matching result property', function (): 
     }
 });
 
-test('iteration preserves repeated, unknown and unnamed results in response order', function (): void {
+test('iteration exposes one result per supported platform and preserves the full raw list', function (): void {
     $raw = ['results' => [
         ['platform' => 'x', 'success' => false],
         ['platform' => 'future', 'post_id' => '123'],
         ['platform' => 'x', 'success' => true],
         ['error' => 'Missing destination'],
+        null,
     ]];
     $status = StatusResponse::fromArray($raw);
     $entries = iterator_to_array($status->results);
     expect($status->results->x->success)->toBeFalse()
         ->and($status->results->youtube)->toBeNull()
-        ->and(array_keys($entries))->toBe(['x', 'future', 0, 1])
-        ->and(array_column($entries, 'raw'))->toBe($raw['results'])
+        ->and($entries)->toBe(['x' => $status->results->x])
+        ->and($status->raw)->toBe($raw)
         ->and($status->toArray())->toBe($raw)
         ->and(iterator_to_array(UploadResponse::fromArray([])->results))->toBe([]);
 });

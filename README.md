@@ -311,7 +311,7 @@ Upload-Post checks account access, provider permissions, current platform limits
 
 Use `$e->getMessage()`, `$e->status`, and `$e->payload` for the message, HTTP status, and full decoded response. `$e->error_code` and `$e->request_id` default to `null` when absent. Uploads, status responses, retry attempts and API exceptions all expose `UploadResults`, for example `$response->results->youtube?->post_url` and `$e->results->linkedin?->error`.
 
-Each platform property returns its first result or `null` if absent. `foreach ($response->results as $result)` visits every entry in API order, including unknown platforms. Read `$result->platform` for the destination: repeated and unnamed entries have numeric iteration keys.
+Each platform property returns its first result or `null` if absent. `foreach ($response->results as $platform => $result)` visits each supported destination present once. For the complete original payload, including repeated or unknown entries, use `$response->toArray()` or `$e->payload`.
 
 An HTTP 200 upload can still fail on individual platforms. Check `$response->results` before retrying so you don't publish twice to destinations that succeeded.
 
