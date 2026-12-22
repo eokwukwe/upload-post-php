@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace Softgeng\UploadPost\Data\Responses;
 
-use Softgeng\UploadPost\Data\PlatformUploadResult;
+use Softgeng\UploadPost\Data\UploadResults;
 use Softgeng\UploadPost\Data\UsageData;
 use Softgeng\UploadPost\Support\Arr;
 
@@ -12,7 +12,6 @@ final readonly class UploadResponse extends ApiResponse
 {
     /**
      * @param  array<int|string, mixed>  $raw
-     * @param  list<PlatformUploadResult>  $results
      */
     public function __construct(
         array $raw,
@@ -21,7 +20,7 @@ final readonly class UploadResponse extends ApiResponse
         public ?string $status = null,
         public ?string $message = null,
         public ?bool $success = null,
-        public array $results = [],
+        public UploadResults $results = new UploadResults,
         public ?string $external_id = null,
         public ?int $total_platforms = null,
         public ?string $scheduled_date = null,
@@ -45,7 +44,7 @@ final readonly class UploadResponse extends ApiResponse
             status: self::stringOrNull(Arr::get($raw, 'status')),
             message: self::stringOrNull(Arr::get($raw, 'message')),
             success: self::boolOrNull(Arr::get($raw, 'success')),
-            results: self::platformResultsFrom(Arr::get($raw, 'results')),
+            results: UploadResults::fromArray(self::arrayOrEmpty($raw['results'] ?? null)),
             external_id: self::stringOrNull(Arr::get($raw, 'external_id')),
             total_platforms: self::intOrNull(Arr::get($raw, 'total_platforms')),
             scheduled_date: self::stringOrNull(Arr::get($raw, 'scheduled_date')),

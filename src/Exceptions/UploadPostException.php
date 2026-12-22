@@ -6,8 +6,7 @@ namespace Softgeng\UploadPost\Exceptions;
 
 use Exception;
 use Illuminate\Http\Client\Response;
-use Softgeng\UploadPost\Data\PlatformUploadResult;
-use Softgeng\UploadPost\Data\Responses\ApiResponse;
+use Softgeng\UploadPost\Data\UploadResults;
 use Throwable;
 
 class UploadPostException extends Exception
@@ -16,8 +15,7 @@ class UploadPostException extends Exception
 
     public readonly ?string $request_id;
 
-    /** @var list<PlatformUploadResult> */
-    public readonly array $results;
+    public readonly UploadResults $results;
 
     /**
      * @param  array<string,mixed>|null  $payload
@@ -31,7 +29,7 @@ class UploadPostException extends Exception
         parent::__construct($message, $status ?? 0, $previous);
         $this->error_code = is_scalar($payload['error_code'] ?? null) ? (string) $payload['error_code'] : null;
         $this->request_id = is_scalar($payload['request_id'] ?? null) ? (string) $payload['request_id'] : null;
-        $this->results = ApiResponse::platformResultsFrom($payload['results'] ?? null);
+        $this->results = UploadResults::fromArray(is_array($payload['results'] ?? null) ? $payload['results'] : []);
     }
 
     public static function fromResponse(Response $response): static

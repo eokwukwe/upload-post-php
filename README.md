@@ -309,7 +309,9 @@ The SDK also validates documented option relationships, including upload-compati
 
 Upload-Post checks account access, provider permissions, current platform limits, and media processing. Catch `Softgeng\UploadPost\Exceptions\UploadPostException` for API errors. HTTP 422 raises its subclass `UploadPostValidationException` by default. With `throwOnValidation: false`, HTTP 422 still throws the base exception, as HTTP 400 does.
 
-Use `$e->getMessage()`, `$e->status`, and `$e->payload` for the message, HTTP status, and full decoded response. `$e->error_code` and `$e->request_id` default to `null` when absent. `$e->results` contains `PlatformUploadResult` objects for both successful and failed destinations, or an empty list if none were returned.
+Use `$e->getMessage()`, `$e->status`, and `$e->payload` for the message, HTTP status, and full decoded response. `$e->error_code` and `$e->request_id` default to `null` when absent. Uploads, status responses, retry attempts and API exceptions all expose `UploadResults`, for example `$response->results->youtube?->post_url` and `$e->results->linkedin?->error`.
+
+Each platform property returns its first result or `null` if absent. `foreach ($response->results as $result)` visits every entry in API order, including unknown platforms. Read `$result->platform` for the destination: repeated and unnamed entries have numeric iteration keys.
 
 An HTTP 200 upload can still fail on individual platforms. Check `$response->results` before retrying so you don't publish twice to destinations that succeeded.
 

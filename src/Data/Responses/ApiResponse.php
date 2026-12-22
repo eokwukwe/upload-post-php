@@ -7,7 +7,6 @@ namespace Softgeng\UploadPost\Data\Responses;
 use Softgeng\UploadPost\Data\CommentData;
 use Softgeng\UploadPost\Data\HistoryItemData;
 use Softgeng\UploadPost\Data\MediaData;
-use Softgeng\UploadPost\Data\PlatformUploadResult;
 use Softgeng\UploadPost\Data\QueueSlotData;
 use Softgeng\UploadPost\Data\ResourceData;
 use Softgeng\UploadPost\Data\ResponseData;
@@ -17,23 +16,6 @@ use Softgeng\UploadPost\Data\UserProfileData;
 
 abstract readonly class ApiResponse extends ResponseData
 {
-    /**
-     * @return list<PlatformUploadResult>
-     */
-    public static function platformResultsFrom(mixed $value): array
-    {
-        if (! is_array($value)) {
-            return [];
-        }
-
-        $results = [];
-        foreach ($value as $platform => $result) {
-            $results[] = PlatformUploadResult::fromArray(is_array($result) ? $result : ['value' => $result], is_string($platform) ? $platform : null);
-        }
-
-        return $results;
-    }
-
     /**
      * @return list<ResponseItem>
      */

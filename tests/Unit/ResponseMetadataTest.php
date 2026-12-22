@@ -18,7 +18,7 @@ test('successful retries leave the original platform failure intact', function (
         ]],
     ];
     $status = StatusResponse::fromArray($raw);
-    $result = $status->results[0];
+    $result = $status->results->instagram;
 
     expect($result->success)->toBeFalse()
         ->and($result->retried_in?->success)->toBeTrue()
@@ -26,14 +26,14 @@ test('successful retries leave the original platform failure intact', function (
         ->and($result->retried_in?->request_id)->toBe('second')
         ->and($status->retries[0]->request_id)->toBe('second')
         ->and($status->retries[0]->retry_of_request_id)->toBe('first')
-        ->and($status->retries[0]->results[0]->platform)->toBe('instagram')
-        ->and($status->retries[0]->results[0]->success)->toBeTrue()
+        ->and($status->retries[0]->results->instagram->platform)->toBe('instagram')
+        ->and($status->retries[0]->results->instagram->success)->toBeTrue()
         ->and($status->toArray())->toBe($raw);
 });
 
 test('status and history distinguish delayed platform identifiers from post IDs', function (): void {
     $post = ['platform' => 'tiktok', 'platform_post_id' => '001', 'post_id_resolved_late' => true];
-    $result = StatusResponse::fromArray(['results' => [$post]])->results[0];
+    $result = StatusResponse::fromArray(['results' => [$post]])->results->tiktok;
     $history = HistoryResponse::fromArray(['history' => [$post, ['platform_post_id' => ['a', 'b'], 'warnings' => ['pending']]]]);
 
     expect($result->post_id)->toBeNull()

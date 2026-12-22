@@ -185,10 +185,10 @@ it('preserves error details and mixed platform outcomes', function (int $status,
             ->and($e->status)->toBe($status)
             ->and($e->error_code)->toBe('invalid_parameter')
             ->and($e->request_id)->toBe('request-42')
-            ->and($e->results[0]->post_id)->toBe('123')
-            ->and($e->results[1]->platform)->toBe('linkedin')
-            ->and($e->results[1]->error)->toBe('Title too long')
-            ->and($e->results[1]->linkedin_status)->toBe(422)
+            ->and($e->results->x->post_id)->toBe('123')
+            ->and($e->results->linkedin->platform)->toBe('linkedin')
+            ->and($e->results->linkedin->error)->toBe('Title too long')
+            ->and($e->results->linkedin->linkedin_status)->toBe(422)
             ->and($e->payload)->toBe($payload);
     });
 })->with([

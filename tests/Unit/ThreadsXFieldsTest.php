@@ -31,7 +31,7 @@ it('separates Instagram Story sharing from Threads success in status and history
     $row = ['platform' => 'threads', 'success' => true] + $fields;
     $status = StatusResponse::fromArray(['results' => ['threads' => $row]]);
     $history = HistoryResponse::fromArray(['history' => [$row]]);
-    foreach ([$status->results[0], $history->history[0]] as $result) {
+    foreach ([$status->results->threads, $history->history[0]] as $result) {
         expect($result->success)->toBeTrue()
             ->and($result->crossreshare_to_ig_status)->toBe($expected)
             ->and($result->raw)->toBe($row);

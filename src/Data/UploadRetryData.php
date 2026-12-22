@@ -4,16 +4,13 @@ declare(strict_types=1);
 
 namespace Softgeng\UploadPost\Data;
 
-use Softgeng\UploadPost\Data\Responses\ApiResponse;
-
 final readonly class UploadRetryData extends ResponseData
 {
-    /** @param list<PlatformUploadResult> $results */
     public function __construct(
         array $raw,
         public ?string $request_id = null,
         public ?string $retry_of_request_id = null,
-        public array $results = [],
+        public UploadResults $results = new UploadResults,
     ) {
         parent::__construct($raw);
     }
@@ -25,7 +22,7 @@ final readonly class UploadRetryData extends ResponseData
             $raw,
             self::stringOrNull($raw['request_id'] ?? null),
             self::stringOrNull($raw['retry_of_request_id'] ?? null),
-            ApiResponse::platformResultsFrom($raw['results'] ?? null),
+            UploadResults::fromArray(self::arrayOrEmpty($raw['results'] ?? null)),
         );
     }
 }

@@ -11,7 +11,7 @@ use Softgeng\UploadPost\Enums\UploadType;
 use Softgeng\UploadPost\Support\MultipartPayload;
 
 it('keeps Facebook thumbnail status separate from publishing success', function (array $fields, ?bool $expected): void {
-    $result = UploadResponse::fromArray(['results' => ['facebook' => ['success' => true] + $fields]])->results[0];
+    $result = UploadResponse::fromArray(['results' => ['facebook' => ['success' => true] + $fields]])->results->facebook;
     expect($result->success)->toBeTrue()
         ->and($result->thumbnail_set)->toBe($expected)
         ->and($result->thumbnail_error)->toBe($fields['thumbnail_error'] ?? null);
