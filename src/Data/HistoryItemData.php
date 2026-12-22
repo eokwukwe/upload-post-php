@@ -18,7 +18,8 @@ final readonly class HistoryItemData extends ResponseData
         public ?string $media_type = null,
         public ?string $upload_timestamp = null,
         public ?bool $success = null,
-        public mixed $platform_post_id = null,
+        /** @var string|array<int|string, mixed>|null */
+        public string|array|null $platform_post_id = null,
         public ?string $post_url = null,
         public ?string $error_message = null,
         public ?string $post_title = null,
@@ -37,6 +38,9 @@ final readonly class HistoryItemData extends ResponseData
         /** @var array<int|string, mixed> */
         public array $prevalidation_metadata = [],
         public ?ThreadsCrossreshareStatus $crossreshare_to_ig_status = null,
+        public ?bool $post_id_resolved_late = null,
+        /** @var list<string> */
+        public array $warnings = [],
     ) {
         parent::__construct($raw);
     }
@@ -52,7 +56,7 @@ final readonly class HistoryItemData extends ResponseData
             self::stringOrNull(Arr::get($raw, 'media_type')),
             self::stringOrNull(Arr::get($raw, 'upload_timestamp')),
             self::boolOrNull(Arr::get($raw, 'success')),
-            Arr::get($raw, 'platform_post_id'),
+            self::platformPostId($raw['platform_post_id'] ?? null),
             self::stringOrNull(Arr::get($raw, 'post_url')),
             self::stringOrNull(Arr::get($raw, 'error_message')),
             self::stringOrNull(Arr::get($raw, 'post_title')),
@@ -69,6 +73,8 @@ final readonly class HistoryItemData extends ResponseData
             self::arrayOrEmpty(Arr::get($raw, 'changes')),
             self::arrayOrEmpty(Arr::get($raw, 'prevalidation_metadata')),
             ThreadsCrossreshareStatus::tryFrom(self::stringOrNull($raw['crossreshare_to_ig_status'] ?? null) ?? ''),
+            self::boolOrNull($raw['post_id_resolved_late'] ?? null),
+            array_values(array_filter(self::arrayOrEmpty($raw['warnings'] ?? null), is_string(...))),
         );
     }
 }

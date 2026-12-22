@@ -57,6 +57,12 @@ abstract readonly class ResponseData
         return is_numeric($value) ? (int) $value : null;
     }
 
+    /** @return string|array<int|string, mixed>|null */
+    protected static function platformPostId(mixed $value): string|array|null
+    {
+        return is_array($value) ? $value : self::stringOrNull($value);
+    }
+
     /**
      * @return array<int|string, mixed>
      */

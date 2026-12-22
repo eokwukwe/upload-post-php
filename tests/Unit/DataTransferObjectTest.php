@@ -1424,9 +1424,8 @@ test('response collections expose endpoint-specific DTO fields and preserve unkn
         ->and($history->history[0]->platform_post_id)->toBe('post-1')
         ->and($history->history[0]->request_id)->toBe('req-1')
         ->and($history->history[0]->dashboard)->toBeTrue()
-        ->and($profiles->profiles[0]->social_accounts)->toBe([
-            'instagram' => ['display_name' => 'Instagram profile'],
-        ])
+        ->and(array_keys($profiles->profiles[0]->social_accounts))->toBe(['instagram'])
+        ->and($profiles->profiles[0]->social_accounts['instagram']?->display_name)->toBe('Instagram profile')
         ->and($profiles->profiles[1]->social_accounts)->toBe([]);
 });
 

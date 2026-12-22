@@ -28,6 +28,7 @@ final readonly class UploadResponse extends ApiResponse
         public ?UsageData $usage = null,
         /** @var list<string> */
         public array $warnings = [],
+        public ?string $queue_slot = null,
     ) {
         parent::__construct($raw);
     }
@@ -50,6 +51,7 @@ final readonly class UploadResponse extends ApiResponse
             scheduled_date: self::stringOrNull(Arr::get($raw, 'scheduled_date')),
             usage: is_array(Arr::get($raw, 'usage')) ? UsageData::fromArray(Arr::get($raw, 'usage')) : null,
             warnings: array_values(array_filter(self::arrayOrEmpty(Arr::get($raw, 'warnings')), is_string(...))),
+            queue_slot: self::stringOrNull($raw['queue_slot'] ?? null),
         );
     }
 }

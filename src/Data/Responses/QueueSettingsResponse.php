@@ -16,6 +16,7 @@ final readonly class QueueSettingsResponse extends ApiResponse
         array $raw,
         public ?bool $success = null,
         public ?QueueSettingsData $queue_settings = null,
+        public ?bool $configured = null,
     ) {
         parent::__construct($raw);
     }
@@ -33,6 +34,7 @@ final readonly class QueueSettingsResponse extends ApiResponse
             is_array($settings)
                 ? QueueSettingsData::fromArray($settings)
                 : null,
+            self::boolOrNull($raw['configured'] ?? null),
         );
     }
 }

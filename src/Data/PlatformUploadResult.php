@@ -63,6 +63,10 @@ final readonly class PlatformUploadResult extends ResponseData
         public ?int $audience_count = null,
         public ?bool $thumbnail_set = null,
         public ?ThreadsCrossreshareStatus $crossreshare_to_ig_status = null,
+        public ?RetryResultData $retried_in = null,
+        /** @var string|array<int|string, mixed>|null */
+        public string|array|null $platform_post_id = null,
+        public ?bool $post_id_resolved_late = null,
     ) {
         parent::__construct($raw);
     }
@@ -122,6 +126,9 @@ final readonly class PlatformUploadResult extends ResponseData
             self::intOrNull(Arr::get($raw, 'audience_count')),
             self::boolOrNull(Arr::get($raw, 'thumbnail_set')),
             ThreadsCrossreshareStatus::tryFrom(self::stringOrNull($raw['crossreshare_to_ig_status'] ?? null) ?? ''),
+            is_array($raw['retried_in'] ?? null) ? RetryResultData::fromArray($raw['retried_in']) : null,
+            self::platformPostId($raw['platform_post_id'] ?? null),
+            self::boolOrNull($raw['post_id_resolved_late'] ?? null),
         );
     }
 }

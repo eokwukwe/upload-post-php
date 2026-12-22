@@ -10,7 +10,7 @@ final readonly class UserProfileData extends ResponseData
 {
     /**
      * @param  array<string, mixed>  $raw
-     * @param  array<string, mixed>  $social_accounts
+     * @param  array<string, SocialAccountData|null>  $social_accounts
      * @param  array<string, string>  $ui_labels
      */
     public function __construct(
@@ -25,6 +25,7 @@ final readonly class UserProfileData extends ResponseData
         public ?string $linkedin_page_name = null,
         public ?string $selected_page_id = null,
         public ?string $selected_page_name = null,
+        public ?string $display_name = null,
     ) {
         parent::__construct($raw);
     }
@@ -44,10 +45,11 @@ final readonly class UserProfileData extends ResponseData
             self::stringOrNull(Arr::get($raw, 'linkedin_page_name')),
             self::stringOrNull(Arr::get($raw, 'selected_page_id')),
             self::stringOrNull(Arr::get($raw, 'selected_page_name')),
+            self::stringOrNull($raw['display_name'] ?? null),
         );
     }
 
-    /** @return array<string, mixed> */
+    /** @return array<string, SocialAccountData|null> */
     private static function socialAccountsFrom(mixed $value): array
     {
         if (! is_array($value)) {
@@ -57,7 +59,7 @@ final readonly class UserProfileData extends ResponseData
         $accounts = [];
         foreach ($value as $platform => $account) {
             if (is_string($platform)) {
-                $accounts[$platform] = $account;
+                $accounts[$platform] = is_array($account) ? SocialAccountData::fromArray($account) : null;
             }
         }
 
