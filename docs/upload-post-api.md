@@ -5050,7 +5050,7 @@ Each platform result of a failed upload carries one of these in `error_code` (st
 | `platform_unavailable` | The platform failed or timed out. | Retry later. |
 | `profile_blocked_by_plan` | A scheduled post was not sent because its profile is not available on the account's current plan. | Upgrade the plan, or schedule the post on a profile the plan includes. |
 | `profile_not_found` | A scheduled post was not sent because its profile no longer exists. | Schedule the post again on an existing profile (GET /uploadposts/users lists them). |
-| `profile_platform_mapping_invalid` | The profile has no valid connection for this platform (missing, or pointing to an account that no longer belongs to it); the platform was skipped. | Reconnect the platform on that profile, then post again. |
+| `profile_platform_mapping_invalid` | The profile has no valid connection for this platform (missing, or pointing to an account that no longer belongs to it). The platform was skipped, or failed when the account was disconnected while the post waited for an automatic retry. | Reconnect the platform on that profile, then post again. |
 | `reached_active_user_cap` | TikTok's daily active-user quota for the app is used up (TikTok's own code). | Retry tomorrow. |
 | `telegram_paid_broadcast_not_allowed` | Telegram refused a post sent with telegram_allow_paid_broadcast: paid broadcasts need at least 100,000 Telegram Stars on the bot's balance and 100,000 monthly active users. Nothing was sent. | Send the post again without telegram_allow_paid_broadcast. |
 | `threads_geo_gating_not_eligible` | The post used threads_allowlisted_country_codes and Meta has not made this Threads account eligible for geo-gating, so Threads refused it. | Post without threads_allowlisted_country_codes; GET /uploadposts/threads/geo-gating tells whether the account is eligible. |
@@ -5064,7 +5064,8 @@ Each platform result of a failed upload carries one of these in `error_code` (st
 | `x_unknown_outcome` | The post was sent to X but X did not confirm whether it was created: it may already be published. Upload-Post never re-sends it. | Check the X account before posting again, or it could be posted twice. |
 | `youtube_api_quota_exceeded` | The YouTube API quota for today is used up. | Retry after midnight Pacific Time. |
 | `youtube_channel_daily_limit` | YouTube refused more uploads today for this channel. | Retry tomorrow. |
-| `youtube_project_daily_upload_limit` | YouTube's daily upload limit of Upload-Post's Google Cloud project (a temporary limit on our side, not a limit of your channel) is used up; nothing was published. `retry_after` says when it resets (midnight Pacific Time). | Nothing: a queued or scheduled post is retried automatically after the reset (`retry_at`). Otherwise send it again after `retry_after`. |
+| `youtube_free_plan_limit` | A Free account over its YouTube allowance while YouTube limits the daily uploads of Upload-Post. Nothing was sent to YouTube; the other platforms of the request are not affected. | Upgrade to a paid plan (`upgrade_url`), or wait until your last YouTube video is 30 days old. [Details](/guides/youtube-upload-limit) |
+| `youtube_project_daily_upload_limit` | YouTube's daily upload limit of Upload-Post's Google Cloud project (shared by all customers, not a limit of your channel) is used up; nothing was published. `retry_after` says when it resets (midnight Pacific Time). | With `retry_at`: nothing, the post is retried automatically at that time (a limited number of posts a day, paid plans only). Without it: send it again after `retry_after`. [Details](/guides/youtube-upload-limit) |
 
 ## Errors of a request
 
@@ -5245,7 +5246,7 @@ What an endpoint answers when it refuses a request (352 codes). The full detail 
 | `invalid_view` | 400 | Invalid request, or Google rejected it. | `GET /api/uploadposts/google-business/categories`, `GET /api/uploadposts/google-business/categories/batch` |
 | `invalid_white_label_field` | 400 | Missing username, or an invalid connect_theme, ui_labels, client_approval (true or false; checked while post approvals are on) or preserve_settings. | `POST /api/uploadposts/users/generate-jwt` |
 | `invitation_not_found` | 404 | Not found. | `POST /api/uploadposts/google-business/invitations/accept`, `POST /api/uploadposts/google-business/invitations/decline` |
-| `job_not_finished` | 409 | The job is still pending or running, so there is nothing to retry yet. Edit or cancel the scheduled post instead. A job waiting for an automatic retry (a platform deferred until a limit resets) answers this with `retry_at` and `waiting_platforms`: it publishes by itself. | `POST /api/uploadposts/posts/retry` |
+| `job_not_finished` | 409 | The job is still pending or running, so there is nothing to retry yet. Edit or cancel the scheduled post instead. A job waiting for an automatic retry (a platform deferred until a limit resets) answers this with `retry_at` and `waiting_platforms`: it publishes by itself. Also when an earlier retry of the same post is still in progress: `retrying_in` maps each platform to it. | `POST /api/uploadposts/posts/retry` |
 | `last_owner` | 409 | Conflict. | `DELETE /api/uploadposts/google-business/admins`, `PATCH /api/uploadposts/google-business/admins` |
 | `link_not_editable` | 400 | Invalid request, or Google rejected it. | `PATCH /api/uploadposts/google-business/place-actions` |
 | `linkedin_comment_not_allowed` | 403 | The connected account lacks the required scope. LinkedIn: when LinkedIn does not let the identity the comment is made as (returned in `actor`) comment on that post; it is LinkedIn's answer for that post, not a rate limit, so retrying or reconnecting does not change it (`linkedin_status` carries the status LinkedIn sent). | `POST /api/uploadposts/comments/create` |
@@ -7545,7 +7546,7 @@ This endpoint is crucial for uploads, as it provides you with the necessary `ID`
 
 ### **Get Pinterest Boards**
 
-This endpoint allows you to get a list of all boards (public and secret) from a connected Pinterest account. You will need a board `ID` to post a Pin to it.
+This endpoint allows you to get a list of all boards (public and secret) from a connected Pinterest account. Secret boards appear on accounts connected since December 22, 2026: reconnect Pinterest if yours is older. You will need a board `ID` to post a Pin to it.
 
 -   **Method:** `GET`
 -   **Endpoint:** `/api/uploadposts/pinterest/boards`
@@ -27324,7 +27325,7 @@ A disabled subscription stays listed for 30 days. Create it again (same `url`, `
 
 ## Events
 
-`upload_completed`, `social_account_connected`, `social_account_disconnected`, `social_account_reauth_required`, `dm_received`, `comment_received`, `telegram_update`, `review_received`, `review_updated`, `customer_media_received`, `listing_google_update`, `listing_duplicate`, `listing_control_changed`, `post_analytics_updated`, the [Threads events](./webhooks.md#threads-events) (`threads_post_published`, `threads_post_deleted`, `threads_mention_received`) and the [phone number events](./phone-numbers.md#webhook-events) (`sms_received`, `call_received`, `voicemail_received`, `phone_number_activated`, `phone_number_declined`, `phone_number_released`, `phone_number_port_out`, `phone_number_kyc_comment`, `phone_number_kyc_resubmitted`). While those features are on, also `youtube_video_published` / `youtube_video_updated` ([YouTube push](./youtube-push.md)) and the [post approval events](./team-roles-approvals.md#webhook-events). An unknown name answers `400` with `reason: invalid_events` and the `allowed_events` list.
+`upload_completed`, `upload_deferred`, `social_account_connected`, `social_account_disconnected`, `social_account_reauth_required`, `dm_received`, `comment_received`, `telegram_update`, `review_received`, `review_updated`, `customer_media_received`, `listing_google_update`, `listing_duplicate`, `listing_control_changed`, `post_analytics_updated`, the [Threads events](./webhooks.md#threads-events) (`threads_post_published`, `threads_post_deleted`, `threads_mention_received`) and the [phone number events](./phone-numbers.md#webhook-events) (`sms_received`, `call_received`, `voicemail_received`, `phone_number_activated`, `phone_number_declined`, `phone_number_released`, `phone_number_port_out`, `phone_number_kyc_comment`, `phone_number_kyc_resubmitted`). While those features are on, also `youtube_video_published` / `youtube_video_updated` ([YouTube push](./youtube-push.md)) and the [post approval events](./team-roles-approvals.md#webhook-events). An unknown name answers `400` with `reason: invalid_events` and the `allowed_events` list.
 
 ## Errors
 
@@ -27693,6 +27694,7 @@ You can subscribe to specific event types using the `webhook_events` object. Set
 | Event | Description |
 | :--- | :--- |
 | `upload_completed` | Fired when an upload process completes (success or failure). |
+| `upload_deferred` | A platform's daily limit delayed an upload: it runs again by itself at `retry_at`. See [the payload](#upload_deferred). **Opt-in.** |
 | `social_account_connected` | Fired when a social account is connected or reconnected. |
 | `social_account_disconnected` | Fired when a social account is disconnected (manually or automatically). |
 | `social_account_reauth_required` | Fired when a social account requires re-authentication. |
@@ -27721,7 +27723,7 @@ You can subscribe to specific event types using the `webhook_events` object. Set
 | `phone_number_kyc_comment` | The carrier's reviewer wrote about the identity review of a phone number (one event per message). **Opt-in.** |
 | `phone_number_kyc_resubmitted` | Corrections of a declined identity review were sent: the number is in review again. **Opt-in.** |
 
-`dm_received`, `comment_received`, `telegram_update`, `post_analytics_updated`, the [Threads events](#threads-events) and the [phone number events](#phone-number-events) are only sent when you list them explicitly in `webhook_events`: leaving `webhook_events` empty does not turn them on, so an existing integration does not start receiving a call for every message. They are delivered only to webhooks, never to Telegram, Slack or WhatsApp.
+`upload_deferred`, `dm_received`, `comment_received`, `telegram_update`, `post_analytics_updated`, the [Threads events](#threads-events) and the [phone number events](#phone-number-events) are only sent when you list them explicitly in `webhook_events`: leaving `webhook_events` empty does not turn them on, so an existing integration does not start receiving a call for every message. They are delivered only to webhooks, never to Telegram, Slack or WhatsApp.
 
 The first time you subscribe to one of them, Upload-Post asks the network to start sending that account's activity. It is in place within a few seconds of saving your settings (Bluesky DMs: see the table below). Accounts reconnected later are picked up again automatically.
 
@@ -27789,6 +27791,29 @@ Sent when an upload process completes (whether successfully or with a failure).
 | `result.post_id` | `string` | The post's id on the platform, when the platform returns one (it can be the same value as `publish_id`). |
 | `result.error` | `string` | A description of the error if the upload failed. |
 | `created_at` | `string` | The timestamp of the event in ISO 8601 format. |
+
+### `upload_deferred`
+
+Sent when a platform's daily limit delays an upload and Upload-Post will run it again by itself, today the [YouTube daily upload limit](../guides/youtube-upload-limit.md). It is **not a final result**: `upload_completed` still arrives after `retry_at`, with success or failure. Don't send the post again. **Opt-in**: it is only sent to webhooks whose `webhook_events` names it.
+
+```json
+{
+  "event": "upload_deferred",
+  "user_email": "user@example.com",
+  "profile_username": "my-profile",
+  "platform": "youtube",
+  "title": "My video",
+  "error_code": "youtube_project_daily_upload_limit",
+  "message": "YouTube's daily upload limit...",
+  "retry_at": "2026-12-23T08:23:00+00:00",
+  "job_id": "scheduler_job_123",
+  "request_id": "a1b2c3d4",
+  "external_id": "my-campaign-42",
+  "created_at": "2026-12-22T17:05:12.000000"
+}
+```
+
+`request_id` and `external_id` are only included when the upload has them.
 
 ### `social_account_connected`
 
@@ -35828,7 +35853,7 @@ Full list in the [Upload Video reference](../api/upload-video.md#youtube):
 - **`title` is required** for YouTube uploads.
 - **Daily cap:** YouTube videos are capped per connected channel per rolling 24 h; see [upload limits](./limit-of-uploads.md).
 - **Big files:** use [`async_upload=true`](./async-uploads.md) and poll [Upload Status](../api/upload-status.md); synchronous requests fall back to background after 59 s.
-- **Quota:** Upload-Post uses its own YouTube API quota; there is no Google Cloud project to set up.
+- **Quota:** Upload-Post uses its own YouTube API quota; there is no Google Cloud project to set up. YouTube limits how many videos can be uploaded each day, shared by all customers: see [YouTube daily upload limit](./youtube-upload-limit.md).
 - **Formats:** see [Video Requirements](../api/video-requirements.md).
 
 
@@ -36714,13 +36739,13 @@ X counts each item it returns **once per UTC day**: reading the same post again 
 
 | Plan | Daily X allowance | Live post reads per day (approx.) | Posts per day (approx.) |
 |---|---|---|---|
-| Free | $0.033 (about $1 a month) | 5 | 2 |
+| Free | $0.04 (about $1.20 a month) | 5 | 2 |
 | Basic | $0.80 | 128 | 53 |
 | Professional | $1.65 | 264 | 110 |
 | Advanced | $4.90 | 784 | 326 |
 | Business | $14.60 | 2,336 | 973 |
 
-The numbers are approximate: reads can use up to 80 % of the allowance (the rest is kept for publishing), and a read that returns users or media counts differently from a read of posts. The "posts per day" column assumes you only publish that day.
+The numbers are approximate: reads can use up to 80 % of the allowance (the rest is kept for publishing), and a read that returns users or media counts differently from a read of posts. When only the posts fit in what is left, the X media list comes without image and video URLs. The "posts per day" column assumes you only publish that day.
 
 The allowance is for the whole Upload-Post account, not per X account. The existing [daily post caps per X account](./limit-of-uploads.md) still apply on top of it: 10 posts per 24 hours on Free and Basic, 20 on Professional and 30 on Advanced and Business.
 
@@ -36847,6 +36872,81 @@ There is no separate add-on to buy more X usage. The [X Links add-on](./x-links-
 - [X: mentions, reads, lists and actions](../api/x-reads.md)
 - [Pricing & Limits](../resources/pricing-and-limits.md)
 - [Error codes](../api/error-codes.md)
+
+
+---
+# YouTube daily upload limit
+URL: https://docs.upload-post.com/guides/youtube-upload-limit
+
+# YouTube daily upload limit
+
+YouTube limits **how many videos can be uploaded each day through Upload-Post**. That limit is **shared by all our customers**. When it is used up, YouTube accepts no more uploads from us until the next day, whatever your plan and however few videos you have sent.
+
+**In short:**
+
+- It is **not a problem with your channel or your account**, and reconnecting YouTube does not change it.
+- The limit resets every day at **midnight Pacific Time** (08:00 UTC in winter, 07:00 UTC in summer).
+- It only affects **YouTube uploads**. The other platforms in the same post are published as usual.
+- **Raising it depends on YouTube.** We have already asked them for more and are working with them on it. We don't have a date.
+
+## What happens to my video
+
+| Your plan | When the daily limit is used up |
+|---|---|
+| Paid plans | Some videos are **rescheduled automatically** for shortly after the reset. There are a limited number of places each day, given in order of arrival. Once they are taken, the upload **fails** and you need to send it again after the reset. |
+| Free | The upload **fails**. Send it again after the reset. |
+
+We email you the first time each day that one of your videos is rescheduled, and the first time one is not published.
+
+A rescheduled video appears in your [calendar](https://app.upload-post.com/calendar), where you can move it or delete it. If you use the API, turn on the [`upload_deferred` webhook](../api/webhooks.md#upload_deferred) to be told about each one. **Don't send it again**, or it will be published twice.
+
+## Free plan: 1 YouTube video every 30 days
+
+While YouTube keeps this limit, Free accounts can publish **1 YouTube video every 30 days**. After that, YouTube uploads return `youtube_free_plan_limit`. The other platforms of the Free plan are not affected. [Paid plans](https://app.upload-post.com/pricing) don't have this restriction, but they do share the daily limit described above.
+
+## How to publish on time
+
+The limit is used up as the day goes on, so **upload early and let YouTube publish at the time you want**:
+
+1. Send the video soon after the reset, ideally between **08:15 and 12:00 UTC**.
+2. Add `youtube_publish_at` with the date and time you want it to go public.
+
+YouTube keeps the video private and publishes it at that time.
+
+```bash
+curl -X POST https://api.upload-post.com/api/upload \
+  -H 'Authorization: Apikey YOUR_API_KEY' \
+  -F 'user=your_profile' \
+  -F 'platform[]=youtube' \
+  -F 'title=My video' \
+  -F 'video=@/path/to/video.mp4' \
+  -F 'youtube_publish_at=2027-01-15T18:00:00Z'
+```
+
+Keep in mind:
+
+- `scheduled_date` is different: Upload-Post holds the video and uploads it **at that time**, when the limit may already be used up.
+- Don't combine `youtube_publish_at` with a first comment: YouTube doesn't accept comments on a video that is still private.
+
+Uploading early improves your chances a lot, but we can't guarantee a place.
+
+## What the API returns
+
+| `error_code` | Meaning | What to do |
+|---|---|---|
+| `youtube_project_daily_upload_limit` with `retry_at` | The video was rescheduled for that time. | Nothing. Don't send it again. |
+| `youtube_project_daily_upload_limit` without `retry_at` | The video was not published and will not be retried. | Send it again after `retry_after`. |
+| `youtube_free_plan_limit` | Free account over its YouTube allowance. | Upgrade, or wait until your last YouTube video is 30 days old. |
+
+Check it with [Upload Status](../api/upload-status.md). Failed uploads don't count towards your monthly uploads.
+
+## Common questions
+
+**Can I pay for more, or get my own quota?** No. YouTube sets the limit for Upload-Post as a whole, so we can't sell or reserve part of it, and you can't connect your own Google Cloud project.
+
+**Is it the same as the limit of 30 videos per channel?** No. That one is [per connected channel](./limit-of-uploads.md) and still applies.
+
+**When will it be fixed?** When YouTube raises the limit. We'll update this page as soon as that happens, so there is no need to write to us to ask.
 
 
 ---
@@ -38959,7 +39059,7 @@ All paid plans include **unlimited uploads** (unlimited API upload calls per mon
 | **FFmpeg video editor API** | 30 min/mo | 300 min/mo | 1,000 min/mo | 3,000 min/mo | 10,000 min/mo |
 | **AI Shorts Uploader** | 10 analyses/mo | 100 analyses/mo | 300 analyses/mo | 600 analyses/mo | 1,000 analyses/mo |
 | **DMs & comment replies per day** | 10 | 500 | 1,000 | 2,000 | 5,000 |
-| **[Daily X (Twitter) allowance](../guides/x-usage-limits.md)** | $0.033 | $0.80 | $1.65 | $4.90 | $14.60 |
+| **[Daily X (Twitter) allowance](../guides/x-usage-limits.md)** | $0.04 | $0.80 | $1.65 | $4.90 | $14.60 |
 
 Team seats include the owner. After a downgrade, members beyond the new plan's seats (the last invited) are suspended with `403` `TEAM_SEAT_SUSPENDED` until the owner upgrades or removes a member; nobody is deleted.
 
@@ -38973,7 +39073,7 @@ Annual billing saves up to 33% vs. monthly (Basic and Professional; about 20% on
 
 ## Upload limits per plan
 
-- **Free:** 10 uploads per month; exceeding it returns `429` with your current `usage`. TikTok uploads return `403` (paid plans only).
+- **Free:** 10 uploads per month; exceeding it returns `429` with your current `usage`. TikTok uploads return `403` (paid plans only). YouTube is limited to 1 video every 30 days [for now](../guides/youtube-upload-limit.md).
 - **Paid plans:** unlimited monthly API upload calls. You're still subject to the per-platform daily caps below, your plan's profile count, and each network's own rules.
 
 ## Daily platform caps (per connected account, rolling 24 h)
@@ -38985,7 +39085,7 @@ Upload-Post enforces hard caps per connected social account to protect accounts 
 | Instagram | 50 |
 | TikTok | 15 |
 | LinkedIn | 150 |
-| YouTube | 30 |
+| YouTube | 30 (plus the [daily limit shared by all customers](../guides/youtube-upload-limit.md)) |
 | Facebook | 25 |
 | X (Twitter) | Per plan: Free/Basic 10 · Professional 20 · Advanced/Business 30 |
 | Threads | 50 |
@@ -39013,7 +39113,7 @@ From the [Rate Limits guide](../guides/rate-limits.md):
 - **White-label JWT connect URLs** expire after 48 hours ([User Profiles API](../api/user-profiles.md)).
 - **AutoDM monitors:** 2 per profile per day, auto-expire after 15 days ([AutoDM API](../api/autodms.md)). Account-wide rules do not expire (up to 10 per account; on Instagram, 150 DMs per account every 15 minutes, monitor DMs included, plus the daily DM allowance; on TikTok, YouTube, Threads and Bluesky, at most 25 replies per check, 10 on YouTube, plus the daily DM allowance).
 - **DMs and comment replies:** Free 10, Basic 500, Professional 1,000, Advanced 2,000, Business 5,000 per account per day, shared by [DMs](../api/instagram-dms.md), [comment replies](../api/instagram-comments.md) (private and public) and [AutoDM](../api/autodms.md). Every send attempt counts, failed ones too. Resets at 00:00 UTC; over the limit returns `429`.
-- **X (Twitter) daily allowance:** every plan includes a daily X allowance per account (Free $0.033, Basic $0.80, Professional $1.65, Advanced $4.90, Business $14.60, at X's API prices), shared by publishing and live X reads and reset at 00:00 UTC. Publishing has priority; past it, reads return stored data. Details: [X (Twitter) usage limits](../guides/x-usage-limits.md).
+- **X (Twitter) daily allowance:** every plan includes a daily X allowance per account (Free $0.04, Basic $0.80, Professional $1.65, Advanced $4.90, Business $14.60, at X's API prices), shared by publishing and live X reads and reset at 00:00 UTC. Publishing has priority; past it, reads return stored data. Details: [X (Twitter) usage limits](../guides/x-usage-limits.md).
 - **Per-platform media caps** (file size, duration, carousel items): see [Video Requirements](../api/video-requirements.md), [Photo Requirements](../api/photo-requirements.md) and [Character Limits](./character-limits.md).
 
 

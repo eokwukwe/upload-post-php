@@ -1928,3 +1928,18 @@ test('LinkedIn poll duration validates documented values', function (): void {
             options: new PlatformOptions(linkedin: new LinkedInOptions(linkedin_poll_duration: 'TWO_DAYS')),
         ))->toThrow(InvalidArgumentException::class, 'linkedin_poll_duration must be one of ONE_DAY, THREE_DAYS, SEVEN_DAYS, FOURTEEN_DAYS, 1, 3, 7, or 14.');
 });
+
+test('YouTube retry timing distinguishes automatic rescheduling from a quota reset', function (): void {
+    $limit = ['error_code' => 'youtube_project_daily_upload_limit'];
+    $deferred = StatusResponse::fromArray(['results' => ['youtube' => $limit + [
+        'retry_at' => '2026-12-23T08:23:00+00:00',
+        'retry_after' => '2026-12-23T08:00:00Z',
+    ]]])->results[0];
+    $failed = StatusResponse::fromArray(['results' => ['youtube' => $limit + ['retry_after' => 0]]])->results[0];
+
+    expect($deferred->retry_at)->toBe('2026-12-23T08:23:00+00:00')
+        ->and($deferred->retry_after)->toBe('2026-12-23T08:00:00Z')
+        ->and($failed->retry_at)->toBeNull()
+        ->and($failed->retry_after)->toBe(0)
+        ->and($failed->retry_after_seconds)->toBeNull();
+});

@@ -28,6 +28,8 @@ final readonly class PlatformUploadResult extends ResponseData
         public ?string $thumbnail_error = null,
         public ?string $restriction_reason = null,
         public ?string $restricted_until = null,
+        public ?string $retry_at = null,
+        public int|string|null $retry_after = null,
         public ?int $retry_after_seconds = null,
         public ?bool $fallback_to_inbox = null,
         public ?string $container_id = null,
@@ -70,6 +72,7 @@ final readonly class PlatformUploadResult extends ResponseData
     {
         $url = self::stringOrNull(Arr::get($raw, 'url') ?? Arr::get($raw, 'post_url'));
         $postUrl = self::stringOrNull(Arr::get($raw, 'post_url') ?? Arr::get($raw, 'url'));
+        $retryAfter = Arr::get($raw, 'retry_after');
 
         return new self(
             $raw,
@@ -90,6 +93,8 @@ final readonly class PlatformUploadResult extends ResponseData
             self::stringOrNull(Arr::get($raw, 'thumbnail_error')),
             self::stringOrNull(Arr::get($raw, 'restriction_reason')),
             self::stringOrNull(Arr::get($raw, 'restricted_until')),
+            self::stringOrNull(Arr::get($raw, 'retry_at')),
+            self::intOrNull($retryAfter) ?? self::stringOrNull($retryAfter),
             self::intOrNull(Arr::get($raw, 'retry_after_seconds')),
             self::boolOrNull(Arr::get($raw, 'fallback_to_inbox')),
             self::stringOrNull(Arr::get($raw, 'container_id')),
