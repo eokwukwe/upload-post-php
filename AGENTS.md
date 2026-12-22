@@ -22,7 +22,7 @@ Read the relevant sections of the local reference before implementing API change
 
 ## Commit Messages
 
-- Follow the Conventional Commits format used in this repository, ending the title with one or more gitmoji shortcodes: `type(scope): summary :emoji:`, for example `fix(upload): preserve Telegram content protection :bug::hammer:`.
+- Follow the Conventional Commits format used in this repository, ending the title with one or more gitmoji shortcodes: `type(scope): summary :emoji:`, for example `fix(upload): preserve unnamed YouTube subtitles :bug::hammer:`.
 - Use `feat`, `fix`, `refactor`, `chore`, `docs` or `test` as the type. Name the area as the scope, such as `upload`, `platforms`, `client`, `lint` or `deps`. Omit the scope only when no area fits, as in `chore: normalize line endings across the repository :hammer:`.
 - Start the summary in lowercase with an imperative verb and end it without a period, before the emoji.
 - Always add an emoji. Pick the ones that describe the change, combining them when it does several things, as in `:sparkles::zap:`:
@@ -39,11 +39,11 @@ Read the relevant sections of the local reference before implementing API change
 - To list the individual changes in a commit, add a blank line after the summary and a body of `-` bullet points, one change per item:
 
   ```text
-  feat(upload): support Telegram document uploads :sparkles::test_tube:
+  feat(upload): support LinkedIn document uploads :sparkles::test_tube:
 
   - Require explicit destinations in UploadDocumentData.
   - Send one platform[] field per selected destination.
-  - Test LinkedIn and Telegram separately and together.
+  - Test LinkedIn uploads and reject unsupported destinations.
   ```
 
 - Commit Pint and Rector output instead of reverting it, for example `chore(lint): apply Pint and Rector to upload DTOs :rotating_light:`.
@@ -51,7 +51,7 @@ Read the relevant sections of the local reference before implementing API change
 
 ## SDK scope
 
-- Target YouTube, Instagram, X (Twitter), Facebook, Threads, TikTok, LinkedIn and Telegram. Add other platforms only on request. Keep the downloaded reference complete.
+- Target YouTube, Instagram, X (Twitter), Facebook, Threads, TikTok and LinkedIn. Require LinkedIn for documents. Add other platforms only on request. Keep the downloaded reference complete.
 - Keep all four upload requests: `UploadVideoData`, `UploadPhotosData`, `UploadTextData` and `UploadDocumentData`. Each enforces its endpoint's supported destinations and media requirements.
 - Keep application-specific permissions, defaults and UI decisions outside the SDK. Before the first release, favor correctness and developer experience over compatibility aliases.
 
@@ -64,7 +64,7 @@ Read the relevant sections of the local reference before implementing API change
 
 ## Validation and error handling
 
-- Validate only documented, deterministic rules that prevent obvious developer mistakes, such as missing media or incompatible fields. Prefer PHP types and enums over manual checks. Leave complex, dynamic, account-dependent and provider-specific checks to Upload-Post.
+- Validate documented structural rules such as missing media or incompatible fields. Prefer PHP types and enums over manual checks. Leave content-dependent rules such as final Threads text length and spoiler bounds to Upload-Post or the calling app.
 - Reject invalid request input with a field-specific exception before sending the request. Never silently discard an invalid value or treat it as absent.
 - Propagate API errors to the caller. Preserve the API error message, HTTP status and response payload. When a multi-platform upload partially fails, expose each platform's result, including successful posts.
 - Leave error presentation, retry decisions and business rules to the consuming application.

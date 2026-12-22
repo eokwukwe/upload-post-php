@@ -48,7 +48,6 @@ The SDK currently exposes the following social platforms through the `Platform` 
 | LinkedIn | `Platform::LinkedIn` | Yes | Yes | Yes | Yes |
 | Facebook | `Platform::Facebook` | Yes | Yes | Yes | No |
 | Threads | `Platform::Threads` | Yes | Yes | Yes | No |
-| Telegram | `Platform::Telegram` | Yes | Yes | Yes | Yes |
 | X (Twitter) | `Platform::X` | Yes | Yes | Yes | No |
 
 This table describes the platforms currently implemented by this SDK. The upstream Upload-Post API may add platforms before they are exposed here. Platform-specific account, media, and destination requirements still apply.
@@ -94,7 +93,7 @@ $common = new CommonUploadData(
 );
 ```
 
-Every upload requires `platforms`. The SDK sends one `platform[]` entry per destination. Documents take `platforms` directly (LinkedIn, Telegram or both). Other uploads take it in `CommonUploadData`. You can omit `options` to use API defaults. Only selected destinations may have options.
+Every upload requires `platforms`. The SDK sends one `platform[]` entry per destination. Documents take `platforms: ['linkedin']` directly. Other uploads take it in `CommonUploadData`. You can omit `options` to use API defaults. Only selected destinations may have options.
 
 Keep shared defaults in `CommonUploadData`, including video `thumbnail` and `thumbnail_url`. YouTube, LinkedIn and X support both. Facebook supports the URL for `VIDEO` only. Group overrides by platform, for example `['options' => ['youtube' => ['privacyStatus' => 'private']]]`. `toArray()` preserves the groups. Only multipart serialization flattens them.
 
@@ -213,7 +212,7 @@ $response = $client->uploadPhotos(new UploadPhotosData(
 ));
 ```
 
-YouTube subtitles are supported on video uploads. Every track requires a BCP-47 language code and a local or uploaded subtitle file; subtitle URLs are not accepted by `YouTubeSubtitleData` because the API documents subtitle inputs as multipart files.
+Each YouTube subtitle track takes a BCP-47 language code and exactly one source: `file` for a local or uploaded file, or `url` for a public HTTP(S) URL. Omit `name` to use the language code or pass `name: ''` for YouTube's default unnamed track.
 
 ```php
 use Softgeng\UploadPost\Data\CommonUploadData;
@@ -236,9 +235,14 @@ $response = $client->uploadVideo(new UploadVideoData(
                 file: __DIR__ . '/subtitles-en.srt',
                 name: 'English',
             ),
+            new YouTubeSubtitleData(language: 'es', url: 'https://example.com/es.vtt', name: ''),
         ])),
 ));
 ```
+
+For Facebook video results, check `thumbnail_set` separately from `success`. A published video can have `thumbnail_set === false` and a reason in `thumbnail_error`. A `null` status means Upload-Post did not report the outcome.
+
+For Threads text posts, `threads_is_made_with_ai` overrides the shared `is_ai_generated` label. When sharing to Instagram Stories, check `crossreshare_to_ig_status` on the Threads status result or history item. `ThreadsCrossreshareStatus::Failed` can accompany a successful Threads post.
 
 LinkedIn documents:
 
@@ -292,10 +296,11 @@ Request DTOs validate deterministic API requirements during construction and mul
 The SDK currently enforces these upload requirements:
 
 - `user` and at least one supported platform are required for video, photo, and text uploads.
-- Text uploads require `title` and support LinkedIn, Facebook, Threads, Telegram, and X.
+- Text uploads require `title` and support LinkedIn, Facebook, Threads, and X. Upload-Post checks the final Threads post length and spoiler bounds.
 - YouTube video uploads require `title`.
 - Photo uploads require at least one photo and do not support YouTube.
-- Document uploads require explicit destinations (LinkedIn, Telegram, or both), `user`, `title`, and `document`.
+- Document uploads require LinkedIn, `user`, `title`, and `document`.
+- For LinkedIn Company Page targeting, pass lists such as `linkedin_target_geo_locations: ['urn:li:geo:103644278']`. `fromArray()` also accepts CSV or JSON lists and a JSON object for `linkedin_target_entities`. Set `linkedin_target_check_audience: true` to request `audience_count` on the LinkedIn result.
 - Pass `facebook_targeting` and `facebook_feed_targeting` as associative arrays, such as `['geo_locations' => ['countries' => ['GB']]]`. `fromArray()` also accepts JSON objects. Neither field applies to Facebook Stories.
 - Instagram Stories exclude `share_mode` and `share_to_feed`. Use `UploadVideoData` for Trial Reels, which exclude `share_to_feed` and `collaborators`.
 - `scheduled_date` cannot be combined with `add_to_queue`.
@@ -384,7 +389,7 @@ $response = $client->configureWebhook('https://example.com/upload-post/webhook',
 ]);
 ```
 
-For the full notification payload, including Telegram, use `NotificationConfigData`:
+To configure webhook events, use `NotificationConfigData`:
 
 ```php
 use Softgeng\UploadPost\Data\NotificationConfigData;
@@ -392,9 +397,7 @@ use Softgeng\UploadPost\Enums\WebhookEvent;
 
 $response = $client->configureNotifications(new NotificationConfigData(
     webhook: true,
-    telegram: false,
     webhook_url: 'https://example.com/upload-post/webhook',
-    telegram_chat_id: '123456789',
     webhook_events: [
         WebhookEvent::UploadCompleted->value => true,
         WebhookEvent::SocialAccountConnected->value => true,

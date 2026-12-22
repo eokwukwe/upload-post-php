@@ -4436,7 +4436,6 @@ if (status === 'success') {
 
 ## Notes per platform
 
-- **`youtube`**: profiles configured with [custom YouTube credentials](./user-profiles.md) authorize against their own Google client automatically.
 - **`x` / `twitter`**: both names are accepted; responses always report `platform: "x"`.
 - **`instagram`**: the end user's Instagram must be a Business or Creator account, same as the hosted flow.
 - **`twitch`**: read-only. Twitch has no public video upload API, so nothing can be published to it; the connection lets [Media List](./instagram-media.md#twitch-past-broadcasts) return the channel's past broadcasts. No Twitch scopes are requested.
@@ -35732,7 +35731,7 @@ URL: https://docs.upload-post.com/guides/post-to-youtube-api
 
 # How do I upload videos to YouTube with an API?
 
-Send a `multipart/form-data` request to Upload-Post's `POST https://api.upload-post.com/api/upload` with the video file (or URL), a `title` (**required** for YouTube), `user` and `platform[]=youtube`. Upload-Post ships its own dedicated YouTube API quota, so you don't need a Google Cloud project, YouTube Data API keys or a quota-increase request. You just connect the YouTube channel once via Google OAuth in the dashboard.
+Send a `multipart/form-data` request to Upload-Post's `POST https://api.upload-post.com/api/upload` with the video file (or URL), a `title` (**required** for YouTube), `user` and `platform[]=youtube`. Upload-Post ships its own YouTube API quota, so you don't need a Google Cloud project, YouTube Data API keys or a quota-increase request. You just connect the YouTube channel once via Google OAuth in the dashboard.
 
 ## Steps
 
