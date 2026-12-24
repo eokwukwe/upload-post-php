@@ -58,7 +58,7 @@ abstract readonly class CommentRequestData
 
     protected static function commentPlatformFrom(mixed $value): Platform|string
     {
-        return $value instanceof Platform ? $value : self::stringOrNull($value) ?? '';
+        return $value instanceof Platform ? $value : self::requestString($value, 'platform') ?? '';
     }
 
     protected static function requireCommentValue(?string $value, string $field): void

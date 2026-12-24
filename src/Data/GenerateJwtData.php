@@ -81,16 +81,18 @@ final readonly class GenerateJwtData
      */
     public static function fromArray(array $data): self
     {
+        self::checkFields($data);
+
         return new self(
-            username: self::stringOrNull($data['username'] ?? null) ?? '',
-            redirect_url: self::stringOrNull($data['redirect_url'] ?? null),
-            logo_image: self::stringOrNull($data['logo_image'] ?? null),
-            redirect_button_text: self::stringOrNull($data['redirect_button_text'] ?? null),
+            username: self::requestString($data['username'] ?? null, 'username') ?? '',
+            redirect_url: self::requestString($data['redirect_url'] ?? null, 'redirect_url'),
+            logo_image: self::requestString($data['logo_image'] ?? null, 'logo_image'),
+            redirect_button_text: self::requestString($data['redirect_button_text'] ?? null, 'redirect_button_text'),
             platforms: self::platformListFrom($data['platforms'] ?? []),
-            show_calendar: self::boolOrNull($data['show_calendar'] ?? null),
-            readonly_calendar: self::boolOrNull($data['readonly_calendar'] ?? null),
-            connect_title: self::stringOrNull($data['connect_title'] ?? null),
-            connect_description: self::stringOrNull($data['connect_description'] ?? null),
+            show_calendar: self::requestBool($data['show_calendar'] ?? null, 'show_calendar'),
+            readonly_calendar: self::requestBool($data['readonly_calendar'] ?? null, 'readonly_calendar'),
+            connect_title: self::requestString($data['connect_title'] ?? null, 'connect_title'),
+            connect_description: self::requestString($data['connect_description'] ?? null, 'connect_description'),
             language: self::languageFrom($data['language'] ?? null),
             ui_labels: self::uiLabelsFrom($data['ui_labels'] ?? null),
         );
@@ -126,22 +128,18 @@ final readonly class GenerateJwtData
         return $result;
     }
 
-    /** @return array<string, string>|null */
+    /** @return array<mixed>|null */
     private static function uiLabelsFrom(mixed $value): ?array
     {
-        if (! is_array($value)) {
-            return null;
+        if ($value !== null && ! is_array($value)) {
+            throw new InvalidArgumentException('ui_labels must be an array.');
         }
 
-        return array_filter(
-            $value,
-            static fn (mixed $label, mixed $key): bool => is_string($key) && is_string($label),
-            ARRAY_FILTER_USE_BOTH,
-        );
+        return $value;
     }
 
     private static function languageFrom(mixed $value): JwtLanguage|string|null
     {
-        return $value instanceof JwtLanguage ? $value : self::stringOrNull($value);
+        return $value instanceof JwtLanguage ? $value : self::requestString($value, 'language');
     }
 }

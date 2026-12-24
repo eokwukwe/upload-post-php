@@ -53,7 +53,7 @@ test('TikTok disclosure preserves false for photos and videos', function (): voi
 });
 
 test('video input errors identify the invalid field', function (array $input, string $field): void {
-    expect(fn (): UploadVideoData => UploadVideoData::fromArray($input + ['user' => 'profile', 'platforms' => ['instagram'], 'video' => __FILE__]))
+    expect(fn (): UploadVideoData => UploadVideoData::fromArray($input + ['user' => 'profile', 'platform' => ['instagram'], 'video' => __FILE__]))
         ->toThrow(InvalidArgumentException::class, $field);
 })->with([
     [['common' => false], 'common'],

@@ -201,7 +201,7 @@ it('calls upload endpoints', function (): void {
     $http = new HttpFactory;
     $client = uploadPostClientWithFake($http);
 
-    $common = new CommonUploadData(user: 'profile', platforms: [Platform::TikTok], title: 'Post');
+    $common = new CommonUploadData(user: 'profile', platform: [Platform::TikTok], title: 'Post');
 
     expect($client->uploadVideo(new UploadVideoData(
         video: 'https://example.com/video.mp4',
@@ -215,7 +215,7 @@ it('calls upload endpoints', function (): void {
             document: 'https://example.com/deck.pdf',
             user: 'profile',
             title: 'Deck',
-            platforms: ['linkedin'],
+            platform: ['linkedin'],
         ))->request_id)->toBe('req_123');
 
     $http->assertSent(fn ($request): bool => $request->method() === 'POST' && str_ends_with((string) $request->url(), '/upload'));
@@ -296,8 +296,6 @@ it('calls scheduling and user endpoints', function (): void {
         ->and($client->updateUserPreferences(['timezone' => 'UTC'])->get('status'))->toBe('ok')
         ->and($client->getNotificationConfig()->notifications?->webhook_url)->toBe('https://example.com/webhook')
         ->and($client->getNotificationConfig()->notifications?->webhook_secret)->toBe('whsec_test')
-        ->and($client->updateNotificationConfig(['webhook_url' => 'https://example.com'])->notifications?->webhook_url)
-        ->toBe('https://example.com/webhook')
         ->and($client->configureNotifications(new NotificationConfigData(
             webhook: true,
             webhook_url: 'https://example.com/webhook',
@@ -342,11 +340,6 @@ it('calls scheduling and user endpoints', function (): void {
             && str_ends_with((string) $request->url(), '/uploadposts/users/notifications')
     );
     $http->assertSent(
-        fn ($request): bool => $request->method() === 'POST'
-            && str_ends_with((string) $request->url(), '/uploadposts/users/notifications')
-            && $request['webhook_url'] === 'https://example.com'
-    );
-    $http->assertSent(
         fn ($request): bool => $request->method() === 'DELETE'
             && str_ends_with((string) $request->url(), '/uploadposts/users/notifications')
     );
@@ -357,16 +350,12 @@ it('calls scheduling and user endpoints', function (): void {
             && $request['channels']['webhook'] === true
             && $request['webhook_url'] === 'https://example.com/webhook'
             && isset($request['webhook_events']['upload_completed'])
-            && $request['webhook_events']['upload_completed'] === true
-            && $request['webhook_events']['social_account_connected'] === true
-            && $request['webhook_events']['social_account_disconnected'] === true
-            && $request['webhook_events']['social_account_reauth_required'] === true
+            && $request['webhook_events'] === ['upload_completed' => true]
     );
     $http->assertSent(
         fn ($request): bool => $request->method() === 'POST'
             && str_ends_with((string) $request->url(), '/uploadposts/users/notifications')
-            && isset($request['webhook_events']['social_account_connected'])
-            && $request['webhook_events']['social_account_connected'] === false
+            && ($request->data()['webhook_events'] ?? null) === ['social_account_connected' => false]
     );
 });
 

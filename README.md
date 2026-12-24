@@ -69,7 +69,7 @@ $response = $client->uploadVideo(new UploadVideoData(
     video: __DIR__ . '/video.mp4',
     common: new CommonUploadData(
         user: 'my-profile',
-        platforms: [Platform::TikTok, Platform::Instagram],
+        platform: [Platform::TikTok, Platform::Instagram],
         title: 'Uploaded from PHP',
         description: 'Standalone PHP usage',
         async_upload: true,
@@ -85,7 +85,7 @@ Use `external_id` to correlate an upload with a record in your own system. It is
 ```php
 $common = new CommonUploadData(
     user: 'my-profile',
-    platforms: [Platform::Instagram],
+    platform: [Platform::Instagram],
     title: 'Uploaded from PHP',
     external_id: 'post_123',
     is_ai_generated: true,
@@ -93,7 +93,7 @@ $common = new CommonUploadData(
 );
 ```
 
-Every upload requires `platforms`. The SDK sends one `platform[]` entry per destination. Documents take `platforms: ['linkedin']` directly. Other uploads take it in `CommonUploadData`. You can omit `options` to use API defaults. Only selected destinations may have options.
+Every upload requires `platform`. The SDK sends one `platform[]` entry per destination. Documents take `platform: ['linkedin']` directly. Other uploads take it in `CommonUploadData`. You can omit `options` to use API defaults. Only selected destinations may have options.
 
 Keep shared defaults in `CommonUploadData`, including video `thumbnail` and `thumbnail_url`. YouTube, LinkedIn and X support both. Facebook supports the URL for `VIDEO` only. Group overrides by platform, for example `['options' => ['youtube' => ['privacyStatus' => 'private']]]`. `toArray()` preserves the groups. Only multipart serialization flattens them.
 
@@ -122,7 +122,7 @@ Request DTOs can also be created from arrays, which is useful when building them
 $response = $client->uploadVideo(UploadVideoData::fromArray([
     'video' => $request->file('video'),
     'user' => $request->string('user')->toString(),
-    'platforms' => $request->input('platforms', []),
+    'platform' => $request->input('platform', []),
     'title' => $request->string('title')->toString(),
     'async_upload' => true,
     'idempotency_key' => $request->header('X-Idempotency-Key'),
@@ -150,7 +150,7 @@ use Softgeng\UploadPost\Enums\Platform;
 $response = $client->uploadText(new UploadTextData(
     common: new CommonUploadData(
         user: 'my-profile',
-        platforms: [Platform::X, Platform::LinkedIn],
+        platform: [Platform::X, Platform::LinkedIn],
         title: 'Posted from PHP',
         async_upload: true,
     ),
@@ -176,7 +176,7 @@ $response = $client->uploadPhotos(new UploadPhotosData(
     ],
     common: new CommonUploadData(
         user: 'my-profile',
-        platforms: [Platform::Instagram, Platform::Facebook],
+        platform: [Platform::Instagram, Platform::Facebook],
         title: 'Photo post',
     ),
 ));
@@ -199,7 +199,7 @@ $response = $client->uploadPhotos(new UploadPhotosData(
     photos: [__DIR__ . '/photo.jpg'],
     common: new CommonUploadData(
         user: 'my-profile',
-        platforms: [Platform::TikTok, Platform::Facebook],
+        platform: [Platform::TikTok, Platform::Facebook],
         title: 'Photo post',
     ),
     options: new PlatformOptions(
@@ -226,7 +226,7 @@ $response = $client->uploadVideo(new UploadVideoData(
     video: __DIR__ . '/video.mp4',
     common: new CommonUploadData(
         user: 'my-profile',
-        platforms: [Platform::YouTube],
+        platform: [Platform::YouTube],
         title: 'Product walkthrough',
     ),
     options: new PlatformOptions(youtube: new YouTubeOptions(youtube_subtitles: [
@@ -252,7 +252,7 @@ use Softgeng\UploadPost\Data\Platforms\LinkedInOptions;
 use Softgeng\UploadPost\Data\UploadDocumentData;
 
 $response = $client->uploadDocument(new UploadDocumentData(
-    platforms: ['linkedin'],
+    platform: ['linkedin'],
     document: __DIR__ . '/deck.pdf',
     user: 'my-profile',
     title: 'Quarterly update',
@@ -273,7 +273,7 @@ For a single Instagram `photos` item, the SDK uses the local MIME type when avai
 
 File-only inputs—`YouTubeSubtitleData::$file`, Instagram's `cover_image`, TikTok's `tiktok_cover_image` and LinkedIn's `linkedin_subtitles`—accept local file path strings, `SplFileInfo`, and Laravel/Symfony uploaded file objects, but not URLs. For URL variants, use `cover_url`, `tiktok_cover_image_url`, or `linkedin_subtitles_url` respectively.
 
-Platform-specific fields are only included when their platform is selected in `CommonUploadData::$platforms`. They are also filtered by upload type so options can be safely reused:
+Platform-specific fields are only included when their platform is selected in `CommonUploadData::$platform`. They are also filtered by upload type so options can be safely reused:
 
 | Option | Emitted for |
 | --- | --- |
@@ -327,7 +327,7 @@ The client also supports:
 - `listScheduled()` (use `ScheduledPostsQueryData` for profile, date-range, limit, and offset filters), `editScheduled()`, and `cancelScheduled()`
 - `getQueueSettings()`, `updateQueueSettings()`, `getQueuePreview()`, `markQueueSlotFull()`, `unmarkQueueSlotFull()`, and `getNextAvailableSlot()`
 - `listUsers()`, `getUser()`, `createUser()`, `deleteUser()`, `generateJwt()`, and `validateJwt()`
-- `getUserPreferences()`, `updateUserPreferences()`, `getNotificationConfig()`, `updateNotificationConfig()`, `deleteNotificationConfig()`, `configureNotifications()`, and `configureWebhook()`
+- `getUserPreferences()`, `updateUserPreferences()`, `getNotificationConfig()`, `deleteNotificationConfig()`, `configureNotifications()`, and `configureWebhook()`
 - `getPostComments()`, `createComment()`, `deleteComment()`, and `actOnComment()`
 - Page helpers for Facebook and LinkedIn
 - YouTube thumbnail updates
@@ -379,14 +379,13 @@ $configured = $response->success;
 $notifications = $response->notifications;
 ```
 
-All webhook events are enabled by default: `upload_completed`, `social_account_connected`, `social_account_disconnected`, and `social_account_reauth_required`.
-
-Use the `WebhookEvent` enum when you want autocomplete for event names or need to disable a specific event:
+When you omit `webhook_events`, Upload-Post enables its default events. Opt-in events such as `comment_received` and `dm_received` arrive only when you list them. `WebhookEvent` lists every documented event for autocomplete, and plain strings work for events Upload-Post adds later. Pass a list of events to enable, or a map of event => `true`/`false`.
 
 ```php
 use Softgeng\UploadPost\Enums\WebhookEvent;
 
 $response = $client->configureWebhook('https://example.com/upload-post/webhook', [
+    WebhookEvent::CommentReceived,
     WebhookEvent::SocialAccountReauthRequired->value => false,
 ]);
 ```
@@ -486,7 +485,7 @@ Current response types:
 | `listUsers()` | `UserProfilesResponse` | `success`, `profiles`, `limit`, `plan` |
 | `getUser()`, `createUser()`, `validateJwt()` | `UserResponse` | `success`, `username`, `profile`, `auto_upgrade` (when creation changed the plan) |
 | `generateJwt()` | `JwtResponse` | `success`, `jwt`, `url`, `access_url`, `duration` |
-| `configureNotifications()`, `configureWebhook()`, `getNotificationConfig()`, `updateNotificationConfig()`, `deleteNotificationConfig()` | `NotificationConfigResponse` | `success`, `notifications` |
+| `configureNotifications()`, `configureWebhook()`, `getNotificationConfig()`, `deleteNotificationConfig()` | `NotificationConfigResponse` | `success`, `notifications` |
 | `getUserPreferences()`, `updateUserPreferences()` | `UserPreferencesResponse` | `success`, `preferences.week_start_day` |
 | `getPostComments()` | `CommentsResponse` | `success`, `comments`, `pagination` |
 | `getFacebookPages()` | `FacebookPagesResponse` | `success`, `pages` |

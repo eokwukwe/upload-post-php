@@ -57,17 +57,7 @@ final readonly class TikTokOptions
      */
     public static function fromArray(array $data): self
     {
-        self::checkFields($data, ['tiktok_is_ai_generated', 'is_ai_generated', 'tiktok_upload_to_draft', 'upload_to_draft']);
-        $isAigc = $data['is_aigc']
-            ?? $data['tiktok_is_ai_generated']
-            ?? $data['is_ai_generated']
-            ?? null;
-        $postMode = $data['post_mode'] ?? null;
-        $uploadToDraft = self::requestBool($data['tiktok_upload_to_draft'] ?? $data['upload_to_draft'] ?? null, 'tiktok_upload_to_draft');
-
-        if ($postMode === null && $uploadToDraft === true) {
-            $postMode = 'MEDIA_UPLOAD';
-        }
+        self::checkFields($data);
 
         return new self(
             disable_comment: self::requestBool($data['disable_comment'] ?? null, 'disable_comment'),
@@ -76,26 +66,26 @@ final readonly class TikTokOptions
             privacy_level: self::requestEnum($data['privacy_level'] ?? null, 'privacy_level', TikTokPrivacyLevel::class),
             disable_duet: self::requestBool($data['disable_duet'] ?? null, 'disable_duet'),
             disable_stitch: self::requestBool($data['disable_stitch'] ?? null, 'disable_stitch'),
-            cover_timestamp: self::intStringOrNull($data['cover_timestamp'] ?? null),
-            is_aigc: self::requestBool($isAigc, 'is_aigc'),
-            post_mode: self::requestEnum($postMode, 'post_mode', TikTokPostMode::class),
+            cover_timestamp: self::intStringOrNull($data['cover_timestamp'] ?? null, 'cover_timestamp'),
+            is_aigc: self::requestBool($data['is_aigc'] ?? null, 'is_aigc'),
+            post_mode: self::requestEnum($data['post_mode'] ?? null, 'post_mode', TikTokPostMode::class),
             auto_add_music: self::requestBool($data['auto_add_music'] ?? null, 'auto_add_music'),
-            photo_cover_index: self::intOrNull($data['photo_cover_index'] ?? null),
+            photo_cover_index: self::requestInt($data['photo_cover_index'] ?? null, 'photo_cover_index'),
             disable_inbox_fallback: self::requestBool($data['disable_inbox_fallback'] ?? null, 'disable_inbox_fallback'),
-            tiktok_cover_image: self::mediaInputOrNull($data['tiktok_cover_image'] ?? null),
-            tiktok_cover_image_url: self::stringOrNull($data['tiktok_cover_image_url'] ?? null),
+            tiktok_cover_image: self::mediaInputOrNull($data['tiktok_cover_image'] ?? null, 'tiktok_cover_image'),
+            tiktok_cover_image_url: self::requestString($data['tiktok_cover_image_url'] ?? null, 'tiktok_cover_image_url'),
             tiktok_is_ads_only: self::requestBool($data['tiktok_is_ads_only'] ?? null, 'tiktok_is_ads_only'),
-            tiktok_location_id: self::stringOrNull($data['tiktok_location_id'] ?? null),
-            tiktok_location_name: self::stringOrNull($data['tiktok_location_name'] ?? null),
-            tiktok_music_id: self::stringOrNull($data['tiktok_music_id'] ?? null),
-            tiktok_music_start: self::intOrNull($data['tiktok_music_start'] ?? null),
-            tiktok_music_end: self::intOrNull($data['tiktok_music_end'] ?? null),
-            tiktok_music_volume: self::intOrNull($data['tiktok_music_volume'] ?? null),
-            tiktok_original_sound_volume: self::intOrNull($data['tiktok_original_sound_volume'] ?? null),
-            tiktok_tto_invite_link: self::stringOrNull($data['tiktok_tto_invite_link'] ?? null),
-            tiktok_title: self::stringOrNull($data['tiktok_title'] ?? null),
-            tiktok_description: self::stringOrNull($data['tiktok_description'] ?? null),
-            tiktok_first_comment: self::stringOrNull($data['tiktok_first_comment'] ?? null),
+            tiktok_location_id: self::requestString($data['tiktok_location_id'] ?? null, 'tiktok_location_id'),
+            tiktok_location_name: self::requestString($data['tiktok_location_name'] ?? null, 'tiktok_location_name'),
+            tiktok_music_id: self::requestString($data['tiktok_music_id'] ?? null, 'tiktok_music_id'),
+            tiktok_music_start: self::requestInt($data['tiktok_music_start'] ?? null, 'tiktok_music_start'),
+            tiktok_music_end: self::requestInt($data['tiktok_music_end'] ?? null, 'tiktok_music_end'),
+            tiktok_music_volume: self::requestInt($data['tiktok_music_volume'] ?? null, 'tiktok_music_volume'),
+            tiktok_original_sound_volume: self::requestInt($data['tiktok_original_sound_volume'] ?? null, 'tiktok_original_sound_volume'),
+            tiktok_tto_invite_link: self::requestString($data['tiktok_tto_invite_link'] ?? null, 'tiktok_tto_invite_link'),
+            tiktok_title: self::requestString($data['tiktok_title'] ?? null, 'tiktok_title'),
+            tiktok_description: self::requestString($data['tiktok_description'] ?? null, 'tiktok_description'),
+            tiktok_first_comment: self::requestString($data['tiktok_first_comment'] ?? null, 'tiktok_first_comment'),
             disclose_commercial: self::requestBool($data['disclose_commercial'] ?? null, 'disclose_commercial'),
             your_brand: self::requestBool($data['your_brand'] ?? null, 'your_brand'),
             branded_content: self::requestBool($data['branded_content'] ?? null, 'branded_content'),
@@ -168,7 +158,7 @@ final readonly class TikTokOptions
             ->field('brand_organic_toggle', $this->brand_organic_toggle)
             ->field('privacy_level', $this->privacy_level)
             ->field('post_mode', $this->post_mode)
-            ->field('is_aigc', $this->is_aigc);
+            ->field($type === UploadType::Photos ? 'tiktok_is_ai_generated' : 'is_aigc', $this->is_aigc);
 
         if ($type === UploadType::Video) {
             $payload->field('disable_duet', $this->disable_duet)

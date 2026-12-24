@@ -6,6 +6,7 @@ namespace Softgeng\UploadPost\Testing;
 
 use Illuminate\Http\Client\Factory as HttpFactory;
 use Illuminate\Http\Client\Request;
+use Illuminate\Support\Str;
 use Softgeng\UploadPost\Support\UploadPostConfig;
 use Softgeng\UploadPost\UploadPostClient;
 
@@ -61,6 +62,8 @@ final readonly class UploadPostFake
      */
     public function fake(array|callable $responses = []): self
     {
+        $this->httpFactory->preventStrayRequests();
+
         if (is_callable($responses)) {
             $this->httpFactory->fake($responses);
 
@@ -161,14 +164,9 @@ final readonly class UploadPostFake
             return false;
         }
 
-        $url = (string) $request->url();
-        if ($url === $this->urlPattern($endpoint)) {
-            return true;
-        }
-        if (str_contains($url, $this->urlPattern($endpoint))) {
-            return true;
-        }
+        $url = $request->url();
+        $pattern = $this->urlPattern($endpoint);
 
-        return str_ends_with($url, '/'.ltrim($endpoint, '/'));
+        return Str::is($pattern, str_contains($pattern, '?') ? $url : Str::before($url, '?'));
     }
 }

@@ -93,15 +93,6 @@ final readonly class Media
             return ['name' => $field, 'contents' => $this->value];
         }
 
-        if ($this->value instanceof SplFileInfo) {
-            $path = $this->value->getRealPath();
-            if ($path === false || ! is_file($path)) {
-                throw new InvalidArgumentException("File not found for {$field}.");
-            }
-
-            return ['name' => $field, 'contents' => $this->openFile($path, $field), 'filename' => $this->value->getFilename()];
-        }
-
         if (is_string($this->value) && ! $this->hasUrlScheme() && is_file($this->value)) {
             return ['name' => $field, 'contents' => $this->openFile($this->value, $field), 'filename' => basename($this->value)];
         }
@@ -109,14 +100,16 @@ final readonly class Media
         if (is_object($this->value) && method_exists($this->value, 'getRealPath')) {
             $path = $this->value->getRealPath();
             if (! is_string($path) || ! is_file($path)) {
-                throw new InvalidArgumentException("Invalid uploaded file for {$field}.");
+                throw new InvalidArgumentException($this->value instanceof SplFileInfo ? "File not found for {$field}." : "Invalid uploaded file for {$field}.");
             }
 
             $filename = method_exists($this->value, 'getClientOriginalName')
                 ? $this->value->getClientOriginalName()
                 : (method_exists($this->value, 'getFilename') ? $this->value->getFilename() : basename($path));
+            $filename = basename(str_replace('\\', '/', (string) $filename));
+            $filename = preg_replace('/[\x00-\x1f\x7f"]/', '_', $filename);
 
-            return ['name' => $field, 'contents' => $this->openFile($path, $field), 'filename' => (string) $filename];
+            return ['name' => $field, 'contents' => $this->openFile($path, $field), 'filename' => $filename ?: basename($path)];
         }
 
         throw new InvalidArgumentException("Invalid media for {$field}.");

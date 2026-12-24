@@ -32,14 +32,16 @@ final readonly class CommentQueryData extends CommentRequestData
      */
     public static function fromArray(array $data): self
     {
+        self::checkFields($data);
+
         return new self(
-            user: self::stringOrNull($data['user'] ?? null) ?? '',
+            user: self::requestString($data['user'] ?? null, 'user') ?? '',
             platform: self::commentPlatformFrom($data['platform'] ?? Platform::Instagram),
-            post_id: self::stringOrNull($data['post_id'] ?? null),
-            post_url: self::stringOrNull($data['post_url'] ?? null),
-            limit: self::intOrNull($data['limit'] ?? null),
-            after: self::stringOrNull($data['after'] ?? null),
-            comment_id: self::stringOrNull($data['comment_id'] ?? null),
+            post_id: self::requestString($data['post_id'] ?? null, 'post_id'),
+            post_url: self::requestString($data['post_url'] ?? null, 'post_url'),
+            limit: self::requestInt($data['limit'] ?? null, 'limit'),
+            after: self::requestString($data['after'] ?? null, 'after'),
+            comment_id: self::requestString($data['comment_id'] ?? null, 'comment_id'),
         );
     }
 

@@ -19,15 +19,36 @@ trait InteractsWithData
 {
     /**
      * @param  array<string,mixed>  $data
-     * @param  list<string>  $aliases
      */
-    protected static function checkFields(array $data, array $aliases = []): void
+    protected static function checkFields(array $data): void
     {
         foreach (array_keys($data) as $field) {
-            if (! property_exists(self::class, (string) $field) && ! in_array($field, $aliases, true)) {
-                throw new InvalidArgumentException("Unknown field {$field} in ".self::class.'.');
+            if (! property_exists(static::class, (string) $field)) {
+                throw new InvalidArgumentException("Unknown field {$field} in ".static::class.'.');
             }
         }
+    }
+
+    protected static function requestString(mixed $value, string $field): ?string
+    {
+        if ($value !== null && ! is_string($value)) {
+            throw new InvalidArgumentException("{$field} must be a string.");
+        }
+
+        return $value;
+    }
+
+    protected static function requestInt(mixed $value, string $field): ?int
+    {
+        if ($value === null || is_int($value)) {
+            return $value;
+        }
+
+        if (is_string($value) && ($number = filter_var($value, FILTER_VALIDATE_INT)) !== false) {
+            return $number;
+        }
+
+        throw new InvalidArgumentException("{$field} must be an integer.");
     }
 
     protected static function requestBool(mixed $value, string $field): ?bool
@@ -79,6 +100,10 @@ trait InteractsWithData
 
     protected static function date(DateTimeInterface|string|null $date): ?string
     {
+        if (is_string($date) && trim($date) === '') {
+            return null;
+        }
+
         return $date instanceof DateTimeInterface ? $date->format(DateTimeInterface::ATOM) : $date;
     }
 
@@ -101,7 +126,7 @@ trait InteractsWithData
 
                 $zone = $timezone !== null && trim($timezone) !== ''
                     ? new DateTimeZone($timezone)
-                    : null;
+                    : new DateTimeZone('UTC');
                 $scheduled = new DateTimeImmutable($date, $zone);
             }
         } catch (Exception $e) {
@@ -160,6 +185,8 @@ trait InteractsWithData
                 $platforms[] = $platform;
             } elseif (is_scalar($platform)) {
                 $platforms[] = (string) $platform;
+            } else {
+                throw new InvalidArgumentException('platforms must contain platform names or Platform values.');
             }
         }
 
@@ -169,14 +196,15 @@ trait InteractsWithData
     /**
      * @return list<string>
      */
-    protected static function stringListFrom(mixed $value): array
+    protected static function stringListFrom(mixed $value, string $field): array
     {
         $items = [];
 
         foreach (self::listFrom($value) as $item) {
-            if (is_scalar($item) && (string) $item !== '') {
-                $items[] = (string) $item;
+            if (! is_string($item)) {
+                throw new InvalidArgumentException("{$field} must contain strings.");
             }
+            $items[] = $item;
         }
 
         return $items;
@@ -192,50 +220,17 @@ trait InteractsWithData
         foreach (self::listFrom($value) as $item) {
             if (is_string($item) || is_object($item)) {
                 $media[] = $item;
+            } else {
+                throw new InvalidArgumentException('photos must contain media inputs.');
             }
         }
 
         return $media;
     }
 
-    protected static function stringOrNull(mixed $value): ?string
+    protected static function intStringOrNull(mixed $value, string $field): int|string|null
     {
-        if ($value === null) {
-            return null;
-        }
-
-        return is_scalar($value) ? (string) $value : null;
-    }
-
-    protected static function boolOrNull(mixed $value): ?bool
-    {
-        if ($value === null || $value === '') {
-            return null;
-        }
-
-        if (is_bool($value)) {
-            return $value;
-        }
-
-        return filter_var($value, FILTER_VALIDATE_BOOL, FILTER_NULL_ON_FAILURE);
-    }
-
-    protected static function intOrNull(mixed $value): ?int
-    {
-        if ($value === null || $value === '') {
-            return null;
-        }
-
-        return is_numeric($value) ? (int) $value : null;
-    }
-
-    protected static function intStringOrNull(mixed $value): int|string|null
-    {
-        if ($value === null || $value === '') {
-            return null;
-        }
-
-        return is_int($value) || is_string($value) ? $value : (is_scalar($value) ? (string) $value : null);
+        return is_int($value) ? $value : self::requestString($value, $field);
     }
 
     protected static function dateFrom(mixed $value): DateTimeInterface|string|null
@@ -244,7 +239,7 @@ trait InteractsWithData
             return $value;
         }
 
-        return is_scalar($value) ? (string) $value : null;
+        throw new InvalidArgumentException('scheduled_date must be a string or DateTimeInterface.');
     }
 
     protected static function mediaInputFrom(mixed $value): string|object
@@ -252,9 +247,13 @@ trait InteractsWithData
         return is_string($value) || is_object($value) ? $value : '';
     }
 
-    protected static function mediaInputOrNull(mixed $value): string|object|null
+    protected static function mediaInputOrNull(mixed $value, string $field): string|object|null
     {
-        return is_string($value) || is_object($value) ? $value : null;
+        if ($value !== null && ! is_string($value) && ! is_object($value)) {
+            throw new InvalidArgumentException("Invalid {$field} media input.");
+        }
+
+        return $value;
     }
 
     protected static function mediaIsUrl(mixed $value): bool
@@ -305,9 +304,9 @@ trait InteractsWithData
     /**
      * @return list<string>|string|null
      */
-    protected static function stringListOrStringOrNull(mixed $value): array|string|null
+    protected static function stringListOrStringOrNull(mixed $value, string $field): array|string|null
     {
-        return is_array($value) ? self::stringListFrom($value) : self::stringOrNull($value);
+        return is_array($value) ? self::stringListFrom($value, $field) : self::requestString($value, $field);
     }
 
     /**

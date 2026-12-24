@@ -30,12 +30,14 @@ final readonly class ScheduledPostsQueryData
     /** @param array<string, mixed> $data */
     public static function fromArray(array $data): self
     {
+        self::checkFields($data);
+
         return new self(
-            profile_username: self::stringOrNull($data['profile_username'] ?? null),
-            from: self::stringOrNull($data['from'] ?? null),
-            to: self::stringOrNull($data['to'] ?? null),
-            limit: self::intOrNull($data['limit'] ?? null),
-            offset: self::intOrNull($data['offset'] ?? null) ?? 0,
+            profile_username: self::requestString($data['profile_username'] ?? null, 'profile_username'),
+            from: self::requestString($data['from'] ?? null, 'from'),
+            to: self::requestString($data['to'] ?? null, 'to'),
+            limit: self::requestInt($data['limit'] ?? null, 'limit'),
+            offset: self::requestInt($data['offset'] ?? null, 'offset') ?? 0,
         );
     }
 

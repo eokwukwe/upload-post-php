@@ -23,14 +23,14 @@ final readonly class UploadVideoData
     ) {
         Media::from($this->video)->validate('video');
 
-        $platforms = self::platformsToValues($this->common->platforms);
+        $platforms = self::platformsToValues($this->common->platform);
         $title = trim($this->common->title ?? '');
 
         if (in_array(Platform::YouTube->value, $platforms, true) && $title === '') {
             throw new InvalidArgumentException('title is required for YouTube video uploads.');
         }
 
-        $this->options->validateForVideo($this->common->platforms);
+        $this->options->validateForVideo($this->common->platform);
         $supportsThumbnail = array_intersect($platforms, ['youtube', 'linkedin', 'x']) !== [];
         if ($common->thumbnail !== null) {
             if (! $supportsThumbnail) {
@@ -52,7 +52,7 @@ final readonly class UploadVideoData
             video: self::mediaInputFrom($data['video'] ?? null),
             common: self::commonFrom($data),
             options: self::optionsFrom($data),
-            idempotency_key: self::stringOrNull($data['idempotency_key'] ?? null),
+            idempotency_key: self::requestString($data['idempotency_key'] ?? null, 'idempotency_key'),
         );
     }
 
@@ -78,7 +78,7 @@ final readonly class UploadVideoData
         if ($this->common->thumbnail !== null) {
             $payload->media('thumbnail', Media::from($this->common->thumbnail));
         }
-        $this->options->addForVideo($payload, $this->common->platforms);
+        $this->options->addForVideo($payload, $this->common->platform);
 
         return $payload;
     }

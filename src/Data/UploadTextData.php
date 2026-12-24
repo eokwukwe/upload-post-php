@@ -19,7 +19,7 @@ final readonly class UploadTextData
         public PlatformOptions $options = new PlatformOptions,
         public ?string $idempotency_key = null,
     ) {
-        $platforms = self::platformsToValues($this->common->platforms);
+        $platforms = self::platformsToValues($this->common->platform);
         $hasXArticleTitle = in_array(Platform::X->value, $platforms, true)
             && trim($this->options->x->x_article_title ?? '') !== '';
 
@@ -37,7 +37,7 @@ final readonly class UploadTextData
             throw new InvalidArgumentException($unsupportedPlatforms[array_key_first($unsupportedPlatforms)].' is not supported for text uploads.');
         }
 
-        $this->options->validateForText($this->common->platforms, $this->link_url);
+        $this->options->validateForText($this->common->platform, $this->link_url);
     }
 
     /**
@@ -47,9 +47,9 @@ final readonly class UploadTextData
     {
         return new self(
             common: self::commonFrom($data),
-            link_url: self::stringOrNull($data['link_url'] ?? null),
+            link_url: self::requestString($data['link_url'] ?? null, 'link_url'),
             options: self::optionsFrom($data),
-            idempotency_key: self::stringOrNull($data['idempotency_key'] ?? null),
+            idempotency_key: self::requestString($data['idempotency_key'] ?? null, 'idempotency_key'),
         );
     }
 
@@ -71,7 +71,7 @@ final readonly class UploadTextData
         $payload = new MultipartPayload;
         $this->common->addForTextTo($payload);
         $payload->field('link_url', $this->link_url);
-        $this->options->addForText($payload, $this->common->platforms, $this->link_url);
+        $this->options->addForText($payload, $this->common->platform, $this->link_url);
 
         return $payload;
     }

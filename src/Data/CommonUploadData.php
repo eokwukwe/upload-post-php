@@ -17,11 +17,11 @@ final readonly class CommonUploadData
     /**
      * Common Upload-Post API fields.
      *
-     * @param  list<Platform|string>  $platforms
+     * @param  list<Platform|string>  $platform
      */
     public function __construct(
         public string $user,
-        public array $platforms,
+        public array $platform,
         public ?string $title = null,
         public ?string $description = null,
         public ?string $first_comment = null,
@@ -41,13 +41,13 @@ final readonly class CommonUploadData
             throw new InvalidArgumentException('user is required.');
         }
 
-        if ($this->platforms === []) {
+        if ($this->platform === []) {
             throw new InvalidArgumentException('At least one platform is required.');
         }
 
         self::validateScheduledDate($this->scheduled_date, $this->timezone);
 
-        foreach (self::platformsToValues($this->platforms) as $platform) {
+        foreach (self::platformsToValues($this->platform) as $platform) {
             if ($platform === '') {
                 throw new InvalidArgumentException('Platform values cannot be blank.');
             }
@@ -67,25 +67,25 @@ final readonly class CommonUploadData
      */
     public static function fromArray(array $data): self
     {
-        self::checkFields($data, ['platform', 'platform[]']);
+        self::checkFields($data);
 
         return new self(
-            user: self::stringOrNull($data['user'] ?? null) ?? '',
-            platforms: self::platformListFrom($data['platforms'] ?? $data['platform'] ?? $data['platform[]'] ?? []),
-            title: self::stringOrNull($data['title'] ?? null),
-            description: self::stringOrNull($data['description'] ?? null),
-            first_comment: self::stringOrNull($data['first_comment'] ?? null),
+            user: self::requestString($data['user'] ?? null, 'user') ?? '',
+            platform: self::platformListFrom($data['platform'] ?? []),
+            title: self::requestString($data['title'] ?? null, 'title'),
+            description: self::requestString($data['description'] ?? null, 'description'),
+            first_comment: self::requestString($data['first_comment'] ?? null, 'first_comment'),
             scheduled_date: self::dateFrom($data['scheduled_date'] ?? null),
-            timezone: self::stringOrNull($data['timezone'] ?? null),
+            timezone: self::requestString($data['timezone'] ?? null, 'timezone'),
             add_to_queue: self::requestBool($data['add_to_queue'] ?? null, 'add_to_queue'),
-            max_posts_per_slot: self::intOrNull($data['max_posts_per_slot'] ?? null),
+            max_posts_per_slot: self::requestInt($data['max_posts_per_slot'] ?? null, 'max_posts_per_slot'),
             async_upload: self::requestBool($data['async_upload'] ?? null, 'async_upload'),
-            request_id: self::stringOrNull($data['request_id'] ?? null),
-            external_id: self::stringOrNull($data['external_id'] ?? null),
+            request_id: self::requestString($data['request_id'] ?? null, 'request_id'),
+            external_id: self::requestString($data['external_id'] ?? null, 'external_id'),
             is_ai_generated: self::requestBool($data['is_ai_generated'] ?? null, 'is_ai_generated'),
             paid_partnership: self::requestBool($data['paid_partnership'] ?? null, 'paid_partnership'),
             thumbnail: isset($data['thumbnail']) ? self::mediaInputFrom($data['thumbnail']) : null,
-            thumbnail_url: self::stringOrNull($data['thumbnail_url'] ?? null),
+            thumbnail_url: self::requestString($data['thumbnail_url'] ?? null, 'thumbnail_url'),
         );
     }
 
@@ -96,7 +96,7 @@ final readonly class CommonUploadData
     {
         return self::withoutBlankValues([
             'user' => $this->user,
-            'platforms' => self::platformsToValues($this->platforms),
+            'platform' => self::platformsToValues($this->platform),
             'title' => $this->title,
             'description' => $this->description,
             'first_comment' => $this->first_comment,
@@ -171,7 +171,7 @@ final readonly class CommonUploadData
         $payload
             ->field('user', $this->user)
             ->field('title', $this->title)
-            ->field('platform[]', self::platformsToValues($this->platforms))
+            ->field('platform[]', self::platformsToValues($this->platform))
             ->field('scheduled_date', self::date($this->scheduled_date))
             ->field('timezone', $this->timezone)
             ->field('add_to_queue', $this->add_to_queue)
@@ -189,7 +189,7 @@ final readonly class CommonUploadData
 
     private function hasPlatform(Platform $platform): bool
     {
-        return in_array($platform->value, self::platformsToValues($this->platforms), true);
+        return in_array($platform->value, self::platformsToValues($this->platform), true);
     }
 
     /**

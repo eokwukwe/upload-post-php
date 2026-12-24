@@ -84,25 +84,25 @@ final readonly class FacebookOptions
         }
 
         return new self(
-            facebook_page_id: self::stringOrNull($data['facebook_page_id'] ?? null),
+            facebook_page_id: self::requestString($data['facebook_page_id'] ?? null, 'facebook_page_id'),
             video_state: self::requestEnum($data['video_state'] ?? null, 'video_state', FacebookVideoState::class),
             facebook_media_type: self::requestEnum($data['facebook_media_type'] ?? null, 'facebook_media_type', FacebookMediaType::class),
-            facebook_link_url: self::stringOrNull($data['facebook_link_url'] ?? null),
-            facebook_collaborators: self::stringListOrStringOrNull($data['facebook_collaborators'] ?? null),
+            facebook_link_url: self::requestString($data['facebook_link_url'] ?? null, 'facebook_link_url'),
+            facebook_collaborators: self::stringListOrStringOrNull($data['facebook_collaborators'] ?? null, 'facebook_collaborators'),
             facebook_is_ai_generated: self::requestBool($data['facebook_is_ai_generated'] ?? null, 'facebook_is_ai_generated'),
             facebook_unpublished_content_type: self::requestEnum($data['facebook_unpublished_content_type'] ?? null, 'facebook_unpublished_content_type', FacebookUnpublishedContentType::class),
             facebook_no_story: self::requestBool($data['facebook_no_story'] ?? null, 'facebook_no_story'),
             facebook_secret: self::requestBool($data['facebook_secret'] ?? null, 'facebook_secret'),
-            facebook_alt_text: self::stringListOrStringOrNull($data['facebook_alt_text'] ?? null),
-            facebook_place_id: self::stringOrNull($data['facebook_place_id'] ?? null),
+            facebook_alt_text: self::stringListOrStringOrNull($data['facebook_alt_text'] ?? null, 'facebook_alt_text'),
+            facebook_place_id: self::requestString($data['facebook_place_id'] ?? null, 'facebook_place_id'),
             facebook_targeting: self::targeting($data['facebook_targeting'] ?? null, 'facebook_targeting'),
             facebook_feed_targeting: self::targeting($data['facebook_feed_targeting'] ?? null, 'facebook_feed_targeting'),
             facebook_call_to_action: self::arrayOrStringOrNull($data['facebook_call_to_action'] ?? null),
             facebook_child_attachments: self::arrayListOrStringOrNull($data['facebook_child_attachments'] ?? null),
             facebook_multi_share_end_card: self::requestBool($data['facebook_multi_share_end_card'] ?? null, 'facebook_multi_share_end_card'),
-            facebook_title: self::stringOrNull($data['facebook_title'] ?? null),
-            facebook_description: self::stringOrNull($data['facebook_description'] ?? null),
-            facebook_first_comment: self::stringOrNull($data['facebook_first_comment'] ?? null),
+            facebook_title: self::requestString($data['facebook_title'] ?? null, 'facebook_title'),
+            facebook_description: self::requestString($data['facebook_description'] ?? null, 'facebook_description'),
+            facebook_first_comment: self::requestString($data['facebook_first_comment'] ?? null, 'facebook_first_comment'),
             facebook_sponsor_id: isset($data['facebook_sponsor_id']) ? (string) $data['facebook_sponsor_id'] : null,
             facebook_long_reel: self::requestEnum($data['facebook_long_reel'] ?? null, 'facebook_long_reel', FacebookLongReel::class),
             facebook_thumbnail: $data['facebook_thumbnail'] ?? null,
@@ -258,7 +258,7 @@ final readonly class FacebookOptions
      */
     private static function arrayOrStringOrNull(mixed $value): array|string|null
     {
-        return is_array($value) ? $value : self::stringOrNull($value);
+        return is_array($value) ? $value : self::requestString($value, 'facebook_call_to_action');
     }
 
     /**
@@ -267,10 +267,16 @@ final readonly class FacebookOptions
     private static function arrayListOrStringOrNull(mixed $value): array|string|null
     {
         if (! is_array($value)) {
-            return self::stringOrNull($value);
+            return self::requestString($value, 'facebook_child_attachments');
         }
 
-        return array_values(array_filter($value, is_array(...)));
+        foreach ($value as $attachment) {
+            if (! is_array($attachment)) {
+                throw new InvalidArgumentException('facebook_child_attachments must contain arrays.');
+            }
+        }
+
+        return array_values($value);
     }
 
     /** @param array<array-key, mixed>|null $value */

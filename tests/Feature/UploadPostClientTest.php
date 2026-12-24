@@ -28,7 +28,7 @@ it('posts text upload as multipart', function (): void {
     $client = new UploadPostClient(new UploadPostConfig(apiKey: 'test'), $http);
 
     $response = $client->uploadText(new UploadTextData(
-        common: new CommonUploadData(user: 'profile', platforms: [Platform::X], title: 'Hello', async_upload: true),
+        common: new CommonUploadData(user: 'profile', platform: [Platform::X], title: 'Hello', async_upload: true),
         link_url: 'https://example.com',
     ));
 
@@ -42,7 +42,7 @@ it('keeps shared and per-image alt text distinct on the wire', function (): void
     $http->fake(['*' => $http->response(['success' => true])]);
     $client = new UploadPostClient(new UploadPostConfig(apiKey: 'test'), $http);
     $client->uploadPhotos(UploadPhotosData::fromArray([
-        'user' => 'profile', 'platforms' => ['threads', 'x'],
+        'user' => 'profile', 'platform' => ['threads', 'x'],
         'photos' => ['https://example.com/a.jpg', 'https://example.com/b.jpg'],
         'options' => ['threads' => ['threads_alt_text' => 'Shared'], 'x' => ['x_alt_text' => ['First', 'Second']]],
     ]));
@@ -66,7 +66,7 @@ it('sends idempotency keys with the documented upload types', function (): void 
 
     $client = new UploadPostClient(new UploadPostConfig(apiKey: 'test'), $http);
 
-    $common = new CommonUploadData(user: 'profile', platforms: [Platform::LinkedIn], title: 'Hello');
+    $common = new CommonUploadData(user: 'profile', platform: [Platform::LinkedIn], title: 'Hello');
 
     $client->uploadVideo(new UploadVideoData(
         video: 'https://example.com/video.mp4',
@@ -86,7 +86,7 @@ it('sends idempotency keys with the documented upload types', function (): void 
         document: 'https://example.com/document.pdf',
         user: 'profile',
         title: 'Document',
-        platforms: ['linkedin'],
+        platform: ['linkedin'],
     ));
 
     foreach ($http->recorded() as [$request]) {
@@ -179,7 +179,7 @@ it('preserves error details and mixed platform outcomes', function (int $status,
     $client = new UploadPostClient(new UploadPostConfig(apiKey: 'test', throwOnValidation: $validation), $http);
 
     expect(fn (): UploadResponse => $client->uploadText(new UploadTextData(
-        common: new CommonUploadData(user: 'profile', platforms: [Platform::X, Platform::LinkedIn], title: 'Hello'),
+        common: new CommonUploadData(user: 'profile', platform: [Platform::X, Platform::LinkedIn], title: 'Hello'),
     )))->toThrow(function (UploadPostException $e) use ($class, $status, $payload): void {
         expect($e::class)->toBe($class)
             ->and($e->status)->toBe($status)
@@ -206,7 +206,7 @@ it('throws a validation exception for 422 responses by default', function (): vo
     $client = new UploadPostClient(new UploadPostConfig(apiKey: 'test'), $http);
 
     expect(fn (): UploadResponse => $client->uploadText(new UploadTextData(
-        common: new CommonUploadData(user: 'profile', platforms: [Platform::X], title: 'Hello'),
+        common: new CommonUploadData(user: 'profile', platform: [Platform::X], title: 'Hello'),
     )))->toThrow(UploadPostValidationException::class, 'Upload-Post API error [422]: Invalid payload');
 });
 
@@ -219,13 +219,13 @@ it('can throw the base exception for 422 responses when validation exceptions ar
     $client = new UploadPostClient(new UploadPostConfig(apiKey: 'test', throwOnValidation: false), $http);
 
     expect(fn (): UploadResponse => $client->uploadText(new UploadTextData(
-        common: new CommonUploadData(user: 'profile', platforms: [Platform::X], title: 'Hello'),
+        common: new CommonUploadData(user: 'profile', platform: [Platform::X], title: 'Hello'),
     )))->toThrow(UploadPostException::class, 'Upload-Post API error [422]: Invalid payload');
 });
 
 it('uses response bodies and unknown fallbacks for api errors', function (): void {
     $data = new UploadTextData(
-        common: new CommonUploadData(user: 'profile', platforms: [Platform::X], title: 'Hello'),
+        common: new CommonUploadData(user: 'profile', platform: [Platform::X], title: 'Hello'),
     );
 
     $bodyHttp = new HttpFactory;

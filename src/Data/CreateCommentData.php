@@ -49,15 +49,17 @@ final readonly class CreateCommentData extends CommentRequestData
      */
     public static function fromArray(array $data): self
     {
+        self::checkFields($data);
+
         return new self(
-            user: self::stringOrNull($data['user'] ?? null) ?? '',
-            message: self::stringOrNull($data['message'] ?? null) ?? '',
+            user: self::requestString($data['user'] ?? null, 'user') ?? '',
+            message: self::requestString($data['message'] ?? null, 'message') ?? '',
             platform: self::commentPlatformFrom($data['platform'] ?? Platform::Instagram),
-            comment_id: self::stringOrNull($data['comment_id'] ?? null),
-            post_id: self::stringOrNull($data['post_id'] ?? null),
-            post_url: self::stringOrNull($data['post_url'] ?? null),
-            attachment_url: self::stringOrNull($data['attachment_url'] ?? null),
-            attachment_share_url: self::stringOrNull($data['attachment_share_url'] ?? null),
+            comment_id: self::requestString($data['comment_id'] ?? null, 'comment_id'),
+            post_id: self::requestString($data['post_id'] ?? null, 'post_id'),
+            post_url: self::requestString($data['post_url'] ?? null, 'post_url'),
+            attachment_url: self::requestString($data['attachment_url'] ?? null, 'attachment_url'),
+            attachment_share_url: self::requestString($data['attachment_share_url'] ?? null, 'attachment_share_url'),
         );
     }
 

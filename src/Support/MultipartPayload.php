@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Softgeng\UploadPost\Support;
 
 use BackedEnum;
+use InvalidArgumentException;
 
 final class MultipartPayload
 {
@@ -24,6 +25,9 @@ final class MultipartPayload
         }
         if (is_array($value)) {
             foreach ($value as $item) {
+                if (is_array($item)) {
+                    throw new InvalidArgumentException("{$name} cannot contain nested arrays.");
+                }
                 $this->field($name, $item);
             }
 

@@ -55,10 +55,22 @@ it('allows fake error responses to exercise SDK exceptions', function (): void {
     ]);
 
     expect(fn (): Softgeng\UploadPost\Data\Responses\UploadResponse => $fake->client()->uploadText(new UploadTextData(
-        common: new CommonUploadData(user: 'profile', platforms: [Platform::X], title: 'Hello'),
+        common: new CommonUploadData(user: 'profile', platform: [Platform::X], title: 'Hello'),
     )))->toThrow(UploadPostValidationException::class, 'Upload-Post API error [422]: Invalid payload');
 
-    $fake->assertSent('/upload_text', 'POST');
+    $fake->assertSent('/upload_text', 'POST')->assertSent('/upload_*')->assertNotSent('/upload');
+});
+
+it('blocks unmatched fake requests', function (): void {
+    $fake = UploadPostFake::make(['/upload' => []], new UploadPostConfig(apiKey: 'fake', baseUrl: 'https://example.invalid/api'));
+    expect(fn () => $fake->http()->get('https://example.invalid/api/unmatched'))->toThrow(RuntimeException::class, 'without a matching fake');
+});
+
+it('distinguishes malformed successful responses from empty responses', function (): void {
+    $fake = UploadPostFake::make(['*' => UploadPostFake::response('<html>error</html>')]);
+    expect(fn (): Softgeng\UploadPost\Data\Responses\StatusResponse => $fake->client()->getStatus('abc'))->toThrow(Softgeng\UploadPost\Exceptions\UploadPostException::class, '[200]: <html>error</html>');
+    $empty = UploadPostFake::make(['*' => UploadPostFake::response('', 204)]);
+    expect($empty->client()->getStatus('abc')->toArray())->toBe([]);
 });
 
 it('supports callable fakes and callable not sent assertions', function (): void {

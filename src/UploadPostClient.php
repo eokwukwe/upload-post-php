@@ -534,14 +534,6 @@ final readonly class UploadPostClient
         return NotificationConfigResponse::fromArray($this->get('/uploadposts/users/notifications'));
     }
 
-    /**
-     * @param  array<string,mixed>  $config
-     */
-    public function updateNotificationConfig(array $config): NotificationConfigResponse
-    {
-        return NotificationConfigResponse::fromArray($this->post('/uploadposts/users/notifications', $config));
-    }
-
     public function deleteNotificationConfig(): NotificationConfigResponse
     {
         return NotificationConfigResponse::fromArray($this->delete('/uploadposts/users/notifications'));
@@ -555,7 +547,7 @@ final readonly class UploadPostClient
     }
 
     /**
-     * @param  array<string, mixed>  $webhook_events
+     * @param  array<int|string, mixed>  $webhook_events
      */
     public function configureWebhook(
         string $webhook_url,
@@ -811,7 +803,11 @@ final readonly class UploadPostClient
 
         $json = $response->json();
 
-        return is_array($json) ? $json : [];
+        if (! is_array($json) && $response->body() !== '') {
+            throw UploadPostException::fromResponse($response);
+        }
+
+        return $json ?? [];
     }
 
     /**

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Softgeng\UploadPost\Data;
 
+use InvalidArgumentException;
 use Softgeng\UploadPost\Data\Concerns\InteractsWithData;
 use Softgeng\UploadPost\Enums\WebhookEvent;
 
@@ -22,7 +23,7 @@ final readonly class NotificationConfigData
         public ?string $webhook_url = null,
         array $webhook_events = [],
     ) {
-        $this->webhook_events = self::webhookEventsFrom($webhook_events);
+        $this->webhook_events = $this->webhookEventsFrom($webhook_events);
     }
 
     /**
@@ -33,7 +34,7 @@ final readonly class NotificationConfigData
         return new self(
             webhook: true,
             webhook_url: $webhook_url,
-            webhook_events: self::webhookEventsFrom($events, defaultToAll: true),
+            webhook_events: $events,
         );
     }
 
@@ -42,16 +43,17 @@ final readonly class NotificationConfigData
      */
     public static function fromArray(array $data): self
     {
-        $channels = is_array($data['channels'] ?? null) ? $data['channels'] : [];
-        $webhook = self::boolOrNull($data['webhook'] ?? $channels['webhook'] ?? null);
+        self::checkFields($data);
+
+        $events = $data['webhook_events'] ?? [];
+        if (! is_array($events)) {
+            throw new InvalidArgumentException('webhook_events must be an array.');
+        }
 
         return new self(
-            webhook: $webhook,
-            webhook_url: self::stringOrNull($data['webhook_url'] ?? null),
-            webhook_events: self::webhookEventsFrom(
-                $data['webhook_events'] ?? [],
-                defaultToAll: $webhook === true,
-            ),
+            webhook: self::requestBool($data['webhook'] ?? null, 'webhook'),
+            webhook_url: self::requestString($data['webhook_url'] ?? null, 'webhook_url'),
+            webhook_events: $events,
         );
     }
 
@@ -60,56 +62,34 @@ final readonly class NotificationConfigData
      */
     public function toArray(): array
     {
-        $channels = self::withoutBlankValues([
-            'webhook' => $this->webhook,
-        ]);
-        $webhookEvents = $this->webhook_events;
-
-        if ($this->webhook === true) {
-            $webhookEvents = array_replace(WebhookEvent::defaults(), $webhookEvents);
-        }
-
         return self::withoutBlankValues([
-            'channels' => $channels,
+            'channels' => self::withoutBlankValues(['webhook' => $this->webhook]),
             'webhook_url' => $this->webhook_url,
-            'webhook_events' => $webhookEvents,
+            'webhook_events' => $this->webhook_events,
         ]);
     }
 
     /**
+     * Accepts a map of event => enabled, or a list of events to enable.
+     *
+     * @param  array<int|string, mixed>  $events
      * @return array<string, bool>
      */
-    private static function webhookEventsFrom(mixed $events, bool $defaultToAll = false): array
+    private function webhookEventsFrom(array $events): array
     {
-        $webhookEvents = $defaultToAll ? WebhookEvent::defaults() : [];
-
-        if (! is_array($events)) {
-            return $webhookEvents;
-        }
+        $webhookEvents = [];
 
         foreach ($events as $event => $enabled) {
             if (is_int($event)) {
-                if ($enabled instanceof WebhookEvent) {
-                    $webhookEvents[$enabled->value] = true;
-
-                    continue;
-                }
-
-                if (is_string($enabled) && WebhookEvent::contains($enabled)) {
-                    $webhookEvents[$enabled] = true;
-
-                    continue;
-                }
-
-                continue;
+                [$event, $enabled] = [$enabled instanceof WebhookEvent ? $enabled->value : $enabled, true];
             }
 
-            if (! WebhookEvent::contains($event)) {
-                continue;
+            // Any name is allowed so new Upload-Post events work without an SDK release.
+            if (! is_string($event) || trim($event) === '') {
+                throw new InvalidArgumentException('webhook_events must contain event names or WebhookEvent values.');
             }
 
-            $value = self::boolOrNull($enabled);
-
+            $value = self::requestBool($enabled, "webhook_events.{$event}");
             if ($value !== null) {
                 $webhookEvents[$event] = $value;
             }

@@ -29,11 +29,13 @@ final readonly class DeleteCommentData extends CommentRequestData
      */
     public static function fromArray(array $data): self
     {
+        self::checkFields($data);
+
         return new self(
-            user: self::stringOrNull($data['user'] ?? null) ?? '',
-            comment_id: self::stringOrNull($data['comment_id'] ?? null) ?? '',
+            user: self::requestString($data['user'] ?? null, 'user') ?? '',
+            comment_id: self::requestString($data['comment_id'] ?? null, 'comment_id') ?? '',
             platform: self::commentPlatformFrom($data['platform'] ?? Platform::Instagram),
-            post_id: self::stringOrNull($data['post_id'] ?? null),
+            post_id: self::requestString($data['post_id'] ?? null, 'post_id'),
         );
     }
 

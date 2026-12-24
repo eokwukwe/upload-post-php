@@ -35,13 +35,13 @@ final readonly class UploadPhotosData
             Media::from($photo)->validate('photos[]');
         }
 
-        $platforms = self::platformsToValues($this->common->platforms);
+        $platforms = self::platformsToValues($this->common->platform);
 
         if (in_array(Platform::YouTube->value, $platforms, true)) {
             throw new InvalidArgumentException('YouTube is not supported for photo uploads.');
         }
 
-        $this->options->validateForPhotos($this->common->platforms);
+        $this->options->validateForPhotos($this->common->platform);
     }
 
     /**
@@ -49,14 +49,11 @@ final readonly class UploadPhotosData
      */
     public static function fromArray(array $data): self
     {
-        $photos = $data['photos'] ?? $data['photo'] ?? [];
-        unset($data['photo']);
-
         return new self(
-            photos: self::mediaListFrom($photos),
+            photos: self::mediaListFrom($data['photos'] ?? []),
             common: self::commonFrom($data),
             options: self::optionsFrom($data),
-            idempotency_key: self::stringOrNull($data['idempotency_key'] ?? null),
+            idempotency_key: self::requestString($data['idempotency_key'] ?? null, 'idempotency_key'),
         );
     }
 
@@ -80,7 +77,7 @@ final readonly class UploadPhotosData
             $payload->media('photos[]', Media::from($photo));
         }
         $this->common->addForPhotosTo($payload);
-        $this->options->addForPhotos($payload, $this->common->platforms, $this->photos);
+        $this->options->addForPhotos($payload, $this->common->platform, $this->photos);
 
         return $payload;
     }

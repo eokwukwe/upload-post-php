@@ -15,12 +15,12 @@ final readonly class UploadDocumentData
 {
     use InteractsWithData;
 
-    /** @param list<Platform|string> $platforms */
+    /** @param list<Platform|string> $platform */
     public function __construct(
         public string|object $document,
         public string $user,
         public string $title,
-        public array $platforms,
+        public array $platform,
         public ?string $description = null,
         public PlatformOptions $options = new PlatformOptions,
         public ?string $first_comment = null,
@@ -38,10 +38,10 @@ final readonly class UploadDocumentData
         }
 
         self::validateScheduledDate($this->scheduled_date, $this->timezone, false);
-        if (self::platformsToValues($platforms) !== ['linkedin']) {
+        if (self::platformsToValues($platform) !== ['linkedin']) {
             throw new InvalidArgumentException('Document platforms must include LinkedIn only.');
         }
-        $options->validateDestinations($platforms);
+        $options->validateDestinations($platform);
     }
 
     /**
@@ -49,18 +49,18 @@ final readonly class UploadDocumentData
      */
     public static function fromArray(array $data): self
     {
-        self::checkFields($data, ['platform', 'platform[]']);
+        self::checkFields($data);
 
         return new self(
             document: self::mediaInputFrom($data['document'] ?? null),
-            user: self::stringOrNull($data['user'] ?? null) ?? '',
-            title: self::stringOrNull($data['title'] ?? null) ?? '',
-            platforms: self::platformListFrom($data['platforms'] ?? $data['platform'] ?? $data['platform[]'] ?? []),
-            description: self::stringOrNull($data['description'] ?? null),
+            user: self::requestString($data['user'] ?? null, 'user') ?? '',
+            title: self::requestString($data['title'] ?? null, 'title') ?? '',
+            platform: self::platformListFrom($data['platform'] ?? []),
+            description: self::requestString($data['description'] ?? null, 'description'),
             options: self::optionsFrom($data),
-            first_comment: self::stringOrNull($data['first_comment'] ?? null),
+            first_comment: self::requestString($data['first_comment'] ?? null, 'first_comment'),
             scheduled_date: self::dateFrom($data['scheduled_date'] ?? null),
-            timezone: self::stringOrNull($data['timezone'] ?? null),
+            timezone: self::requestString($data['timezone'] ?? null, 'timezone'),
         );
     }
 
@@ -73,7 +73,7 @@ final readonly class UploadDocumentData
             'document' => $this->document,
             'user' => $this->user,
             'title' => $this->title,
-            'platforms' => self::platformsToValues($this->platforms),
+            'platform' => self::platformsToValues($this->platform),
             'description' => $this->description,
             'first_comment' => $this->first_comment,
             'scheduled_date' => self::date($this->scheduled_date),
@@ -88,7 +88,7 @@ final readonly class UploadDocumentData
         $payload->media('document', Media::from($this->document))
             ->field('user', $this->user)
             ->field('title', $this->title)
-            ->field('platform[]', self::platformsToValues($this->platforms))
+            ->field('platform[]', self::platformsToValues($this->platform))
             ->field('description', $this->description)
             ->field('first_comment', $this->first_comment)
             ->field('scheduled_date', self::date($this->scheduled_date))

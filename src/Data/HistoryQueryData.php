@@ -38,12 +38,6 @@ final readonly class HistoryQueryData
             throw new InvalidArgumentException('limit must be one of 10, 20, 50, or 100.');
         }
 
-        foreach (['request_id' => $this->request_id, 'job_id' => $this->job_id, 'external_id' => $this->external_id] as $field => $value) {
-            if ($value !== null && (strlen($value) > 200 || preg_match('/[\x00-\x1F\x7F]/', $value) === 1)) {
-                throw new InvalidArgumentException("{$field} must be 200 characters or fewer and contain no control characters.");
-            }
-        }
-
         $hasStart = $this->start !== null && trim($this->start) !== '';
         $hasEnd = $this->end !== null && trim($this->end) !== '';
 
@@ -76,17 +70,20 @@ final readonly class HistoryQueryData
     /** @param array<string, mixed> $data */
     public static function fromArray(array $data): self
     {
+        self::checkFields($data);
+        $platform = $data['platform'] ?? null;
+
         return new self(
-            page: self::intOrNull($data['page'] ?? null) ?? 1,
-            limit: self::intOrNull($data['limit'] ?? null) ?? 10,
-            platform: self::stringOrNull($data['platform'] ?? null),
-            status: self::stringOrNull($data['status'] ?? null),
-            profile_username: self::stringOrNull($data['profile_username'] ?? $data['profile'] ?? null),
-            request_id: self::stringOrNull($data['request_id'] ?? null),
-            job_id: self::stringOrNull($data['job_id'] ?? null),
-            external_id: self::stringOrNull($data['external_id'] ?? null),
-            start: self::stringOrNull($data['start'] ?? null),
-            end: self::stringOrNull($data['end'] ?? null),
+            page: self::requestInt($data['page'] ?? null, 'page') ?? 1,
+            limit: self::requestInt($data['limit'] ?? null, 'limit') ?? 10,
+            platform: $platform instanceof Platform ? $platform : self::requestString($platform, 'platform'),
+            status: self::requestString($data['status'] ?? null, 'status'),
+            profile_username: self::requestString($data['profile_username'] ?? null, 'profile_username'),
+            request_id: self::requestString($data['request_id'] ?? null, 'request_id'),
+            job_id: self::requestString($data['job_id'] ?? null, 'job_id'),
+            external_id: self::requestString($data['external_id'] ?? null, 'external_id'),
+            start: self::requestString($data['start'] ?? null, 'start'),
+            end: self::requestString($data['end'] ?? null, 'end'),
         );
     }
 

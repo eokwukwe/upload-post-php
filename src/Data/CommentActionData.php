@@ -61,14 +61,16 @@ final readonly class CommentActionData extends CommentRequestData
      */
     public static function fromArray(array $data): self
     {
+        self::checkFields($data);
+
         return new self(
-            user: self::stringOrNull($data['user'] ?? null) ?? '',
-            action: self::stringOrNull($data['action'] ?? null) ?? '',
+            user: self::requestString($data['user'] ?? null, 'user') ?? '',
+            action: self::requestString($data['action'] ?? null, 'action') ?? '',
             platform: self::commentPlatformFrom($data['platform'] ?? Platform::Instagram),
-            comment_id: self::stringOrNull($data['comment_id'] ?? null),
-            post_id: self::stringOrNull($data['post_id'] ?? null),
-            message: self::stringOrNull($data['message'] ?? null),
-            ban_author: self::boolOrNull($data['ban_author'] ?? null),
+            comment_id: self::requestString($data['comment_id'] ?? null, 'comment_id'),
+            post_id: self::requestString($data['post_id'] ?? null, 'post_id'),
+            message: self::requestString($data['message'] ?? null, 'message'),
+            ban_author: self::requestBool($data['ban_author'] ?? null, 'ban_author'),
         );
     }
 

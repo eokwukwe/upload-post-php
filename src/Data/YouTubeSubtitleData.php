@@ -49,15 +49,12 @@ final readonly class YouTubeSubtitleData
                 throw new InvalidArgumentException("YouTube subtitle {$field} must be a string.");
             }
         }
-        if (isset($data['file']) && self::mediaInputOrNull($data['file']) === null) {
-            throw new InvalidArgumentException('Invalid YouTube subtitle file.');
-        }
 
         return new self(
-            language: self::stringOrNull($data['language'] ?? null) ?? '',
-            file: self::mediaInputOrNull($data['file'] ?? null),
+            language: $data['language'] ?? '',
+            file: self::mediaInputOrNull($data['file'] ?? null, 'YouTube subtitle file'),
             name: $data['name'] ?? null,
-            url: self::stringOrNull($data['url'] ?? null),
+            url: $data['url'] ?? null,
         );
     }
 

@@ -14,7 +14,7 @@ use Softgeng\UploadPost\Support\MultipartPayload;
 
 it('sends the shared text AI label only with Threads and preserves overrides', function (array $platforms, bool $shared, array $options, array $expected): void {
     $parts = UploadTextData::fromArray([
-        'user' => 'profile', 'title' => 'Hello', 'platforms' => $platforms,
+        'user' => 'profile', 'title' => 'Hello', 'platform' => $platforms,
         'is_ai_generated' => $shared, 'options' => $options,
     ])->toMultipart()->all();
     $labels = array_filter($parts, static fn (array $part): bool => in_array($part['name'], ['is_ai_generated', 'threads_is_made_with_ai'], true));

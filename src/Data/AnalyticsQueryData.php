@@ -31,11 +31,13 @@ final readonly class AnalyticsQueryData
      */
     public static function fromArray(array $data): self
     {
+        self::checkFields($data);
+
         return new self(
             platforms: self::platformListFrom($data['platforms'] ?? []),
-            page_id: self::stringOrNull($data['page_id'] ?? null),
-            days: self::intOrNull($data['days'] ?? null),
-            page_urn: self::stringOrNull($data['page_urn'] ?? null),
+            page_id: self::requestString($data['page_id'] ?? null, 'page_id'),
+            days: self::requestInt($data['days'] ?? null, 'days'),
+            page_urn: self::requestString($data['page_urn'] ?? null, 'page_urn'),
         );
     }
 

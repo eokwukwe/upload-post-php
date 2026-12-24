@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use Illuminate\Http\UploadedFile;
 use Softgeng\UploadPost\Support\Arr;
 use Softgeng\UploadPost\Support\Media;
 use Softgeng\UploadPost\Support\UploadPostConfig;
@@ -65,6 +66,13 @@ test('media handles urls local files spl files and uploaded file like objects', 
         ->and(is_resource($splPart['contents']))->toBeTrue()
         ->and($uploadedPart['filename'])->toBe('uploaded.txt')
         ->and(is_resource($uploadedPart['contents']))->toBeTrue();
+});
+
+test('Laravel uploads use the safe original basename and the actual file bytes', function (): void {
+    $file = new UploadedFile(__FILE__, "folder/launch\"\r\n.pdf", test: true);
+    $part = Media::from($file)->toMultipartPart('document');
+    expect($part['filename'])->toBe('launch___.pdf')
+        ->and(stream_get_contents($part['contents']))->toBe(file_get_contents(__FILE__));
 });
 
 test('media falls back to uploaded file get filename', function (): void {
