@@ -2,11 +2,16 @@
 
 declare(strict_types=1);
 
+use Softgeng\UploadPost\Data\CommonUploadData;
+use Softgeng\UploadPost\Data\PlatformOptions;
 use Softgeng\UploadPost\Data\Platforms\FacebookOptions;
 use Softgeng\UploadPost\Data\Platforms\InstagramOptions;
 use Softgeng\UploadPost\Data\Responses\UploadResponse;
+use Softgeng\UploadPost\Data\UploadPhotosData;
 use Softgeng\UploadPost\Enums\FacebookBackdatedTimeGranularity;
 use Softgeng\UploadPost\Enums\FacebookLongReel;
+use Softgeng\UploadPost\Enums\FacebookMediaType;
+use Softgeng\UploadPost\Enums\InstagramMediaType;
 use Softgeng\UploadPost\Enums\UploadType;
 use Softgeng\UploadPost\Support\MultipartPayload;
 
@@ -93,6 +98,7 @@ it('rejects invalid Facebook video options', function (array $data, string $fiel
     [['facebook_sponsor_id' => []], 'Invalid facebook_sponsor_id'],
     [['facebook_thumbnail' => false], 'Invalid facebook_thumbnail'],
     [['facebook_sponsor_id' => '12'], 'facebook_sponsor_id requires Facebook VIDEO'],
+    [['facebook_media_type' => 'REELS', 'facebook_secret' => true], 'facebook_secret requires Facebook VIDEO'],
     [['facebook_media_type' => 'VIDEO', 'facebook_long_reel' => 'trim'], 'facebook_long_reel requires'],
     [['facebook_thumbnail' => new SplFileInfo(__FILE__)], 'facebook_thumbnail must be a JPG or PNG'],
 ]);
@@ -100,6 +106,32 @@ it('rejects invalid Facebook video options', function (array $data, string $fiel
 it('rejects sponsorship on Facebook photo Stories', function (): void {
     $fb = FacebookOptions::fromArray(['facebook_media_type' => 'STORIES', 'facebook_sponsor_id' => '12']);
     expect(fn () => $fb->validateForPhotos())->toThrow(InvalidArgumentException::class, 'facebook_sponsor_id');
+});
+
+it('sends facebook_secret only on Facebook VIDEO uploads', function (): void {
+    $video = new FacebookOptions(facebook_media_type: FacebookMediaType::Video, facebook_secret: false);
+    $video->validateForVideo();
+    $payload = new MultipartPayload;
+    $video->addTo($payload, UploadType::Video);
+
+    expect(array_column($payload->all(), 'contents', 'name'))->toMatchArray(['facebook_secret' => 'false'])
+        ->and(fn () => (new FacebookOptions(facebook_secret: true))->validateForPhotos())
+        ->toThrow(InvalidArgumentException::class, 'facebook_secret is only supported on Facebook video uploads.');
+});
+
+it('limits Instagram photo Stories to one photo', function (): void {
+    $story = new UploadPhotosData(
+        photos: ['https://example.com/one.jpg'],
+        common: new CommonUploadData(user: 'profile', platform: ['instagram']),
+        options: new PlatformOptions(instagram: new InstagramOptions(media_type: InstagramMediaType::Stories)),
+    );
+
+    expect($story->photos)->toHaveCount(1)
+        ->and(fn (): UploadPhotosData => new UploadPhotosData(
+            photos: ['https://example.com/one.jpg', 'https://example.com/two.jpg'],
+            common: $story->common,
+            options: $story->options,
+        ))->toThrow(InvalidArgumentException::class, 'Instagram STORIES take one photo per upload.');
 });
 
 it('rejects invalid Instagram photo options', function (array $data, string $field): void {

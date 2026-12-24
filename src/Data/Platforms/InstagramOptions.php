@@ -187,9 +187,12 @@ final readonly class InstagramOptions
         }
     }
 
-    public function validateForPhotos(): void
+    public function validateForPhotos(int $photoCount = 1): void
     {
         $this->validateMediaType($this->media_type, ['IMAGE', 'STORIES'], 'Instagram photo');
+        if ($this->media_type === InstagramMediaType::Stories && $photoCount > 1) {
+            throw new InvalidArgumentException('Instagram STORIES take one photo per upload.');
+        }
         if ($this->instagram_audio_id !== null) {
             throw new InvalidArgumentException('instagram_audio_id requires UploadVideoData.');
         }

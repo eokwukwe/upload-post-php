@@ -91,10 +91,10 @@ final readonly class PlatformOptions
     }
 
     /** @param list<Platform|string> $platforms */
-    public function validateForPhotos(array $platforms): void
+    public function validateForPhotos(array $platforms, int $photoCount = 1): void
     {
         $this->validateDestinations($platforms);
-        $this->instagram?->validateForPhotos();
+        $this->instagram?->validateForPhotos($photoCount);
         $this->facebook?->validateForPhotos();
         $this->tiktok?->validateLocation();
         $this->x?->validateForMedia('photo');

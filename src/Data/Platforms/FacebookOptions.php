@@ -150,6 +150,9 @@ final readonly class FacebookOptions
         if ($this->facebook_sponsor_id !== null && $this->facebook_media_type !== FacebookMediaType::Video) {
             throw new InvalidArgumentException('facebook_sponsor_id requires Facebook VIDEO.');
         }
+        if ($this->facebook_secret !== null && $this->facebook_media_type !== FacebookMediaType::Video) {
+            throw new InvalidArgumentException('facebook_secret requires Facebook VIDEO.');
+        }
         if ($this->facebook_long_reel instanceof FacebookLongReel && ($this->facebook_media_type ?? FacebookMediaType::Reels) !== FacebookMediaType::Reels) {
             throw new InvalidArgumentException('facebook_long_reel requires Facebook REELS.');
         }
@@ -175,6 +178,9 @@ final readonly class FacebookOptions
         $this->validateMediaType($this->facebook_media_type, ['POSTS', 'STORIES'], 'Facebook photo');
         if ($this->facebook_sponsor_id !== null && $this->facebook_media_type === FacebookMediaType::Stories) {
             throw new InvalidArgumentException('facebook_sponsor_id is unavailable on Stories.');
+        }
+        if ($this->facebook_secret !== null) {
+            throw new InvalidArgumentException('facebook_secret is only supported on Facebook video uploads.');
         }
     }
 
@@ -205,7 +211,6 @@ final readonly class FacebookOptions
             $payload->field('facebook_media_type', $this->facebook_media_type);
             $payload->field('facebook_description', $this->facebook_description);
             $payload->field('facebook_no_story', $this->facebook_no_story);
-            $payload->field('facebook_secret', $this->facebook_secret);
         }
         $payload->field('facebook_title', $this->facebook_title);
         $payload->field('facebook_first_comment', $this->facebook_first_comment);
@@ -218,6 +223,7 @@ final readonly class FacebookOptions
                 $payload->media('facebook_thumbnail', $this->facebook_thumbnail instanceof Media ? $this->facebook_thumbnail : Media::from($this->facebook_thumbnail));
             }
             $payload->field('video_state', $this->video_state);
+            $payload->field('facebook_secret', $this->facebook_secret);
             $payload->field('facebook_collaborators[]', $this->facebook_collaborators);
             $payload->field('facebook_is_ai_generated', $this->facebook_is_ai_generated);
             $payload->field('facebook_unpublished_content_type', $this->facebook_unpublished_content_type);
