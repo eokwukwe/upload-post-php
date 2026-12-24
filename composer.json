@@ -6,7 +6,14 @@
     "upload-post-api",
     "social-media",
     "sdk",
-    "laravel"
+    "laravel",
+    "youtube",
+    "instagram",
+    "tiktok",
+    "facebook",
+    "threads",
+    "linkedin",
+    "x"
   ],
   "type": "library",
   "license": "MIT",
