@@ -2958,6 +2958,22 @@ The machine-readable contract is the [OpenAPI spec](https://docs.upload-post.com
 
 ## December 2026
 
+**24 December**
+- [LinkedIn Ads](./linkedin-ads.md): run ads on LinkedIn from the same API key. New routes under `/api/uploadposts/ads/linkedin`: [connect your LinkedIn ad account](./linkedin-ads-connect.md), [sponsor a Page post in one call or manage campaign groups, campaigns and ads](./linkedin-ads-campaigns.md), [targeting, audience size and suggested bids](./linkedin-ads-targeting.md), [lead forms, leads, conversion rules and conversion events](./linkedin-ads-leads.md) and [metrics](./linkedin-ads-reports.md). Spend runs on your own LinkedIn ad account.
+  - Campaign groups, campaigns, ads, lead forms and boosts are created as **drafts** unless you send a status. Every campaign declares `politicalIntent`. Deletions need `confirm: true`.
+  - The LinkedIn Ads sign-in is separate from the LinkedIn connection you publish with: connecting or disconnecting one does not affect the other.
+  - New error codes `linkedin_ads_error`, `linkedin_ads_reauth_required`, `linkedin_ads_permission_denied`, `linkedin_ads_scope_missing`, `linkedin_ads_rate_limited`, `linkedin_ads_not_configured` and `account_profile_mismatch` ([Rules and errors](./linkedin-ads-errors.md#codes)).
+- [Instagram DMs](./instagram-dms.md#what-we-store): comments and DMs received by an Instagram account are stored only while the account uses them (an AutoDM, a `dm_received` or `comment_received` webhook, or DMs sent or read in the last 30 days). The rest are discarded on arrival. Disconnecting the account deletes the stored ones.
+
+**23 December**
+- [X Ads](./x-ads.md): run ads on X (Twitter) from the same API key. New routes under `/api/uploadposts/ads/x`: [connect your X ad account](./x-ads-connect.md), [boost a post in one call or manage campaigns, line items, promoted posts and targeting](./x-ads-campaigns.md), [custom audiences and lead forms](./x-ads-audiences.md) and [metrics](./x-ads-reports.md). Spend runs on your own X ad account.
+  - Campaigns, line items and boosts are created **paused** unless you send a `status`. The daily budget goes on each line item and is required; a campaign only takes an optional total budget. Deletions need `confirm: true`.
+  - Connecting an X ad account also renews the permission to publish as that X user. Profiles of the same Upload-Post account keep publishing; if the same X user is connected in another Upload-Post account, reconnect it there ([details](./x-ads-connect.md#your-publishing-connection)).
+  - New error codes `x_ads_error`, `x_ads_reauth_required`, `x_ads_permission_denied` and `x_ads_rate_limited` ([Rules and errors](./x-ads-errors.md#codes)).
+- X Ads: [website cards](./x-ads-campaigns.md#website-cards), a video or an image with a title that opens your website. `POST /api/uploadposts/ads/x/media` sends the file to X from its address (`media_url`), `GET /api/uploadposts/ads/x/media/{media_key}` says when it is ready, `GET|POST /api/uploadposts/ads/x/cards` and `GET|DELETE /api/uploadposts/ads/x/cards/{card_id}` make, list and delete the cards, and `card_uri` puts one on a post for ads. For `WEBSITE_CLICKS` a post needs a website card or a link in its text: X does not count the button of a video as the link.
+  - New field `made_with_ai` on `POST /api/uploadposts/ads/x/posts`: X's label of AI-generated media. A post with it uses the [daily X allowance](../guides/x-usage-limits.md) of the plan (`429` `x_daily_budget_reached` when it is used up).
+  - New error codes `media_unreachable`, `media_type`, `media_too_large` and `media_not_ready`.
+
 **20 December**
 - Instagram, for accounts on the newer Instagram connection (an older connection answers `400` `instagram_reconnect_required` with `connect_url`: reconnect Instagram once; publishing without these fields is not affected):
   - [Polls and comment prompts](./instagram-polls-prompts.md): new fields `instagram_poll` (2-4 options, 1-25 characters each; the caption is the question), `instagram_poll_extended` and `instagram_comment_prompt` on [Upload Photo](./upload-photo.md#instagram) and [Upload Video](./upload-video.md#instagram), for feed posts, carousels and Reels (not Stories). Results with `GET /api/uploadposts/instagram/media/{media_id}/poll` and `GET /api/uploadposts/instagram/media/{media_id}/prompt-responses`.
@@ -5018,7 +5034,7 @@ URL: https://docs.upload-post.com/api/error-codes
 
 Branch on `error_code`, never on the text of `message` or `error`: the code is a stable contract and is never renamed or reused; the text can change at any time. New codes are added over time, so treat an unknown code like the HTTP status it came with.
 
-Some endpoints name the same field `reason` (webhook deliveries and subscriptions), `code` (Facebook Page info and every TikTok Ads endpoint) or `error_type` (post analytics). Endpoints without a code answer only `message` or `error`.
+Some endpoints name the same field `reason` (webhook deliveries and subscriptions), `code` (Facebook Page info and every TikTok, X and LinkedIn Ads endpoint) or `error_type` (post analytics). Endpoints without a code answer only `message` or `error`.
 
 ## Why an upload failed
 
@@ -5026,7 +5042,10 @@ Each platform result of a failed upload carries one of these in `error_code` (st
 
 | error_code | What happened | What to do |
 |---|---|---|
+| `GOOGLE_MEDIA_FETCH_FAILED` | Google could not download the photo or video from our servers, also after two more tries. Nothing was published. | Try again in a few minutes. |
+| `MEDIA_CATEGORY_NOT_AVAILABLE` | Google does not offer the photo category of gbp_media_category to this type of business. | Send it again with gbp_media_category=ADDITIONAL, or without it. |
 | `MEDIA_LIMITS` | Google Business refused the media before upload: it is outside its size or duration limits. | Use a file within the Google Business media limits and post again. |
+| `TOO_MANY_MEDIA` | gbp_multi_media was sent with several photos: Google Business takes one photo per post. | Send one request per photo, or leave out gbp_multi_media to publish only the first one. |
 | `account_blocked` | A scheduled post was not sent because the account is blocked. | Contact support. |
 | `account_checkpoint_required` | The platform put the account behind a security checkpoint. | Log in on the platform and clear the checkpoint, then retry. |
 | `account_pending_deletion` | A scheduled post was not sent because the account is waiting to be deleted. | Restore the account to publish again. |
@@ -5040,6 +5059,8 @@ Each platform result of a failed upload carries one of these in `error_code` (st
 | `daily_cap_reached` | The profile used its posts for the last 24 hours on that platform. | Retry later or schedule the post. |
 | `instagram_audio_reels_only` | instagram_audio_id was sent for an Instagram post that is not a Reel (Instagram attaches audio to Reels only); nothing was sent to Instagram. | Send it with media_type=REELS, or drop instagram_audio_id. |
 | `instagram_publishing_limit_reached` | Instagram's 24-hour publishing quota of the account is used up; nothing was sent. | Check GET /uploadposts/instagram/publishing_limit and retry later. |
+| `instagram_story_single_item` | An Instagram Story (media_type=STORIES) was sent with several photos: Instagram takes one per Story. Refused with 400 when Instagram is the only platform; with others, only Instagram fails. | Send one request per photo. |
+| `invalid_photo_file` | A photo is not an image we can read: a web page or a PDF at that URL, an empty or damaged file, a file type that is not a photo... The message says what we received. Refused with 400 on the request when we can tell; on a result nothing was sent to the platform. | Send a direct link to the image, or the file itself (JPEG, PNG, WebP, GIF, HEIC or AVIF). |
 | `invalid_video_file` | The video does not meet the requirements of the platform route (size, duration...); nothing was sent. | Fix the file as the message says and post again. |
 | `media_download_failed` | Upload-Post could not download the media URL. | Check the URL is public and retry. |
 | `media_invalid_format` | The media does not meet the platform's requirements. | Fix the file (see the media requirements pages). |
@@ -5061,6 +5082,7 @@ Each platform result of a failed upload carries one of these in `error_code` (st
 | `unknown_error` | Not classified. | Read the error message; contact support if it repeats. |
 | `upload_interrupted` | The upload was interrupted while the platform was receiving it: it may or may not have been published. | Check the account before posting again. |
 | `x_daily_budget_reached` | Daily X budget of your plan reached (the plan's monthly price / 30, shared by every X read and post). Nothing was sent to X; a thread is refused whole before its first post. Never retried automatically. | Upgrade your plan to publish more on X today, or post again after 00:00 UTC. [Details](/guides/x-usage-limits) |
+| `x_quote_not_allowed` | X refused the quote post, or quote_tweet_id was sent together with a photo or a video (X takes one or the other). X only lets apps quote posts of the account itself or posts that mention it; nothing was published. | Quote one of those posts with a text post, or drop quote_tweet_id and paste the link of the post in the text. |
 | `x_unknown_outcome` | The post was sent to X but X did not confirm whether it was created: it may already be published. Upload-Post never re-sends it. | Check the X account before posting again, or it could be posted twice. |
 | `youtube_api_quota_exceeded` | The YouTube API quota for today is used up. | Retry after midnight Pacific Time. |
 | `youtube_channel_daily_limit` | YouTube refused more uploads today for this channel. | Retry tomorrow. |
@@ -5069,13 +5091,14 @@ Each platform result of a failed upload carries one of these in `error_code` (st
 
 ## Errors of a request
 
-What an endpoint answers when it refuses a request (352 codes). The full detail of each one is in the [OpenAPI spec](https://docs.upload-post.com/openapi.json) of the endpoint.
+What an endpoint answers when it refuses a request (372 codes). The full detail of each one is in the [OpenAPI spec](https://docs.upload-post.com/openapi.json) of the endpoint.
 
 | error_code | HTTP | Meaning | Returned by |
 |---|---|---|---|
 | `account_name_required` | 400 | Invalid request, or Google rejected it. | `PATCH /api/uploadposts/google-business/accounts`, `POST /api/uploadposts/google-business/accounts` |
 | `account_not_found` | 404 | Not found. | `DELETE /api/uploadposts/google-business/admins`, `GET /api/uploadposts/google-business/accounts/get`, `GET /api/uploadposts/google-business/admins` and 4 more |
 | `account_not_linked` | 400 | Validation error: `missing_required_fields`, `invalid_parameter`, `invalid_id`, `confirmation_required`, `account_not_linked`, or `x_rejected`. | `DELETE /api/uploadposts/pinterest/api/{endpoint}`, `GET /api/uploadposts/pinterest/api/{endpoint}`, `GET /api/uploadposts/x/mentions` and 4 more |
+| `account_profile_mismatch` | 400 | The ad account id and `profile_username` of the request point to different ad accounts. Nothing was sent: send only one of the two. | `DELETE /api/uploadposts/ads/linkedin/account/users/{member_id}`, `DELETE /api/uploadposts/ads/linkedin/campaign-groups/{object_id}`, `DELETE /api/uploadposts/ads/linkedin/campaigns/{object_id}` and 43 more |
 | `account_required` | 400 | Invalid request, or Google rejected it. | `GET /api/uploadposts/google-business/accounts/get`, `GET /api/uploadposts/google-business/food-menus`, `GET /api/uploadposts/google-business/google-locations/recommended` and 10 more |
 | `account_unavailable` | 403 | The token or the profile does not allow client approval, or the account is unavailable. | `GET /api/uploadposts/approvals/client`, `POST /api/uploadposts/approvals/client/{approval_id}/approve`, `POST /api/uploadposts/approvals/client/{approval_id}/reject` |
 | `admin_not_found` | 404 | Not found. | `DELETE /api/uploadposts/google-business/admins`, `PATCH /api/uploadposts/google-business/admins` |
@@ -5098,6 +5121,7 @@ What an endpoint answers when it refuses a request (352 codes). The full detail 
 | `bluesky_not_found` | 404 | (Instagram/Facebook do not know the comment_id) or `linkedin_comment_not_found` (a bare LinkedIn comment_id not among the post's first 250 comments; pass the comment_urn). Bluesky thread view: (Bluesky cannot find the post or reply). | `GET /api/uploadposts/comments` |
 | `bluesky_read_limit` | 429 | More than 120 Bluesky reads in 5 minutes for the Upload-Post account. Wait `retry_after` seconds and try again. | `GET /api/uploadposts/bluesky/drafts`, `GET /api/uploadposts/bluesky/feeds`, `GET /api/uploadposts/bluesky/labels` and 9 more |
 | `bluesky_send_unconfirmed` | 504 | 504 bluesky_send_unconfirmed means the DM may have gone out: read the conversation before sending again. | `POST /api/uploadposts/dms/send` |
+| `CALENDAR_NOT_AVAILABLE` | 403 | The connect link was created with `show_calendar: false`: it does not give the calendar or the upload history of the profile. | `GET /api/uploadposts/history` |
 | `campaign_without_budget` | 400 | The campaign has no budget of its own (no limit): change the budget of its ad groups instead. | `PATCH /api/uploadposts/ads/tiktok/campaigns/{campaign_id}` |
 | `category_required` | 400 | Invalid request, or Google rejected it. | `PATCH /api/uploadposts/google-business/media` |
 | `client_approval_not_allowed` | 403 | The token or the profile does not allow client approval, or the account is unavailable. | `GET /api/uploadposts/approvals/client`, `POST /api/uploadposts/approvals/client/{approval_id}/approve`, `POST /api/uploadposts/approvals/client/{approval_id}/reject` |
@@ -5112,7 +5136,7 @@ What an endpoint answers when it refuses a request (352 codes). The full detail 
 | `daily_limit_reached` | 429 | Rate or daily limit reached; retry after `retry_after_seconds` when present. | `DELETE /api/uploadposts/google-business/admins`, `DELETE /api/uploadposts/google-business/locations/delete`, `DELETE /api/uploadposts/google-business/media` and 63 more |
 | `delivery_log_disabled` | 503 | Redelivery temporarily disabled, or webhook subscriptions switched off for a delivery of a subscription. | `POST /api/uploadposts/webhooks/deliveries/{delivery_id}/redeliver` |
 | `dm_window_blocked` | 400 | The person's last message is more than 24 hours old: Meta only lets a Page answer within 24 hours of it (Messenger). Wait for them to write again. | `POST /api/uploadposts/dms/send` |
-| `duplicate_request` | 409 | Same `idempotency_key` already used. | `GET /api/uploadposts/ads/tiktok/api/{endpoint}`, `PATCH /api/uploadposts/ads/tiktok/account`, `PATCH /api/uploadposts/ads/tiktok/ad-network/block-list` and 140 more |
+| `duplicate_request` | 409 | Same `idempotency_key` already used. | `GET /api/uploadposts/ads/tiktok/api/{endpoint}`, `PATCH /api/uploadposts/ads/tiktok/account`, `PATCH /api/uploadposts/ads/tiktok/ad-network/block-list` and 154 more |
 | `elaboration_required` | 400 | Invalid request, or Google rejected it. | `POST /api/uploadposts/google-business/google-locations/report` |
 | `empty_file` | 400 | Invalid request, or Facebook rejected it as invalid. | `POST /api/uploadposts/facebook/videos/{video_id}/captions` |
 | `event_unsubscribed` | 409 | Nowhere to send it, or it cannot be sent again (a removed webhook or subscription, a disabled subscription, a blocked URL or a real-time event that is not kept). | `POST /api/uploadposts/webhooks/deliveries/{delivery_id}/redeliver` |
@@ -5184,7 +5208,7 @@ What an endpoint answers when it refuses a request (352 codes). The full detail 
 | `invalid_email_address` | 400 | Invalid request, or Google rejected it. | `POST /api/uploadposts/google-business/verification/start` |
 | `invalid_event` | 400 | Event is not one of the subscription's events (allowed_events). | `POST /api/uploadposts/webhooks/subscriptions/{subscription_id}/test` |
 | `invalid_events` | 400 | Invalid request. | `POST /api/uploadposts/webhooks/subscriptions` |
-| `invalid_field` | 400 | Invalid request. | `GET /api/uploadposts/facebook/insights`, `GET /api/uploadposts/facebook/page-info`, `GET /api/uploadposts/facebook/ratings` and 24 more |
+| `invalid_field` | 400 | Invalid request. | `GET /api/uploadposts/facebook/insights`, `GET /api/uploadposts/facebook/page-info`, `GET /api/uploadposts/facebook/ratings` and 34 more |
 | `invalid_fields` | 400 | Invalid request, or Google rejected it. | `POST /api/uploadposts/google-business/location-info/google-updates` |
 | `invalid_filter` | 400 | Invalid request, or Google rejected it. | `GET /api/uploadposts/google-business/locations/list` |
 | `invalid_google_location` | 400 | Invalid request, or Google rejected it. | `POST /api/uploadposts/google-business/google-locations/report` |
@@ -5249,6 +5273,12 @@ What an endpoint answers when it refuses a request (352 codes). The full detail 
 | `job_not_finished` | 409 | The job is still pending or running, so there is nothing to retry yet. Edit or cancel the scheduled post instead. A job waiting for an automatic retry (a platform deferred until a limit resets) answers this with `retry_at` and `waiting_platforms`: it publishes by itself. Also when an earlier retry of the same post is still in progress: `retrying_in` maps each platform to it. | `POST /api/uploadposts/posts/retry` |
 | `last_owner` | 409 | Conflict. | `DELETE /api/uploadposts/google-business/admins`, `PATCH /api/uploadposts/google-business/admins` |
 | `link_not_editable` | 400 | Invalid request, or Google rejected it. | `PATCH /api/uploadposts/google-business/place-actions` |
+| `linkedin_ads_error` | 400 | LinkedIn rejected the request: `message` is LinkedIn's own, `details.linkedin_code` its service error code and `details.errors` the fields it complained about (400; 502 when it is a LinkedIn system error). | `DELETE /api/uploadposts/ads/linkedin/account/users/{member_id}`, `DELETE /api/uploadposts/ads/linkedin/accounts/{account_id}`, `DELETE /api/uploadposts/ads/linkedin/campaign-groups/{object_id}` and 47 more |
+| `linkedin_ads_not_configured` | 503 | The server has no LinkedIn Ads app configured. | `DELETE /api/uploadposts/ads/linkedin/account/users/{member_id}`, `DELETE /api/uploadposts/ads/linkedin/accounts/{account_id}`, `DELETE /api/uploadposts/ads/linkedin/campaign-groups/{object_id}` and 48 more |
+| `linkedin_ads_permission_denied` | 403 | LinkedIn refused the operation for this ad account: the member who connected it needs a role in Campaign Manager that allows the operation. | `DELETE /api/uploadposts/ads/linkedin/account/users/{member_id}`, `DELETE /api/uploadposts/ads/linkedin/accounts/{account_id}`, `DELETE /api/uploadposts/ads/linkedin/campaign-groups/{object_id}` and 46 more |
+| `linkedin_ads_rate_limited` | 429 | Upload-Post's daily LinkedIn Ads budget or LinkedIn's own daily limit. Retry later. | `DELETE /api/uploadposts/ads/linkedin/account/users/{member_id}`, `DELETE /api/uploadposts/ads/linkedin/accounts/{account_id}`, `DELETE /api/uploadposts/ads/linkedin/campaign-groups/{object_id}` and 47 more |
+| `linkedin_ads_reauth_required` | 401 | Not authenticated, or LinkedIn no longer accepts the stored authorization (LinkedIn tokens last 60 days). | `DELETE /api/uploadposts/ads/linkedin/account/users/{member_id}`, `DELETE /api/uploadposts/ads/linkedin/accounts/{account_id}`, `DELETE /api/uploadposts/ads/linkedin/campaign-groups/{object_id}` and 48 more |
+| `linkedin_ads_scope_missing` | 403 | The LinkedIn Ads connection was not granted the permission of another LinkedIn product this needs (`details.scope`: Lead Sync or Conversions API). Nothing was sent to LinkedIn. | `DELETE /api/uploadposts/ads/linkedin/account/users/{member_id}`, `DELETE /api/uploadposts/ads/linkedin/accounts/{account_id}`, `DELETE /api/uploadposts/ads/linkedin/campaign-groups/{object_id}` and 46 more |
 | `linkedin_comment_not_allowed` | 403 | The connected account lacks the required scope. LinkedIn: when LinkedIn does not let the identity the comment is made as (returned in `actor`) comment on that post; it is LinkedIn's answer for that post, not a rate limit, so retrying or reconnecting does not change it (`linkedin_status` carries the status LinkedIn sent). | `POST /api/uploadposts/comments/create` |
 | `linkedin_comment_not_found` | 404 | (Instagram/Facebook do not know the comment_id) or `linkedin_comment_not_found` (a bare LinkedIn comment_id not among the post's first 250 comments; pass the comment_urn). Bluesky thread view: (Bluesky cannot find the post or reply). | `GET /api/uploadposts/comments` |
 | `linkedin_page_access_denied` | 403 | The connected account lacks the required scope (e.g. YouTube not connected with youtube.force-ssl). LinkedIn replies (comment_id): (personal-profile connection) or `linkedin_page_access_denied` (Page connection LinkedIn refused); the top-level LinkedIn listing passes LinkedIn's own 403 through. Bluesky thread view: (a block between the account and the post's author). | `GET /api/uploadposts/comments` |
@@ -5266,14 +5296,19 @@ What an endpoint answers when it refuses a request (352 codes). The full detail 
 | `MEDIA_LIMIT_REACHED` | 409 | Google refused the upload: the location already has the 100 items the API can add. | `POST /api/uploadposts/google-business/media` |
 | `media_name_required` | 400 | Invalid request, or Google rejected it. | `DELETE /api/uploadposts/google-business/media`, `GET /api/uploadposts/google-business/media/customers/get`, `GET /api/uploadposts/google-business/media/get` and 1 more |
 | `media_not_found` | 404 | Not found. | `DELETE /api/uploadposts/google-business/media`, `GET /api/uploadposts/google-business/media/customers/get`, `GET /api/uploadposts/google-business/media/get` and 1 more |
+| `media_not_ready` | 409 | No card was made: X is still working on the video. Ask again after `details.check_after_seconds`. | `POST /api/uploadposts/ads/x/cards` |
 | `media_outcome_unknown` | 504 | Google did not confirm the result. | `POST /api/uploadposts/google-business/media` |
 | `media_source_required` | 400 | Invalid request, or Google rejected it. | `POST /api/uploadposts/google-business/media` |
 | `MEDIA_TOO_LARGE` | 413 | Payload too large. | `POST /api/uploadposts/google-business/media` |
+| `media_too_large` | 400 | Nothing was uploaded: the file is over the limit for a video or for an image (the message says both; `details.max_mb` is the one it broke). | `POST /api/uploadposts/ads/x/media` |
 | `MEDIA_TOO_SMALL` | 400 | Invalid request, or Google rejected it. | `POST /api/uploadposts/google-business/media` |
+| `media_type` | 400 | Nothing was uploaded: the file is not an mp4, mov, jpg, png or webp. What it is comes from its bytes, not from its name or its `Content-Type`. | `POST /api/uploadposts/ads/x/media` |
+| `media_unreachable` | 400 | Nothing was uploaded: `media_url` gave no file (an HTTP error, a timeout, an empty answer) or is not a public address. Send the direct link to the file. | `POST /api/uploadposts/ads/x/media` |
 | `media_upload_busy` | 429 | Rate or daily limit reached; retry after `retry_after_seconds` when present. | `POST /api/uploadposts/google-business/media` |
 | `messenger_reconnect_required` | 403 | Messenger (platform=facebook): the conversations of the profile's Facebook Page (or page_id), with the customer's name and picture; Facebook accounts connected before Messenger was available must be reconnected once to grant the Messenger permissions (403 messenger_reconnect_required with reconnect_url). | `GET /api/uploadposts/dms/conversations`, `POST /api/uploadposts/dms/send` |
 | `metric_retired` | 400 | Invalid request, or Google rejected it. | `GET /api/uploadposts/google-business/performance` |
 | `missing_comment` | 400 | Invalid request, or Google rejected it. | `POST /api/uploadposts/google-business/reviews/reply`, `PUT /api/uploadposts/google-business/reviews/reply` |
+| `missing_field` | 400 | A field the platform requires is missing: the message lists which. | `GET /api/uploadposts/ads/linkedin/leads`, `POST /api/uploadposts/ads/linkedin/boost`, `POST /api/uploadposts/ads/linkedin/campaigns` and 4 more |
 | `missing_required_fields` | 400 | Missing fields, unsupported platform or invalid Telegram parameter. | `DELETE /api/uploadposts/pinterest/api/{endpoint}`, `GET /api/uploadposts/pinterest/api/{endpoint}`, `GET /api/uploadposts/x/mentions` and 5 more |
 | `no_facebook_pages` | 404 | Profile not found, or the account manages no Page. | `GET /api/uploadposts/facebook/insights`, `GET /api/uploadposts/facebook/page-info`, `GET /api/uploadposts/facebook/ratings` and 5 more |
 | `no_fields` | 400 | Invalid request. | `GET /api/uploadposts/facebook/page-info`, `PATCH /api/uploadposts/facebook/page-info`, `PATCH /api/uploadposts/google-business/attributes` and 8 more |
@@ -5288,6 +5323,7 @@ What an endpoint answers when it refuses a request (352 codes). The full detail 
 | `owner_not_found` | 404 | Not found. | `POST /api/uploadposts/approvals/{approval_id}/approve` |
 | `owner_only` | 403 | Not allowed. | `DELETE /api/uploadposts/google-business/admins`, `PATCH /api/uploadposts/google-business/accounts`, `PATCH /api/uploadposts/google-business/admins` and 4 more |
 | `ownership_changes_disabled` | 403 | Not allowed. | `DELETE /api/uploadposts/google-business/admins`, `PATCH /api/uploadposts/google-business/accounts`, `PATCH /api/uploadposts/google-business/admins` and 4 more |
+| `PAGE_NOT_AVAILABLE` | 403 | The token of a connect link chose the Page or location selected on another profile of the account, or tried to leave its own without one when the default could be that one. Nothing was changed: the owner of the account can do it from the dashboard or with an API key. | `DELETE /api/uploadposts/users/facebook-page`, `DELETE /api/uploadposts/users/google-business-location`, `PATCH /api/uploadposts/schedule/{job_id}` and 3 more |
 | `partner_only` | 403 | Not allowed. | `POST /api/uploadposts/google-business/verification/token` |
 | `phone_numbers_account_suspended` | 403 | Not generally available yet, only the owner may buy, or numbers are suspended on the account. | `POST /api/uploadposts/phone-numbers/kyc`, `POST /api/uploadposts/phone-numbers/purchase` |
 | `phone_numbers_capacity` | 503 | Temporarily unavailable. | `GET /api/uploadposts/phone-numbers/available`, `POST /api/uploadposts/phone-numbers/kyc`, `POST /api/uploadposts/phone-numbers/purchase` and 1 more |
@@ -5329,7 +5365,7 @@ What an endpoint answers when it refuses a request (352 codes). The full detail 
 | `purchase_velocity` | 409 | One purchase every 10 minutes, the account has the maximum of numbers, the number was taken or the subscription cannot carry it. | `POST /api/uploadposts/phone-numbers/kyc`, `POST /api/uploadposts/phone-numbers/purchase` |
 | `QUEUE_BUSY` | 409 | Already closed; reviewed version is outdated (current_version and item included); an Editor's post whose date already passed (it becomes expired); a draft proposing a past date; changed meanwhile; or no free queue slot. | `POST /api/uploadposts/approvals/client/{approval_id}/approve`, `POST /api/uploadposts/approvals/{approval_id}/approve` |
 | `rate_limited` | 429 | (60 live lookups per hour per account, `retry_after` seconds) or `linkedin_rate_limited`. | `GET /api/uploadposts/linkedin/resolve-organization` |
-| `READONLY_CALENDAR` | 403 | The profile's calendar is read-only (white-label calendar): editing or cancelling its scheduled posts is not permitted. | `DELETE /api/uploadposts/schedule/{job_id}`, `PATCH /api/uploadposts/schedule/{job_id}` |
+| `READONLY_CALENDAR` | 403 | The white-label link is read-only: editing or cancelling the profile's scheduled posts, and connecting, disconnecting or changing its social accounts, is not permitted. | `DELETE /api/uploadposts/schedule/{job_id}`, `PATCH /api/uploadposts/schedule/{job_id}` |
 | `reddit_unavailable` | 503 | Reddit connections temporarily unavailable. | `GET /api/analytics/{profile_username}`, `GET /api/uploadposts/media`, `GET /api/uploadposts/reddit/detailed-posts/` and 1 more |
 | `REPLY_TOO_LONG` | 400 | Invalid request, or Google rejected it. | `POST /api/uploadposts/google-business/reviews/reply`, `PUT /api/uploadposts/google-business/reviews/reply` |
 | `retry_media_expired` | 404 | The original media of the post is no longer stored, so it cannot be retried. Upload it again. | `POST /api/uploadposts/posts/retry` |
@@ -5398,9 +5434,15 @@ What an endpoint answers when it refuses a request (352 codes). The full detail 
 | `version_required` | 400 | Invalid body. | `POST /api/uploadposts/approvals/client/{approval_id}/approve`, `POST /api/uploadposts/approvals/{approval_id}/approve` |
 | `webhook_removed` | 409 | Nowhere to send it, or it cannot be sent again (a removed webhook or subscription, a disabled subscription, a blocked URL or a real-time event that is not kept). | `POST /api/uploadposts/webhooks/deliveries/{delivery_id}/redeliver` |
 | `webhook_subscriptions_disabled` | 503 | Webhook subscriptions are switched off. | `DELETE /api/uploadposts/webhooks/subscriptions/{subscription_id}`, `GET /api/uploadposts/webhooks/subscriptions`, `GET /api/uploadposts/webhooks/subscriptions/{subscription_id}` and 2 more |
-| `write_outcome_unknown` | 502 | The change was sent to the platform but no answer came back: it may already be applied. Check the account on the platform before retrying; Upload-Post never retries it. | `DELETE /api/uploadposts/ads/pinterest/api/{endpoint}`, `GET /api/uploadposts/ads/pinterest/account`, `GET /api/uploadposts/ads/pinterest/ad-groups` and 209 more |
+| `write_outcome_unknown` | 502 | The change was sent to the platform but no answer came back: it may already be applied. Check the account on the platform before retrying; Upload-Post never retries it. | `DELETE /api/uploadposts/ads/linkedin/account/users/{member_id}`, `DELETE /api/uploadposts/ads/linkedin/accounts/{account_id}`, `DELETE /api/uploadposts/ads/linkedin/campaign-groups/{object_id}` and 280 more |
+| `x_ads_error` | 400, 502 | X rejected the ads request: `message` is X's own, `details.x_code` its error code and `details.errors` the fields it complained about (400; 502 when X itself failed). | `DELETE /api/uploadposts/ads/x/accounts/{account_id}`, `DELETE /api/uploadposts/ads/x/audiences/{audience_id}`, `DELETE /api/uploadposts/ads/x/campaigns/{campaign_id}` and 42 more |
+| `x_ads_not_configured` | 503 | The server has no X app configured. | `DELETE /api/uploadposts/ads/x/accounts/{account_id}`, `DELETE /api/uploadposts/ads/x/audiences/{audience_id}`, `DELETE /api/uploadposts/ads/x/campaigns/{campaign_id}` and 42 more |
+| `x_ads_permission_denied` | 403 | X refused the operation for this ad account: the X user who connected it lacks the role it needs, or the sign-in did not grant `ads.write`. | `DELETE /api/uploadposts/ads/x/accounts/{account_id}`, `DELETE /api/uploadposts/ads/x/audiences/{audience_id}`, `DELETE /api/uploadposts/ads/x/campaigns/{campaign_id}` and 42 more |
+| `x_ads_rate_limited` | 429 | Upload-Post's daily X Ads budget or X's own rate limit (`details.retry_after` in seconds when X gives it). | `DELETE /api/uploadposts/ads/x/accounts/{account_id}`, `DELETE /api/uploadposts/ads/x/audiences/{audience_id}`, `DELETE /api/uploadposts/ads/x/campaigns/{campaign_id}` and 42 more |
+| `x_ads_reauth_required` | 401 | Not authenticated, or X no longer accepts the stored authorization. | `DELETE /api/uploadposts/ads/x/accounts/{account_id}`, `DELETE /api/uploadposts/ads/x/audiences/{audience_id}`, `DELETE /api/uploadposts/ads/x/campaigns/{campaign_id}` and 42 more |
+| `x_ads_unavailable` | 503 | Upload-Post cannot send this to X right now. Nothing was sent: try again later. | `POST /api/uploadposts/ads/x/media`, `POST /api/uploadposts/ads/x/posts` |
 | `x_daily_read_budget` | 429 | `x_daily_read_budget` (daily X budget of the Upload-Post account, the plan's monthly price / 30, shared by every X read; upgrade the plan or retry after 00:00 UTC; Retry-After) or `x_rate_limited` (X rate limit; Retry-After). [Details](/guides/x-usage-limits) | `GET /api/uploadposts/x/mentions`, `GET /api/uploadposts/x/read/{kind}` |
-| `x_daily_write_limit` | 429 | Daily limit. (daily X budget of the plan), `bluesky_daily_interaction_limit`. | `POST /api/uploadposts/comments/action`, `POST /api/uploadposts/comments/create`, `POST /api/uploadposts/posts/edit` and 2 more |
+| `x_daily_write_limit` | 429 | Daily limit. (daily X budget of the plan), `bluesky_daily_interaction_limit`. | `POST /api/uploadposts/ads/x/posts`, `POST /api/uploadposts/comments/action`, `POST /api/uploadposts/comments/create` and 3 more |
 | `x_forbidden` | 403 | `x_reconnect_required` (reconnect X to grant list.write) or `x_forbidden`. | `GET /api/uploadposts/x/mentions`, `GET /api/uploadposts/x/read/{kind}`, `POST /api/uploadposts/x/lists` |
 | `x_guard_unavailable` | 503 | `x_read_capacity` (app-wide X spend or the shared monthly X read cap; Retry-After) or `x_guard_unavailable`. | `GET /api/uploadposts/x/mentions`, `GET /api/uploadposts/x/read/{kind}` |
 | `x_links_not_allowed` | 400 | Missing fields, nothing to update, unsupported platform or invalid value. | `POST /api/uploadposts/comments/create`, `POST /api/uploadposts/posts/edit` |
@@ -5847,6 +5889,7 @@ parameter, or auto-selection when the account manages exactly one Page.
 | Status | Meaning                                                                      |
 | :----- | :--------------------------------------------------------------------------- |
 | `400`  | Missing `profile_username` / `facebook_page_id`, profile has no Facebook connected, or the Page is not accessible to that account. With `error_code: "invalid_parameter"`, Facebook rejected a parameter of the Page lookup. |
+| `403`  | `error_code: "PAGE_NOT_AVAILABLE"`: only with the profile-scoped JWT of a connect link, never with an API key. The Page (or the default one that clearing the pin would leave) is, or may be, the one selected on another profile of your account that uses the same connection. Choose a different Page, or set it yourself with your API key. |
 | `401`  | `error_code: "facebook_reauth_required"` (`"reauth_required": true`): the Facebook session expired or was revoked. Reconnect Facebook from [Manage Users](https://app.upload-post.com/manage-users); `details` carries Facebook's message. |
 | `403`  | `error_code: "facebook_permission_denied"`: the connected Facebook account lacks a permission needed to list its Pages. Reconnect Facebook granting all the requested permissions. |
 | `404`  | Profile not found.                                                            |
@@ -9133,6 +9176,7 @@ parameter, or auto-detection when the account has exactly one location.
 | Status | Meaning                                                                                                                                          |
 | :----- | :------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `400`  | Missing `profile_username` / `gbp_location_id`, profile has no Google Business connected, token unavailable, or the location is not available to that account. |
+| `403`  | `error_code: "PAGE_NOT_AVAILABLE"`: only with the profile-scoped JWT of a connect link, never with an API key. The location (or the default one that clearing the pin would leave) is, or may be, the one selected on another profile of your account that uses the same connection. Choose a different location, or set it yourself with your API key. |
 | `404`  | Profile not found.                                                                                                                                |
 
 
@@ -11059,9 +11103,9 @@ POST /api/uploadposts/dms/send
 | platform     | String | Yes      | `"instagram"`, `"bluesky"` (see [Bluesky](#bluesky-direct-messages) for what Bluesky accepts) or `"telegram"` (your own bot: see [Telegram DMs](./telegram-inbox#direct-messages)). |
 | user         | String | Yes      | Profile username (as configured in Upload-Post).                            |
 | recipient_id | String | Yes      | The platform-specific User ID of the recipient. Send it as a JSON string, never a number: Instagram-scoped ids are larger than 2^53 and lose their last digits as a JSON number. |
-| message      | String | Yes      | The text message to send.                                                   |
+| message      | String | Yes, unless you send `attachments`, `generic_template` or `sender_action` | The text message to send. With `attachments`, the text goes first, as its own message. |
 | buttons      | Array  | No       | Up to 3 `web_url` buttons rendered in the Instagram DM. Each item is an object `{title, url}` (title max 20 chars, url must be http/https). |
-| attachments / attachment | Object or array | No | `{type, url}` or `{type, attachment_id}`. Up to 10 images. Types: `image`, `video`, `audio`, `file`, `like_heart`, `media_share`. |
+| attachments / attachment | Object or array | No | `{type, url}` (a public `https://` URL) or `{type, attachment_id}`, one or up to 10. Types: `image` (JPEG or PNG, up to 8 MB), `video`, `audio` and `file` (PDF only) up to 25 MB, `like_heart`, `media_share`. Several images go in one message; any other mix is sent as one message per item. |
 | quick_replies | Array | No | Up to 13 options; title max 20 characters. |
 | generic_template | Object | No | Up to 10 elements; title max 80 characters; 3 buttons. |
 | reply_to | String | No | Message id (`mid`) to reply to. |
@@ -11257,6 +11301,12 @@ The same status is returned when `since` is not a timestamp or an ISO 8601 date.
 ```
 
 ---
+
+## What we store
+
+- **Comments and DMs you receive on Instagram** are stored for 30 days, and only while the account uses them: it has an [AutoDM](./autodms.md), a [webhook](./webhooks.md) with `dm_received` or `comment_received`, or its DMs were sent or read through Upload-Post in the last 30 days. For every other account they are discarded on arrival.
+- **Conversations** are read live from Instagram. The stored copy only fills in content Instagram leaves out, such as voice notes.
+- **Disconnecting** the Instagram account, or deleting the last profile that uses it, deletes the comments and DMs stored for it.
 
 ## Ice breakers and persistent menu
 
@@ -12265,6 +12315,1214 @@ For the account's own posts, use the [Media List](./instagram-media.md). To tag 
 
 
 ---
+# LinkedIn Ads: campaign groups, campaigns and ads
+URL: https://docs.upload-post.com/api/linkedin-ads-campaigns
+
+# Campaign groups, campaigns and ads
+
+These routes take and return **LinkedIn's own fields** (same names as LinkedIn's Advertising API reference).
+
+- **Authentication:** API key, `Authorization: Apikey your-api-key-here`
+- **Base URL:** `https://api.upload-post.com/api/uploadposts/ads/linkedin`
+- **Ad account:** `X-Ads-Account-Id` header (see [Choosing the ad account](./linkedin-ads.md#choosing-the-ad-account))
+- **Money:** the currency of the ad account, as a number (`20`) or as `{"amount": "20", "currencyCode": "EUR"}`
+- **Dates:** epoch **milliseconds**, like `1798761600000` for 1 January 2027
+
+:::warning Created as drafts
+Campaign groups, campaigns, ads and boosts are created as `DRAFT` unless you send another status. Nothing spends until you [resume](#pause-resume-and-archive) them.
+:::
+
+## Boost a Page post
+
+```
+POST /boost
+```
+
+The shortest way to advertise: one call creates the campaign group, the campaign and the ad from a post that is already on your LinkedIn Page.
+
+```bash
+curl -X POST https://api.upload-post.com/api/uploadposts/ads/linkedin/boost \
+  -H 'Authorization: Apikey your-api-key-here' \
+  -H 'Content-Type: application/json' \
+  -d '{
+    "post_urn": "urn:li:share:7001000000000000001",
+    "name": "Launch post",
+    "daily_budget": 20,
+    "unit_cost": 12,
+    "political_intent": "NOT_POLITICAL",
+    "targeting_criteria": {
+      "include": {"and": [
+        {"or": {"urn:li:adTargetingFacet:locations": ["urn:li:geo:105646813"]}},
+        {"or": {"urn:li:adTargetingFacet:interfaceLocales": ["urn:li:locale:es_ES"]}},
+        {"or": {"urn:li:adTargetingFacet:seniorities": ["urn:li:seniority:6", "urn:li:seniority:7"]}}
+      ]}
+    }
+  }'
+```
+
+| Field | Required | Description |
+| :--- | :--- | :--- |
+| `post_urn` | Yes | The post: `urn:li:share:...` or `urn:li:ugcPost:...`. Get it from [your Page posts](#find-the-post-to-sponsor) |
+| `daily_budget` or `total_budget` | Yes | In the ad account's currency |
+| `unit_cost` | Yes, with a manual bid | Your bid. With `CPM`, the default `cost_type`, it is per 1,000 impressions. [LinkedIn suggests one](./linkedin-ads-targeting.md#suggested-bids-and-budget-limits). Leave it out with an [automatic bid](#automatic-bids) |
+| `targeting_criteria` | Yes | Who sees it: see [Targeting](./linkedin-ads-targeting.md) |
+| `political_intent` | Yes | `NOT_POLITICAL` or `POLITICAL`. LinkedIn does not accept political ads aimed at the EU |
+| `name` | No | Name of the group, the campaign and the ad |
+| `campaign_group_id` | No | Use this group instead of a new one. Its status is never changed |
+| `objective_type` | No | Default `ENGAGEMENT`. See the [objectives](#create-a-campaign) |
+| `cost_type` | No | `CPM` (default), `CPC` or `CPV` |
+| `optimization_target_type` | No | How LinkedIn bids, like `MAX_CLICK` for an [automatic bid](#automatic-bids) |
+| `leadgen_call_to_action` | With `LEAD_GENERATION` | The button that opens a [lead form](./linkedin-ads-leads.md#use-the-form-in-an-ad): `{"destination": "urn:li:adForm:9012345", "label": "SIGN_UP"}` |
+| `run_schedule` | No | `{"start": ..., "end": ...}`. Default: from now. Without `end` it runs until you pause it |
+| `locale` | No | `{"country": "ES", "language": "es"}`. Default: the `interfaceLocales` of the targeting, or US English without it |
+| `offsite_delivery_enabled` | No | `true` also shows it outside LinkedIn. Default `false` |
+| `status` | No | `draft` (default) or `active` |
+| `idempotency_key` | No | See [Idempotency](./linkedin-ads-errors.md#idempotency) |
+
+```json
+{
+  "success": true,
+  "campaign_group_id": "635137195",
+  "campaign_id": "360035215",
+  "creative_id": "119962155",
+  "status": "DRAFT",
+  "post_urn": "urn:li:share:7001000000000000001"
+}
+```
+
+To start it, [resume](#pause-resume-and-archive) the group, the campaign and the ad. With `"status": "active"`, what this call created is turned on at the very end. A group you named in `campaign_group_id` keeps its status: check that it is active, or nothing runs.
+
+A field that is not in the table answers `400` `invalid_field` before anything is sent to LinkedIn.
+
+If LinkedIn refuses one of the steps, the drafts this call had made are deleted, so you can fix the request and send it again. When something is left on LinkedIn, the error lists it in `details.created`: check those objects before you repeat the call. That happens when LinkedIn did not confirm a step (`write_outcome_unknown`), or when it refused to turn on a boost that was already created.
+
+## Find the post to sponsor
+
+```
+GET /pages
+GET /pages/{organization_id}/posts
+```
+
+The first call lists the LinkedIn Pages where the member who connected the ad account has a role: `organization_id`, `name`, `vanity_name` and `roles`. The second lists the posts of one Page, the last modified first, including the ones that only show as ads (`is_ads_only`). It takes `start` and `count` (1 to 100, default 20).
+
+```json
+{
+  "success": true,
+  "posts": [
+    {
+      "id": "urn:li:share:7001000000000000001",
+      "commentary": "We are launching today",
+      "lifecycle_state": "PUBLISHED",
+      "visibility": "PUBLIC",
+      "is_ads_only": false,
+      "content_type": "media",
+      "published_at": 1798020000000,
+      "created_at": 1798020000000
+    }
+  ],
+  "next_page_token": null,
+  "paging": {"start": 0, "count": 20, "total": 1}
+}
+```
+
+`id` is the `post_urn` of a boost and the `content.reference` of an [ad](#create-an-ad).
+
+## Create a post only for ads
+
+```
+POST /posts
+```
+
+Creates a post that **never shows on the Page**. It is published for the ad account and spends nothing by itself: sponsor it with [an ad](#create-an-ad).
+
+| Field | Required | Description |
+| :--- | :--- | :--- |
+| `organization_id` | Yes | The Page that signs the post |
+| `commentary` | Yes, or `content` | The text, up to 3,000 characters |
+| `content` | No | LinkedIn's `content`: `{"media": {"id": "urn:li:image:..."}}` with an [uploaded image](#upload-an-image), or an `article` |
+| `disable_reshare` | No | `true` stops people from resharing it |
+| `idempotency_key` | No | See [Idempotency](./linkedin-ads-errors.md#idempotency) |
+
+```bash
+curl -X POST https://api.upload-post.com/api/uploadposts/ads/linkedin/posts \
+  -H 'Authorization: Apikey your-api-key-here' \
+  -H 'Content-Type: application/json' \
+  -d '{
+    "organization_id": "2414183",
+    "commentary": "Plan your week in ten minutes.",
+    "content": {"media": {"id": "urn:li:image:C5500AQG7r2u00ByWjw"}}
+  }'
+```
+
+```json
+{"success": true, "post_urn": "urn:li:share:7001000000000000002", "organization_id": "2414183"}
+```
+
+The text shows on LinkedIn exactly as you write it, so do not add backslashes. Hashtags work, and so do mentions like `@[Acme](urn:li:organization:2414183)`.
+
+### Upload an image
+
+```
+POST /images
+```
+
+Send the image as `file` (multipart) or its public address as `image_url`, plus `organization_id`. PNG, JPEG or GIF, up to 5 MB. `name` is optional.
+
+```bash
+curl -X POST https://api.upload-post.com/api/uploadposts/ads/linkedin/images \
+  -H 'Authorization: Apikey your-api-key-here' \
+  -F 'organization_id=2414183' \
+  -F 'file=@banner.png'
+```
+
+```json
+{"success": true, "image_urn": "urn:li:image:C5500AQG7r2u00ByWjw"}
+```
+
+## Create a campaign group
+
+```
+POST /campaign-groups
+```
+
+| Field | Required | Description |
+| :--- | :--- | :--- |
+| `name` | Yes | Up to 200 bytes in UTF-8, so accents and emojis count for more than one |
+| `runSchedule` | Yes | `{"start": ..., "end": ...}`. `end` is optional, but required with `totalBudget` |
+| `totalBudget` | No | Cap for all the campaigns of the group |
+| `dailyBudget` | No | Daily budget shared by the campaigns. LinkedIn only takes it with `budgetOptimization` |
+| `budgetOptimization` | No | LinkedIn's object to share the budget among the campaigns |
+| `objectiveType` | No | One objective for every campaign of the group. It cannot be changed later |
+| `status` | No | `DRAFT` (default) or `ACTIVE` |
+| `idempotency_key` | No | See [Idempotency](./linkedin-ads-errors.md#idempotency) |
+
+Also accepted: `buyingType`, `billingReference`, `billingParentReference` and `beneficiaryReference`.
+
+```bash
+curl -X POST https://api.upload-post.com/api/uploadposts/ads/linkedin/campaign-groups \
+  -H 'Authorization: Apikey your-api-key-here' \
+  -H 'Content-Type: application/json' \
+  -d '{"name": "Spring sale", "runSchedule": {"start": 1798761600000, "end": 1801440000000}, "totalBudget": 500}'
+```
+
+```json
+{
+  "success": true,
+  "campaign_group_id": "635137195",
+  "campaign_group_urn": "urn:li:sponsoredCampaignGroup:635137195",
+  "status": "DRAFT",
+  "message": "Created in DRAFT: nothing is spent until you activate it (campaign_group resume)."
+}
+```
+
+## Create a campaign
+
+```
+POST /campaigns
+```
+
+```bash
+curl -X POST https://api.upload-post.com/api/uploadposts/ads/linkedin/campaigns \
+  -H 'Authorization: Apikey your-api-key-here' \
+  -H 'Content-Type: application/json' \
+  -d '{
+    "campaign_group_id": "635137195",
+    "name": "Spring sale, managers in Spain",
+    "type": "SPONSORED_UPDATES",
+    "objectiveType": "WEBSITE_VISIT",
+    "costType": "CPC",
+    "unitCost": 6.5,
+    "dailyBudget": 30,
+    "locale": {"country": "ES", "language": "es"},
+    "offsiteDeliveryEnabled": false,
+    "politicalIntent": "NOT_POLITICAL",
+    "runSchedule": {"start": 1798761600000},
+    "targetingCriteria": {
+      "include": {"and": [
+        {"or": {"urn:li:adTargetingFacet:locations": ["urn:li:geo:105646813"]}},
+        {"or": {"urn:li:adTargetingFacet:interfaceLocales": ["urn:li:locale:es_ES"]}},
+        {"or": {"urn:li:adTargetingFacet:seniorities": ["urn:li:seniority:6"]}}
+      ]}
+    }
+  }'
+```
+
+| Field | Required | Description |
+| :--- | :--- | :--- |
+| `campaignGroup` or `campaign_group_id` | Yes | Id or URN of the group |
+| `name` | Yes | Up to 255 characters |
+| `type` | Yes | `SPONSORED_UPDATES` (posts in the feed), `TEXT_AD`, `SPONSORED_INMAILS` (messages) or `DYNAMIC` |
+| `costType` | Yes | What you pay for: `CPM` (1,000 impressions), `CPC` (click) or `CPV` (video view) |
+| `unitCost` | Yes, with a manual bid | Your bid, over 0. Leave it out with an [automatic bid](#automatic-bids) |
+| `dailyBudget` or `totalBudget` | Yes | At least one. The day of a daily budget ends at midnight UTC |
+| `locale` | Yes | Language of the campaign, `{"country": "ES", "language": "es"}`. It has to be the one in `interfaceLocales` of the targeting, or LinkedIn refuses the campaign |
+| `targetingCriteria` | Yes | Who sees it: see [Targeting](./linkedin-ads-targeting.md) |
+| `offsiteDeliveryEnabled` | Yes | `true` or `false`: also show the ads outside LinkedIn |
+| `politicalIntent` | Yes | `NOT_POLITICAL` or `POLITICAL`. LinkedIn does not accept political ads aimed at the EU |
+| `runSchedule` | Yes | `{"start": ..., "end": ...}`. `end` is optional |
+| `objectiveType` | No | `BRAND_AWARENESS`, `ENGAGEMENT`, `VIDEO_VIEW`, `WEBSITE_VISIT`, `WEBSITE_CONVERSION` or `LEAD_GENERATION` |
+| `optimizationTargetType` | No | How LinkedIn bids: `NONE` for a manual bid, `MAX_CLICK`, `MAX_IMPRESSION`, `MAX_LEAD`... for an [automatic one](#automatic-bids), or a cost cap like `CAP_COST_AND_MAXIMIZE_CLICKS`, which needs `unitCost` |
+| `audienceExpansionEnabled` | No | `true` lets LinkedIn add people similar to your audience |
+| `creativeSelection` | No | `OPTIMIZED` (LinkedIn favours the best ads) or `ROUND_ROBIN` |
+| `format` | No | The ad format, like `STANDARD_UPDATE`, `SINGLE_VIDEO` or `CAROUSEL` |
+| `associatedEntity` | No | URN of the Page behind the ads (`urn:li:organization:...`) |
+| `status` | No | `DRAFT` (default), `ACTIVE` or `PAUSED` |
+| `idempotency_key` | No | See [Idempotency](./linkedin-ads-errors.md#idempotency) |
+
+Also accepted: `pacingStrategy`, `offsitePreferences`, `connectedTelevisionOnly` and `storyDeliveryEnabled`.
+
+The answer carries `campaign_id`, `campaign_urn` and `status`. A missing required field answers `400` `missing_field` with the list, before anything is sent to LinkedIn.
+
+### Automatic bids
+
+With an `optimizationTargetType` that starts with `MAX_`, LinkedIn sets the bid to spend your budget with the most results: `MAX_CLICK` for clicks, `MAX_IMPRESSION` for impressions, `MAX_LEAD` for leads. Then `unitCost` is not needed. In a boost, the fields are `optimization_target_type` and `unit_cost`.
+
+## Create an ad
+
+LinkedIn calls an ad a **creative**.
+
+```
+POST /creatives
+```
+
+| Field | Required | Description |
+| :--- | :--- | :--- |
+| `campaign` or `campaign_id` | Yes | Id or URN of the campaign |
+| `name` | Yes | Up to 255 characters |
+| `content` | Yes | `{"reference": "urn:li:share:..."}` sponsors a post. `reference` takes a `share`, a `ugcPost` or an `adInMailContent`. LinkedIn's other kinds (`textAd`, `eventAd`...) work too |
+| `leadgenCallToAction` | No | The button that opens a [lead form](./linkedin-ads-leads.md#use-the-form-in-an-ad). Required with the `LEAD_GENERATION` objective |
+| `intendedStatus` | No | `DRAFT` (default), `ACTIVE` or `PAUSED` |
+| `idempotency_key` | No | See [Idempotency](./linkedin-ads-errors.md#idempotency) |
+
+```bash
+curl -X POST https://api.upload-post.com/api/uploadposts/ads/linkedin/creatives \
+  -H 'Authorization: Apikey your-api-key-here' \
+  -H 'Content-Type: application/json' \
+  -d '{"campaign_id": "360035215", "name": "Launch post", "content": {"reference": "urn:li:share:7001000000000000001"}}'
+```
+
+The answer carries `creative_id`, `creative_urn` and `status`. A campaign takes up to 100 ads.
+
+:::note The status of an ad has another name
+On ads the field is `intendedStatus`, not `status`. When you read one, `isServing` says whether it is running and `servingHoldReasons` lists what stops it.
+:::
+
+## List and read
+
+```
+GET /campaign-groups
+GET /campaigns
+GET /creatives
+GET /campaign-groups/{id}
+GET /campaigns/{id}
+GET /creatives/{id}
+```
+
+| Parameter | Works on | Description |
+| :--- | :--- | :--- |
+| `status` | All | Comma-separated: `ACTIVE`, `PAUSED`, `DRAFT`, `ARCHIVED`, `CANCELED`, `PENDING_DELETION`, `REMOVED`, and `COMPLETED` on campaigns |
+| `ids` | All | Comma-separated ids, up to 100 |
+| `campaign_group_id` | Campaigns | Comma-separated group ids |
+| `campaign_id` | Ads | Comma-separated campaign ids |
+| `type` | Campaigns | Comma-separated campaign types |
+| `name` | Groups, campaigns | The exact name |
+| `test` | All | `true` for the objects of test accounts only, `false` to leave them out |
+| `sort_order` | All | `DESCENDING` (default, the newest first) or `ASCENDING` |
+| `page_size` | All | Default 50. Up to 1,000, or 100 on ads |
+| `page_token` | All | The `next_page_token` of the previous page |
+
+```bash
+curl -G https://api.upload-post.com/api/uploadposts/ads/linkedin/campaigns \
+  -H 'Authorization: Apikey your-api-key-here' \
+  --data-urlencode 'status=ACTIVE,PAUSED' \
+  --data-urlencode 'page_size=100'
+```
+
+```json
+{
+  "success": true,
+  "campaigns": [
+    {"id": 360035215, "name": "Spring sale, managers in Spain", "status": "ACTIVE", "costType": "CPC", "...": "..."}
+  ],
+  "next_page_token": null,
+  "paging": null
+}
+```
+
+The list is in `campaign_groups`, `campaigns` or `creatives`, and one object in `campaign_group`, `campaign` or `creative`. Lists are never cached.
+
+## Edit
+
+```
+PATCH /campaign-groups/{id}
+PATCH /campaigns/{id}
+PATCH /creatives/{id}
+```
+
+Send only what changes:
+
+| On | You can change |
+| :--- | :--- |
+| Campaign group | `name`, `runSchedule`, `totalBudget`, `dailyBudget`, `budgetOptimization`, `status` |
+| Campaign | `name`, `unitCost`, `costType`, `dailyBudget`, `totalBudget`, `targetingCriteria`, `runSchedule`, `objectiveType`, `optimizationTargetType`, `audienceExpansionEnabled`, `offsiteDeliveryEnabled`, `offsitePreferences`, `creativeSelection`, `pacingStrategy`, `politicalIntent`, `locale`, `connectedTelevisionOnly`, `campaignGroup`, `status` |
+| Ad | `name`, `content`, `leadgenCallToAction`, `intendedStatus` |
+
+```bash
+curl -X PATCH https://api.upload-post.com/api/uploadposts/ads/linkedin/campaigns/360035215 \
+  -H 'Authorization: Apikey your-api-key-here' \
+  -H 'Content-Type: application/json' \
+  -d '{"dailyBudget": 45, "unitCost": 7}'
+```
+
+```json
+{"success": true, "campaign_id": "360035215", "updated": ["dailyBudget", "unitCost"]}
+```
+
+- To remove a field, send it as `null`: `{"totalBudget": null}`.
+- The status takes `DRAFT`, `ACTIVE`, `PAUSED` or `ARCHIVED`. To delete, use [`DELETE`](#delete).
+- LinkedIn does not let every field change once something has run: then it answers `400` and says which.
+- New targeting replaces the old one whole, and LinkedIn wants the `interfaceLocales` facet in it.
+
+## Pause, resume and archive
+
+```
+POST /campaign-groups/{id}/pause     (or /resume, /archive)
+POST /campaigns/{id}/pause           (or /resume, /archive)
+POST /creatives/{id}/pause           (or /resume, /archive)
+```
+
+| Action | New status |
+| :--- | :--- |
+| `pause` | `PAUSED` |
+| `resume` | `ACTIVE`: it can start spending |
+| `archive` | `ARCHIVED` |
+
+```bash
+curl -X POST https://api.upload-post.com/api/uploadposts/ads/linkedin/campaigns/360035215/resume \
+  -H 'Authorization: Apikey your-api-key-here'
+```
+
+```json
+{"success": true, "campaign_id": "360035215", "status": "ACTIVE"}
+```
+
+An ad runs only while its group, its campaign and the ad itself are active. Pausing and archiving never count towards your daily LinkedIn Ads limit, so you can always stop spending.
+
+:::note An ad in review cannot be paused
+While LinkedIn reviews an ad, pausing it answers `400`. Pause its campaign instead.
+:::
+
+## Delete
+
+```
+DELETE /campaign-groups/{id}?confirm=true
+DELETE /campaigns/{id}?confirm=true
+DELETE /creatives/{id}?confirm=true
+```
+
+Needs `confirm=true`, in the query or in the body. It cannot be undone.
+
+```json
+{"success": true, "campaign_id": "360035215", "result": "deleted"}
+```
+
+`result` is `deleted` for a draft. Anything else becomes `pending_deletion`: LinkedIn stops it and keeps it readable for its reports.
+
+
+---
+# LinkedIn Ads: connect an ad account
+URL: https://docs.upload-post.com/api/linkedin-ads-connect
+
+# Connect a LinkedIn ad account
+
+You connect each LinkedIn ad account once. The LinkedIn member who has a role in it signs in and approves the ads permissions. From then on every LinkedIn Ads call can use it.
+
+- **Authentication:** API key, `Authorization: Apikey your-api-key-here`
+- **Base URL:** `https://api.upload-post.com/api/uploadposts/ads/linkedin`
+
+This sign-in is separate from the LinkedIn connection you publish with. It can even be a different LinkedIn member.
+
+## 1. Get the sign-in link
+
+```
+POST /api/uploadposts/ads/linkedin/connect
+```
+
+| Name | Type | Required | Description |
+| :--- | :--- | :--- | :--- |
+| `profile_username` | String | No | Link the ad account to this profile when it connects. |
+| `redirect_url` | String | No | Where the Upload-Post dashboard sends the user back after connecting (`http`/`https`). It gets `connect_status=success`, `grant_id`, `ad_accounts_count` and, when the only ad account was connected right away, `account_id`. Parameters of yours with those names are replaced. |
+
+```bash
+curl -X POST https://api.upload-post.com/api/uploadposts/ads/linkedin/connect \
+  -H 'Authorization: Apikey your-api-key-here' \
+  -H 'Content-Type: application/json' \
+  -d '{"profile_username": "my-profile", "redirect_url": "https://example.com/ads/done"}'
+```
+
+```json
+{
+  "success": true,
+  "authorize_url": "https://www.linkedin.com/oauth/v2/authorization?response_type=code&client_id=...&state=...",
+  "expires_in": 3600,
+  "scopes": ["r_ads", "rw_ads", "r_ads_reporting", "...", "rw_conversions"]
+}
+```
+
+Open `authorize_url` in a browser within the hour, sign in as the member who has a role in the ad account and approve. LinkedIn asks for:
+
+| LinkedIn permission | What it is for |
+| :--- | :--- |
+| `r_ads`, `rw_ads`, `r_ads_reporting` | See and manage your ad accounts and read their reports |
+| `r_organization_admin`, `r_organization_social`, `w_organization_social` | List your Pages and their posts, and create posts that only show as ads |
+| `r_marketing_leadgen_automation` | Read the [leads](./linkedin-ads-leads.md#leads) of your forms |
+| `rw_conversions` | Send [conversion events](./linkedin-ads-leads.md#send-conversion-events) |
+| `r_basicprofile` | The name of the member who signed in |
+
+LinkedIn then sends the browser to the Upload-Post dashboard, which finishes the connection:
+
+- The member reaches **one** ad account: it is connected right away.
+- They reach **several**: pick the one to connect. With `redirect_url`, the user comes back to your site: read `grant_id` from the URL and [connect the account you want](#connect-another-account-of-the-same-sign-in) by API.
+- They reach **none** (`ad_accounts_count=0`): give them a role in Campaign Manager, or create an ad account there, and connect again.
+
+## 2. List the connected accounts
+
+```
+GET /api/uploadposts/ads/linkedin/accounts
+```
+
+Reads Upload-Post only (no LinkedIn call). No token is ever returned.
+
+```json
+{
+  "success": true,
+  "count": 1,
+  "accounts": [
+    {
+      "account_id": "516413367",
+      "account_urn": "urn:li:sponsoredAccount:516413367",
+      "name": "Acme Ads",
+      "currency": "EUR",
+      "status": "ACTIVE",
+      "type": "BUSINESS",
+      "test": false,
+      "reference": "urn:li:organization:2414183",
+      "role": "ACCOUNT_MANAGER",
+      "default": true,
+      "reauth_required": false,
+      "token_expires_at": "2027-02-22T10:00:00+00:00",
+      "auto_refresh": false,
+      "connected_at": "2026-12-24T10:00:00+00:00",
+      "updated_at": "2026-12-24T10:00:00+00:00",
+      "profiles": ["my-profile"]
+    }
+  ]
+}
+```
+
+`reference` is the Page the ad account belongs to, and `role` is the role of the member who signed in.
+
+### When the sign-in expires
+
+LinkedIn sign-ins last **60 days**. `token_expires_at` is the date. With `auto_refresh: true` Upload-Post renews it for you; with `false`, [connect](#1-get-the-sign-in-link) again before that day.
+
+After it expires, the account shows `reauth_required: true` and calls answer `401` `linkedin_ads_reauth_required`. Campaigns keep running on LinkedIn meanwhile. To renew it, sign in again with the same member. If they reach several ad accounts, [connect each one](#connect-another-account-of-the-same-sign-in) again with the new `grant_id`.
+
+## 3. Check the account and its members
+
+| Call | What it does |
+| :--- | :--- |
+| `GET /account` | The ad account as LinkedIn has it now: name, currency, `status`, `servingStatuses`, Page |
+| `PATCH /account` | Change `name` or LinkedIn's e-mail settings: `notifiedOnCampaignOptimization`, `notifiedOnCreativeApproval`, `notifiedOnCreativeRejection`, `notifiedOnEndOfCampaign`, `notifiedOnNewFeaturesEnabled` |
+| `GET /account/users` | The members of the ad account and their roles. Takes `start` and `count` (1 to 100, default 50) |
+| `POST /account/users` | Give a member a role, or change it: `member_id` (`urn:li:person:...` or its id) and `role` |
+| `DELETE /account/users/{member_id}?confirm=true` | Remove a member from the ad account |
+
+`role` is `VIEWER`, `CREATIVE_MANAGER`, `CAMPAIGN_MANAGER` or `ACCOUNT_MANAGER`. The billing admin is changed in Campaign Manager only.
+
+```bash
+curl -X POST https://api.upload-post.com/api/uploadposts/ads/linkedin/account/users \
+  -H 'Authorization: Apikey your-api-key-here' \
+  -H 'Content-Type: application/json' \
+  -d '{"member_id": "urn:li:person:K1RwyVNukt", "role": "CAMPAIGN_MANAGER"}'
+```
+
+```json
+{"success": true, "member_id": "K1RwyVNukt", "role": "CAMPAIGN_MANAGER"}
+```
+
+## Connect another account of the same sign-in
+
+```
+GET  /api/uploadposts/ads/linkedin/grants/{grant_id}/accounts
+POST /api/uploadposts/ads/linkedin/accounts
+```
+
+The first call lists every ad account the member reaches (`ad_accounts`), each with `connected`. The second connects one:
+
+| Name | Type | Required | Description |
+| :--- | :--- | :--- | :--- |
+| `grant_id` | String | Yes | From the connection's return. |
+| `account_id` | String | Yes | One of the listed accounts. |
+| `profile_username` | String | No | Link it to this profile. |
+| `default` | Boolean | No | Make it the default account. |
+
+```bash
+curl -X POST https://api.upload-post.com/api/uploadposts/ads/linkedin/accounts \
+  -H 'Authorization: Apikey your-api-key-here' \
+  -H 'Content-Type: application/json' \
+  -d '{"grant_id": "g_9xK2mQ4pT7vR", "account_id": "516413367", "profile_username": "client-a"}'
+```
+
+## Disconnect
+
+```
+DELETE /api/uploadposts/ads/linkedin/accounts/{account_id}
+```
+
+Removes the ad account from Upload-Post and unlinks it from every profile. When no other connected account uses the same sign-in, its authorization is deleted from Upload-Post too. With `?profile_username=` only that profile is unlinked. **Campaigns keep running on LinkedIn**: pause them first if you want them to stop. The LinkedIn connection you publish with is not affected.
+
+If it was the default account and several remain, **none becomes the default**: choose one in each call, or connect one again with `default: true`. If only one remains, it is the one used.
+
+LinkedIn still lists Upload-Post among the member's permitted services. To withdraw the permission there, the member goes to LinkedIn's *Settings > Data privacy > Permitted services*.
+
+## If the sign-in fails
+
+- **LinkedIn keeps reloading its login page, or the browser says "too many redirects":** an ad or tracking blocker is removing a parameter LinkedIn needs. Turn it off for `linkedin.com` and open the link again.
+- **The link expired or was already used:** each link works once, for an hour. Call `/connect` again.
+- **The user cancelled on LinkedIn:** nothing is connected. Call `/connect` again.
+
+
+---
+# LinkedIn Ads: rules and errors
+URL: https://docs.upload-post.com/api/linkedin-ads-errors
+
+# LinkedIn Ads: rules and errors
+
+## The rules
+
+**Created as drafts.** Campaign groups, campaigns, ads and lead forms are `DRAFT` unless you ask for another status. An ad runs only while its group, its campaign and itself are active and LinkedIn has approved it.
+
+**Money.** Amounts are in the currency of the ad account, `20` for 20.00. Another currency answers `400`.
+
+**Minimums.** LinkedIn has minimum budgets and bids for each currency and objective. [`POST /budget-pricing`](./linkedin-ads-targeting.md#suggested-bids-and-budget-limits) gives those of your audience.
+
+**At least 300 people.** LinkedIn does not serve a campaign with a smaller audience. [Check the size](./linkedin-ads-targeting.md#check-the-audience-size) first.
+
+**Political declaration.** Every campaign and boost says whether it is political: `POLITICAL` or `NOT_POLITICAL`. LinkedIn does not accept political ads aimed at the EU.
+
+**An ad in review cannot be paused.** LinkedIn answers `400`: pause its campaign.
+
+**Deleting is final.** Every `DELETE` of a LinkedIn object needs `confirm: true`, in the body or as `?confirm=true`.
+
+**Only known fields.** A field we do not know answers `400` `invalid_field` and nothing is sent to LinkedIn.
+
+**Spend.** LinkedIn charges the ad spend to your ad account. Upload-Post never charges it.
+
+## Idempotency
+
+These calls take an optional `idempotency_key` (up to 128 characters):
+
+- Creating campaign groups, campaigns, ads, posts, lead forms and conversion rules, and boosts
+- Editing campaign groups, campaigns and ads
+- Sending conversion events
+
+A second request with the same key in the next 10 minutes answers `409` `duplicate_request` instead of repeating the change. If LinkedIn refused the first request, you can use the key again.
+
+Upload-Post never retries a change by itself.
+
+## Error format
+
+```json
+{
+  "success": false,
+  "code": "linkedin_ads_error",
+  "message": "/Campaign/totalBudget/amount cannot be set to 10; it cannot be lower than /Campaign/dailyBudget/amount 50",
+  "details": {
+    "code": "linkedin_ads_error",
+    "linkedin_status": 400,
+    "linkedin_code": 10007,
+    "linkedin_error": "CONDITIONAL_VALUE_TOO_LOW",
+    "errors": [
+      {
+        "message": "/Campaign/totalBudget/amount cannot be set to 10; it cannot be lower than /Campaign/dailyBudget/amount 50",
+        "field": "/Campaign/totalBudget/amount",
+        "code": "CONDITIONAL_VALUE_TOO_LOW"
+      }
+    ]
+  }
+}
+```
+
+The reason is in `code` (LinkedIn Ads does not use `error_code`). When LinkedIn refused the request, `message` is LinkedIn's own and `details.errors` lists every problem it found. Some `400` and `404` answers carry only `message`.
+
+## Codes
+
+| HTTP | `code` | What it means | What to do |
+| :--- | :--- | :--- | :--- |
+| 400 | `linkedin_ads_error` | LinkedIn rejected the request. | Read `message` and `details.errors`. |
+| 400 | `missing_field` | Required fields of a campaign are missing, the lead form button of a `LEAD_GENERATION` boost, or the `organization_id` of some leads. | `message` says which. |
+| 400 | `invalid_field` | A field that does not exist or cannot be changed here. | Read `message` and remove it. |
+| 400 | `invalid_metric` | LinkedIn has no metric with that name. | See [Metrics](./linkedin-ads-reports.md#metrics). |
+| 400 | `account_profile_mismatch` | The ad account you sent is not the one linked to that `profile_username`. Nothing was done. | Send one of the two. |
+| 400 | `confirmation_required` | A delete without `confirm: true`. | Send `confirm: true`. |
+| 400 | `missing_file`, `ambiguous_source`, `invalid_url`, `download_failed`, `empty_file`, `invalid_image_format` | The [image](./linkedin-ads-campaigns.md#upload-an-image) is missing, was sent twice (`file` and `image_url`), cannot be downloaded, or is not a PNG, JPEG or GIF. | Send one of the two, with a valid file or a public address. |
+| 400 | `authorization_cancelled`, `auth_code_invalid`, `state_*` | The sign-in was cancelled, or its link expired or was already used. | [Start the connection again](./linkedin-ads-connect.md). |
+| 400 | (none) | Several ad accounts connected and none chosen, a missing field or a value we refuse. | Read `message`. For the ad account, send `X-Ads-Account-Id`. |
+| 401 | `linkedin_ads_reauth_required` | The LinkedIn sign-in of this ad account expired, or the member withdrew it. | [Connect](./linkedin-ads-connect.md#when-the-sign-in-expires) it again. |
+| 403 | `linkedin_ads_permission_denied` | The LinkedIn member who connected the ad account lacks the role this needs. | Give them the role in Campaign Manager, or connect with a member who has it. `GET /account/users` lists the roles. |
+| 403 | `linkedin_ads_scope_missing` | The sign-in lacks a LinkedIn permission (`details.scope`). | [Connect](./linkedin-ads-connect.md) again and accept every permission. |
+| 404 | (none) | No ad account connected, the chosen one is not connected, or a profile without a linked one. | Read `message`. |
+| 404 | `linkedin_ads_error` | LinkedIn does not find that object in the ad account. | Check the id and the ad account. |
+| 409 | `duplicate_request` | That `idempotency_key` was used in the last 10 minutes. | Do not repeat it, or use another key. |
+| 413 | `file_too_large` | The image is over 5 MB. | Send a smaller one. |
+| 429 | `linkedin_ads_rate_limited` | LinkedIn's rate limit, or Upload-Post's daily LinkedIn Ads limit. | `message` says which. Try again later. Pausing and archiving never count, and conversion events have their own limit. |
+| 502 | `write_outcome_unknown` | A change was sent and LinkedIn did not confirm it. | List the objects or check Campaign Manager before retrying: it may be applied. |
+| 502, 504 | `linkedin_ads_error` or none | LinkedIn failed or did not answer. | Retry later. |
+| 503 | `idempotency_unavailable` | Idempotency keys cannot be checked right now. Nothing was sent. | Retry later. |
+| 503 | `linkedin_ads_not_configured` | LinkedIn Ads is not available right now. | Retry later or contact support. |
+
+A [boost](./linkedin-ads-campaigns.md#boost-a-page-post) that LinkedIn refuses answers with one of these codes and deletes the drafts it had made. If something is left on LinkedIn, `details.created` lists it.
+
+
+---
+# LinkedIn Ads: leads and conversions
+URL: https://docs.upload-post.com/api/linkedin-ads-leads
+
+# Leads and conversions
+
+- **Authentication:** API key, `Authorization: Apikey your-api-key-here`
+- **Base URL:** `https://api.upload-post.com/api/uploadposts/ads/linkedin`
+- **Ad account:** `X-Ads-Account-Id` header (see [Choosing the ad account](./linkedin-ads.md#choosing-the-ad-account))
+
+| Call | What it does |
+| :--- | :--- |
+| `GET /lead-forms` | The lead forms of the ad account. Takes `start` and `count` (1 to 100, default 25) |
+| `GET /lead-forms/{form_id}` | One form |
+| `POST /lead-forms` | Create a form |
+| `PATCH /lead-forms/{form_id}` | Change, publish or archive a form |
+| `GET /leads` | The leads people sent, with their answers |
+| `GET /conversions` | The conversion rules of the ad account. Takes `start` and `count` (1 to 100, default 25) |
+| `POST /conversions` | Create a rule |
+| `PATCH /conversions/{conversion_id}` | Change a rule |
+| `POST /conversions/{conversion_id}/campaigns` | Attach a rule to campaigns |
+| `POST /conversions/events` | Send conversion events from your server |
+
+## Lead forms
+
+A lead form opens inside LinkedIn, already filled in with the member's profile.
+
+```
+POST /lead-forms
+```
+
+| Field | Required | Description |
+| :--- | :--- | :--- |
+| `name` | Yes | Only you see it |
+| `creationLocale` | Yes | Language of the form: `{"country": "US", "language": "en"}` |
+| `content` | Yes | LinkedIn's `content`, with at least `headline`, `questions` and `legalInfo` |
+| `state` | No | `DRAFT` (default) or `PUBLISHED`. Only a published form can be used in an ad |
+| `hiddenFields` | No | `[{"name": "source", "value": "linkedin"}]`: sent back with each lead |
+| `idempotency_key` | No | See [Idempotency](./linkedin-ads-errors.md#idempotency) |
+
+```bash
+curl -X POST https://api.upload-post.com/api/uploadposts/ads/linkedin/lead-forms \
+  -H 'Authorization: Apikey your-api-key-here' \
+  -H 'Content-Type: application/json' \
+  -d '{
+    "name": "Demo request",
+    "creationLocale": {"country": "US", "language": "en"},
+    "state": "PUBLISHED",
+    "content": {
+      "headline": {"localized": {"en_US": "Book a demo"}},
+      "description": {"localized": {"en_US": "Leave your details and we call you back."}},
+      "questions": [
+        {
+          "name": "first",
+          "predefinedField": "FIRST_NAME",
+          "question": {"localized": {"en_US": "First name"}},
+          "questionDetails": {"textQuestionDetails": {}}
+        },
+        {
+          "name": "email",
+          "predefinedField": "EMAIL",
+          "question": {"localized": {"en_US": "Email address"}},
+          "questionDetails": {"textQuestionDetails": {}}
+        }
+      ],
+      "legalInfo": {"privacyPolicyUrl": "https://example.com/privacy"}
+    }
+  }'
+```
+
+```json
+{"success": true, "form_id": "9012345", "state": "PUBLISHED"}
+```
+
+Publish a draft with `PATCH /lead-forms/{form_id}` and `{"state": "PUBLISHED"}`, or archive a form with `{"state": "ARCHIVED"}`. A form of another ad account answers `404`. Once a form is published, LinkedIn only lets you change a few fields of it, like the privacy policy link and the thank-you message (`privacyPolicyUrl`, `thankYouMessage`, `landingPageUrl`, `thankYouPageCta`).
+
+### Use the form in an ad
+
+Create a [campaign](./linkedin-ads-campaigns.md#create-a-campaign) with `"objectiveType": "LEAD_GENERATION"`, and give the [ad](./linkedin-ads-campaigns.md#create-an-ad) the button that opens the form:
+
+```json
+{
+  "campaign_id": "360035215",
+  "name": "Demo request ad",
+  "content": {"reference": "urn:li:share:7001000000000000001"},
+  "leadgenCallToAction": {
+    "destination": "urn:li:adForm:9012345",
+    "label": "REQUEST_DEMO"
+  }
+}
+```
+
+`destination` is `urn:li:adForm:` followed by the `form_id`. It cannot be changed once the ad leaves `DRAFT`. Labels: `APPLY`, `ATTEND`, `BUY_NOW`, `DOWNLOAD`, `JOIN`, `LEARN_MORE`, `REGISTER`, `REQUEST_DEMO`, `SEE_MORE`, `SHOP_NOW`, `SIGN_UP`, `SUBSCRIBE`, `UNLOCK_FULL_DOCUMENT` and `VIEW_QUOTE`.
+
+## Leads
+
+```
+GET /leads
+```
+
+| Parameter | Description |
+| :--- | :--- |
+| `form_id` | Only the leads of this form, in one of its versions |
+| `form_version` | The version of that form. Default: the current one. The answer says which one it read in `form_version` |
+| `since`, `until` | Sent between these dates, ISO 8601: `2026-12-01` or `2026-12-01T10:00:00Z`. An `until` with only a date includes that whole day. Without an offset, times are UTC |
+| `lead_type` | `SPONSORED` (default, from ads), `EVENT`, `COMPANY` (forms on the Page) or `ORGANIZATION_PRODUCT` (product pages) |
+| `organization_id` | The Page that owns the leads. Required with every `lead_type` except `SPONSORED` |
+| `test_leads` | `true` returns only test leads |
+| `start`, `count` | Paging: `count` is 1 to 100, default 25 |
+
+```bash
+curl -G https://api.upload-post.com/api/uploadposts/ads/linkedin/leads \
+  -H 'Authorization: Apikey your-api-key-here' \
+  --data-urlencode 'form_id=9012345' \
+  --data-urlencode 'since=2026-12-01'
+```
+
+```json
+{
+  "success": true,
+  "leads": [
+    {
+      "id": "f1d5a3c0-7b1e-4a53-9a55-0c1f2f4f8f11-5",
+      "leadType": "SPONSORED",
+      "submittedAt": 1798020000000,
+      "testLead": false,
+      "versionedLeadGenFormUrn": "urn:li:versionedLeadGenForm:(urn:li:leadGenForm:9012345,1)",
+      "associatedEntity": {"associatedCreative": "urn:li:sponsoredCreative:119962155"},
+      "leadMetadata": {"sponsoredLeadMetadata": {"campaign": "urn:li:sponsoredCampaign:360035215"}},
+      "formResponse": {
+        "answers": [
+          {"questionId": 1, "answerDetails": {"textQuestionAnswer": {"answer": "Ada"}}},
+          {"questionId": 2, "answerDetails": {"textQuestionAnswer": {"answer": "ada@example.com"}}}
+        ]
+      }
+    }
+  ],
+  "next_page_token": null,
+  "paging": {"start": 0, "count": 25, "total": 1},
+  "form_version": 1
+}
+```
+
+Each time you edit a form, LinkedIn makes a new version of it. To read the leads of an older one, send its `form_version`, or leave out `form_id` to get the leads of every form.
+
+Leads come as LinkedIn sends them, and **Upload-Post does not store them**. `questionId` is the question in the `content` of the form (`GET /lead-forms/{form_id}`).
+
+The member who connected the ad account needs the `r_marketing_leadgen_automation` permission, which the [connection](./linkedin-ads-connect.md) asks for, plus a role in the ad account and on its LinkedIn Page. Without the permission the answer is `403` `linkedin_ads_scope_missing`.
+
+## Conversion rules
+
+A rule says what counts as a conversion. Creating one spends nothing.
+
+```
+POST /conversions
+```
+
+| Field | Required | Description |
+| :--- | :--- | :--- |
+| `name` | Yes | |
+| `type` | Yes | What happened: `LEAD`, `PURCHASE`, `SIGN_UP`, `ADD_TO_CART`, `DOWNLOAD`, `KEY_PAGE_VIEW`... |
+| `conversionMethod` | No | Default `CONVERSIONS_API`: you [send the events](#send-conversion-events) from your server |
+| `attributionType` | No | Like `LAST_TOUCH_BY_CAMPAIGN` or `LAST_TOUCH_BY_CONVERSION` |
+| `postClickAttributionWindowSize`, `viewThroughAttributionWindowSize` | No | Days after a click or a view that still count: `1`, `7`, `28`, `30` or `90` |
+| `value` | No | What each conversion is worth: `{"amount": "50", "currencyCode": "EUR"}` |
+| `valueType` | No | `FIXED` (always `value`) or `DYNAMIC` (the value of each event) |
+| `enabled` | No | Default `true` |
+| `auto_association` | No | Attach it to campaigns by itself: `ALL_CAMPAIGNS` or `OBJECTIVE_BASED` |
+| `idempotency_key` | No | See [Idempotency](./linkedin-ads-errors.md#idempotency) |
+
+`urlRules` and `lastCallbackAt` are accepted too.
+
+```bash
+curl -X POST https://api.upload-post.com/api/uploadposts/ads/linkedin/conversions \
+  -H 'Authorization: Apikey your-api-key-here' \
+  -H 'Content-Type: application/json' \
+  -d '{"name": "Paid plan", "type": "PURCHASE", "attributionType": "LAST_TOUCH_BY_CAMPAIGN", "postClickAttributionWindowSize": 30}'
+```
+
+```json
+{"success": true, "conversion_id": "104012", "conversion_urn": "urn:lla:llaPartnerConversion:104012"}
+```
+
+A rule only counts for the campaigns it is **attached to**. Use `auto_association`, or attach up to 50 campaigns per call:
+
+```bash
+curl -X POST https://api.upload-post.com/api/uploadposts/ads/linkedin/conversions/104012/campaigns \
+  -H 'Authorization: Apikey your-api-key-here' \
+  -H 'Content-Type: application/json' \
+  -d '{"campaign_ids": ["360035215"]}'
+```
+
+`PATCH /conversions/{conversion_id}` takes the same fields, without `auto_association`. A rule cannot be deleted: turn it off with `{"enabled": false}`.
+
+## Send conversion events
+
+```
+POST /conversions/events
+```
+
+Tell LinkedIn which people converted, from your server, up to 5,000 per call.
+
+```bash
+curl -X POST https://api.upload-post.com/api/uploadposts/ads/linkedin/conversions/events \
+  -H 'Authorization: Apikey your-api-key-here' \
+  -H 'Content-Type: application/json' \
+  -d '{
+    "conversion_id": "104012",
+    "events": [
+      {
+        "happened_at": 1798020000000,
+        "email": "ada@example.com",
+        "value": "49.00",
+        "currency": "EUR",
+        "event_id": "order-8841"
+      }
+    ]
+  }'
+```
+
+```json
+{"success": true, "conversion_id": "104012", "sent": 1}
+```
+
+| Field of an event | Required | Description |
+| :--- | :--- | :--- |
+| `happened_at` | Yes | When it happened, in epoch milliseconds. At most 90 days ago |
+| `email` | Yes, or another way to recognise the person | We hash it with SHA-256 before it reaches LinkedIn |
+| `sha256_email` | | The hash, if you prefer to do it: SHA-256 of the address in lower case, without spaces |
+| `user_ids` | | LinkedIn's own list: `[{"idType": "LINKEDIN_FIRST_PARTY_ADS_TRACKING_UUID", "idValue": "..."}]` |
+| `external_ids` | | Your own id of the person, in a list |
+| `first_name`, `last_name` | | Both together. They also help when you send another of these |
+| `value`, `currency` | No | What it is worth, `0` or more. Without `currency` it is the one of the ad account |
+| `event_id` | No | Your own id. LinkedIn uses it to count once an event that its Insight Tag also sent |
+| `company`, `title`, `country` | No | They help LinkedIn find the person, and are only used with both names. `country` has two letters |
+
+The call also takes an [`idempotency_key`](./linkedin-ads-errors.md#idempotency), next to `events`. One invalid event refuses the whole call. Events have their own daily limit, apart from the rest of LinkedIn Ads.
+
+Emails are hashed and never stored by Upload-Post. You need the `rw_conversions` permission, which the [connection](./linkedin-ads-connect.md) asks for. Read the result in the [reports](./linkedin-ads-reports.md) as `externalWebsiteConversions`.
+
+
+---
+# LinkedIn Ads: reports
+URL: https://docs.upload-post.com/api/linkedin-ads-reports
+
+# LinkedIn Ads reports
+
+```
+GET /api/uploadposts/ads/linkedin/insights
+GET /api/uploadposts/ads/linkedin/campaign-groups/{id}/insights
+GET /api/uploadposts/ads/linkedin/campaigns/{id}/insights
+GET /api/uploadposts/ads/linkedin/creatives/{id}/insights
+```
+
+The first call reads any level. The others are the same report for one object.
+
+- **Authentication:** API key, `Authorization: Apikey your-api-key-here`
+- **Ad account:** `X-Ads-Account-Id` header (see [Choosing the ad account](./linkedin-ads.md#choosing-the-ad-account))
+
+| Name | Required | Description |
+| :--- | :--- | :--- |
+| `level` | No | `account`, `campaign_group`, `campaign` (default) or `creative` (the ads) |
+| `ids` | No | Comma-separated ids of that level, up to 100. Without it, everything in the ad account |
+| `campaign_id` | No | Comma-separated campaign ids: only what belongs to them, at any level |
+| `start_date` / `end_date` | No | `YYYY-MM-DD`. Default: the last 30 days |
+| `granularity` | No | `all` (default, one row for the whole range), `daily`, `monthly` or `yearly` |
+| `breakdown` | No | Split the rows by one of the [values below](#breakdowns) |
+| `metrics` | No | Comma-separated LinkedIn metrics, up to 18 |
+
+A range is at most 183 days with `daily` and 3,650 days with the rest. LinkedIn keeps daily data for 6 months: a report that starts before that covers **whole months**, each row says its dates and the answer carries a `notice`.
+
+```bash
+curl -G https://api.upload-post.com/api/uploadposts/ads/linkedin/insights \
+  -H 'Authorization: Apikey your-api-key-here' \
+  --data-urlencode 'level=campaign' \
+  --data-urlencode 'start_date=2026-12-01' \
+  --data-urlencode 'end_date=2026-12-23'
+```
+
+```json
+{
+  "success": true,
+  "level": "campaign",
+  "breakdown": null,
+  "granularity": "all",
+  "start_date": "2026-12-01",
+  "end_date": "2026-12-23",
+  "currency": "EUR",
+  "totals": {"spend": 212.4, "impressions": 18450, "clicks": 96, "ctr": 0.52, "cpc": 2.21, "cpm": 11.51},
+  "rows": [
+    {
+      "pivot_values": ["urn:li:sponsoredCampaign:360035215"],
+      "start_date": "2026-12-01",
+      "end_date": "2026-12-23",
+      "metrics": {
+        "impressions": 18450,
+        "clicks": 96,
+        "costInLocalCurrency": 212.4,
+        "landingPageClicks": 71,
+        "externalWebsiteConversions": 4
+      }
+    }
+  ]
+}
+```
+
+- `totals` adds up the rows. `ctr` is a percentage. `spend`, `cpc` and `cpm` are in the currency of the ad account, given in `currency`.
+- `pivot_values` says what each row is about: the campaign, the ad, the job title...
+- Answers are cached for 5 minutes per ad account and query. Any change you make through Upload-Post drops the cache.
+- No rows means there was no activity in those dates.
+
+## Metrics
+
+Default: `impressions`, `clicks`, `costInLocalCurrency`, `landingPageClicks`, `totalEngagements`, `externalWebsiteConversions`, `oneClickLeads`, `videoViews` and `approximateMemberReach`.
+
+`costInLocalCurrency` is the spend, `oneClickLeads` the leads of your [lead forms](./linkedin-ads-leads.md) and `approximateMemberReach` the people reached, which LinkedIn only gives for ranges of up to 92 days. Any other metric of LinkedIn's Ads Reporting reference can be asked for by its name, like `likes`, `shares`, `follows` or `videoCompletions`. A name LinkedIn does not have answers `400` `invalid_metric`.
+
+## Breakdowns
+
+| `breakdown` | Rows split by |
+| :--- | :--- |
+| `job_title`, `job_function`, `seniority` | What the members do |
+| `company`, `company_size`, `industry` | Where they work |
+| `country`, `region` | Where they are |
+| `dma` | US media market (DMA) |
+| `placement`, `device`, `serving_location` | Where the ad was shown |
+| `conversion` | Conversion rule |
+| `objective_type`, `event_stage`, `share`, `card_index` | Objective, stage of an event, sponsored post, carousel card |
+
+**Rows about people** (the first four lines of the table) are approximate, to protect privacy. LinkedIn drops values with fewer than 3 events, shows them 24 to 48 hours late and keeps them for 2 years. For real totals, ask without a breakdown. `approximateMemberReach` and `conversionValueInLocalCurrency` are left out of these rows.
+
+Breakdowns work at every level, also for a single ad. The answer carries a `notice` when LinkedIn puts conditions on the rows.
+
+
+---
+# LinkedIn Ads: targeting and bids
+URL: https://docs.upload-post.com/api/linkedin-ads-targeting
+
+# Targeting and bids
+
+A campaign needs `targetingCriteria`: who sees the ads. Build it in three steps: find the values, write the criteria, and check how many people they reach.
+
+- **Authentication:** API key, `Authorization: Apikey your-api-key-here`
+- **Base URL:** `https://api.upload-post.com/api/uploadposts/ads/linkedin`
+- **Ad account:** `X-Ads-Account-Id` header (see [Choosing the ad account](./linkedin-ads.md#choosing-the-ad-account))
+
+## Find the values
+
+```
+GET /targeting/facets
+GET /targeting/entities
+```
+
+A **facet** is one thing to target by: `locations`, `industries`, `titles`, `seniorities`, `skills`, `employers`, `staffCountRanges`... The first call returns all of them. The second returns the values of one:
+
+| Parameter | Required | Description |
+| :--- | :--- | :--- |
+| `facet` | Yes | Its name (`locations`) or its URN |
+| `query` | No | Text to look for, up to 100 characters. Big facets (`locations`, `employers`, `schools`) need it; small ones (`seniorities`, `industries`) return everything without it |
+| `language`, `country` | No | Language of the names. Default `en` and `US` |
+| `start`, `count` | No | Paging: `count` is 1 to 100, default 25 |
+
+```bash
+curl -G https://api.upload-post.com/api/uploadposts/ads/linkedin/targeting/entities \
+  -H 'Authorization: Apikey your-api-key-here' \
+  --data-urlencode 'facet=locations' \
+  --data-urlencode 'query=spain'
+```
+
+```json
+{
+  "success": true,
+  "entities": [
+    {"urn": "urn:li:geo:105646813", "facetUrn": "urn:li:adTargetingFacet:locations", "name": "Spain"}
+  ],
+  "next_page_token": null,
+  "paging": {"start": 0, "count": 25}
+}
+```
+
+Both answers are cached for a day.
+
+## Write the criteria
+
+```json
+{
+  "include": {
+    "and": [
+      {"or": {"urn:li:adTargetingFacet:locations": ["urn:li:geo:105646813"]}},
+      {"or": {"urn:li:adTargetingFacet:interfaceLocales": ["urn:li:locale:es_ES"]}},
+      {"or": {"urn:li:adTargetingFacet:seniorities": ["urn:li:seniority:6", "urn:li:seniority:7"]}}
+    ]
+  },
+  "exclude": {
+    "or": {"urn:li:adTargetingFacet:employers": ["urn:li:organization:2414183"]}
+  }
+}
+```
+
+- `include` is required. The groups inside `and` must all match; the values inside one `or`, any of them.
+- `exclude` is optional and takes people out.
+- Use `locations` (where people are now or live) or `profileLocations` (the one on their profile), never both.
+- `interfaceLocales` is the language people use LinkedIn in. Always send it: it has to be the same as the `locale` of the campaign.
+
+The same object works as `targetingCriteria` in a [campaign](./linkedin-ads-campaigns.md#create-a-campaign) and as `targeting_criteria` in a [boost](./linkedin-ads-campaigns.md#boost-a-page-post) and in the two calls below.
+
+## Check the audience size
+
+```
+POST /targeting/audience-count
+```
+
+```bash
+curl -X POST https://api.upload-post.com/api/uploadposts/ads/linkedin/targeting/audience-count \
+  -H 'Authorization: Apikey your-api-key-here' \
+  -H 'Content-Type: application/json' \
+  -d '{"targeting_criteria": {"include": {"and": [{"or": {"urn:li:adTargetingFacet:locations": ["urn:li:geo:105646813"]}}, {"or": {"urn:li:adTargetingFacet:interfaceLocales": ["urn:li:locale:es_ES"]}}]}}}'
+```
+
+```json
+{"success": true, "total": 21000000, "active": 0, "serveable": true, "minimum": 300}
+```
+
+LinkedIn does not serve a campaign with fewer than **300 members**: then `serveable` is `false`. `total` is LinkedIn's estimate.
+
+## Suggested bids and budget limits
+
+```
+POST /budget-pricing
+```
+
+What LinkedIn suggests to bid for that audience, and the least and most it takes.
+
+| Field | Required | Description |
+| :--- | :--- | :--- |
+| `targeting_criteria` | Yes | The audience |
+| `bid_type` | No | `CPC` (default), `CPM` or `CPV` |
+| `campaign_type` | No | `SPONSORED_UPDATES` (default), `TEXT_AD` or `SPONSORED_INMAILS` |
+| `match_type` | No | `EXACT` (default) or `AUDIENCE_EXPANDED` |
+| `objective_type`, `optimization_target_type` | No | Those of the campaign, for a closer answer |
+| `daily_budget` | No | The budget you have in mind |
+
+```json
+{
+  "success": true,
+  "pricing": {
+    "suggestedBid": {
+      "default": {"amount": "9.21", "currencyCode": "EUR"},
+      "min": {"amount": "7.05", "currencyCode": "EUR"},
+      "max": {"amount": "14.80", "currencyCode": "EUR"}
+    },
+    "bidLimits": {
+      "min": {"amount": "2", "currencyCode": "EUR"},
+      "max": {"amount": "60", "currencyCode": "EUR"}
+    },
+    "dailyBudgetLimits": {
+      "default": {"amount": "50", "currencyCode": "EUR"},
+      "min": {"amount": "10", "currencyCode": "EUR"},
+      "max": {"amount": "700", "currencyCode": "EUR"}
+    }
+  }
+}
+```
+
+The amounts are in the currency of the ad account. Use `suggestedBid` for the `unitCost` of the campaign, and keep its `dailyBudget` inside `dailyBudgetLimits`: LinkedIn refuses less than the minimum.
+
+
+---
+# LinkedIn Ads
+URL: https://docs.upload-post.com/api/linkedin-ads
+
+# LinkedIn Ads
+
+Run ads on LinkedIn with the same API key you already use for publishing. Upload-Post talks to LinkedIn's Advertising API for you: you connect your LinkedIn ad account once, then sponsor posts, build campaigns, collect leads and read the results through `api.upload-post.com`.
+
+:::info What you need
+- A **LinkedIn Campaign Manager** ad account with a **payment method**. Payment methods are added in Campaign Manager, not here.
+- A LinkedIn member with a **role in that ad account**. That person signs in once.
+- To sponsor posts, that member also needs a role on the **LinkedIn Page** that owns them.
+:::
+
+**Spend runs on your own LinkedIn ad account.** LinkedIn charges the ads to your payment method. Upload-Post never charges for ad spend.
+
+**Your publishing connection is not touched.** LinkedIn Ads has its own sign-in. Connecting or disconnecting it never affects the LinkedIn profile or Page you publish to.
+
+## What you can do, in order
+
+| Step | What | Where |
+| :--- | :--- | :--- |
+| 1 | Connect your LinkedIn ad account (once) | [Connect](./linkedin-ads-connect.md) |
+| 2 | Sponsor a post of your LinkedIn Page, in one call | [Boost](./linkedin-ads-campaigns.md#boost-a-page-post) |
+| 2 | Or build it yourself: campaign group → campaign → ad | [Campaigns and ads](./linkedin-ads-campaigns.md) |
+| 2 | Choose who sees it, and what to bid | [Targeting and bids](./linkedin-ads-targeting.md) |
+| 3 | Turn it on, pause it, edit it, archive it or delete it | [Campaigns and ads](./linkedin-ads-campaigns.md#pause-resume-and-archive) |
+| 4 | Read spend, impressions, clicks, conversions and leads | [Reports](./linkedin-ads-reports.md) |
+| Extra | Lead forms, leads, conversion rules and conversion events | [Leads and conversions](./linkedin-ads-leads.md) |
+| Help | The rules and every error code | [Rules and errors](./linkedin-ads-errors.md) |
+
+## How LinkedIn ads are structured
+
+```
+Campaign group    status, dates and optional budget shared by its campaigns
+└── Campaign      objective, targeting, bid, budget, dates
+    └── Creative  the ad: the post or content it shows
+```
+
+An ad runs only while its **group, its campaign and the ad itself are all active**, and once LinkedIn has approved the ad.
+
+:::warning Everything is created as a draft
+Campaign groups, campaigns, ads and lead forms are created as `DRAFT` unless you ask for another status, so nothing spends by accident. Turn them on with `/resume`, or send `"status": "ACTIVE"` on purpose.
+:::
+
+## Field names and money
+
+Bodies use **LinkedIn's own field names** (`runSchedule`, `dailyBudget`, `targetingCriteria`, `objectiveType`...), so what LinkedIn's documentation says about each field applies here. Upload-Post adds the ad account and checks the fields before calling LinkedIn. Answers use names like `campaign_id`; the objects inside them are LinkedIn's own.
+
+Money is always in the **currency of the ad account**, as a normal amount: `"dailyBudget": 20` is 20.00. LinkedIn's long form, `{"amount": "20", "currencyCode": "EUR"}`, works too. Another currency answers `400`.
+
+## Choosing the ad account
+
+Most calls work on one ad account. With a single account connected there is nothing to do. With several, send the **`X-Ads-Account-Id`** header with the ad account id (or `account_id` in the query or the body; the header wins). Without it the **default** account is used: the first one you connected, or the one you marked `default`. With several accounts and no default, the call answers `400`.
+
+To work for a client, send `profile_username` instead: only the ad account **linked to that profile** is used, never the default. A profile without a linked account answers `404`. If you send an account id too, it has to be the one linked to the profile: otherwise the answer is `400` `account_profile_mismatch` and nothing is done.
+
+```bash
+curl https://api.upload-post.com/api/uploadposts/ads/linkedin/campaigns \
+  -H 'Authorization: Apikey your-api-key-here' \
+  -H 'X-Ads-Account-Id: 516413367'
+```
+
+## Related
+
+- [TikTok Ads](./tiktok-ads.md), [Pinterest Ads](./pinterest-ads.md), [X Ads](./x-ads.md) and [ChatGPT Ads](./chatgpt-ads.md): ads on other platforms with the same API key
+- [Get Analytics](./get-analytics.md): organic performance of your published posts
+- [OpenAPI spec](https://docs.upload-post.com/openapi.json): every LinkedIn Ads operation, tag `LinkedIn Ads`
+
+
+---
 # Pin a LinkedIn Page to a Profile
 URL: https://docs.upload-post.com/api/linkedin-page
 
@@ -12374,6 +13632,7 @@ After clearing, uploads fall back to the default behaviour: the
 | Status | Meaning                                                                                                                                |
 | :----- | :------------------------------------------------------------------------------------------------------------------------------------- |
 | `400`  | Missing `profile_username` / `linkedin_page_id`, profile has no LinkedIn connected, token unavailable, or the Page is not administered by that account. |
+| `403`  | `error_code: "PAGE_NOT_AVAILABLE"`: only with the profile-scoped JWT of a connect link, never with an API key. The Page (or the default one that clearing the pin would leave) is, or may be, the one selected on another profile of your account that uses the same connection. Choose a different Page, or set it yourself with your API key. |
 | `404`  | Profile not found.                                                                                                                      |
 
 
@@ -14083,7 +15342,7 @@ These routes take and return **Pinterest's own objects** (same field names as Pi
 - **Money:** micro-currency of the ad account (`1 EUR = 1000000`)
 
 :::warning Created paused
-Every create call sets `"status": "PAUSED"` on the items that do not carry a `status`. Nothing spends until you [resume](#pause-resume-and-archive) it, or you send `"status": "ACTIVE"` on purpose. The answer says how many items were paused in `born_paused`.
+Every create call sets `"status": "PAUSED"` on the items that do not carry a `status`. Nothing spends until you [resume](#pause-resume-and-archive) it, or you send `"status": "ACTIVE"` on purpose. `born_paused` in the answer counts the items you sent without a `status`, also the ones Pinterest refused.
 :::
 
 ## List
@@ -14139,12 +15398,23 @@ curl -X POST https://api.upload-post.com/api/uploadposts/ads/pinterest/campaigns
 | Field | Required | Description |
 | :--- | :--- | :--- |
 | `name` | Yes | Campaign name |
-| `objective_type` | Yes | `AWARENESS`, `CONSIDERATION`, `VIDEO_COMPLETION`, `WEB_CONVERSION`, `CATALOG_SALES`, `LEADS`, `APP_INSTALL` |
-| `daily_spend_cap` / `lifetime_spend_cap` | No | Spend cap in micro-currency (one or the other) |
-| `start_time` / `end_time` | No | Unix seconds |
+| `objective_type` | Yes | `AWARENESS`, `CONSIDERATION`, `VIDEO_COMPLETION`, `SALES`, `LEADS`. Pinterest is replacing `WEB_CONVERSION` and `CATALOG_SALES` with the last two ([its dates](https://developers.pinterest.com/docs/work-with-ads/try-out-campaign-objective-type-simplification)) |
+| `daily_spend_cap` or `lifetime_spend_cap` | Yes, one of them, unless you send `"is_campaign_budget_optimization": false` | The budget of the campaign, in micro-currency |
+| `start_time` | No | Unix seconds. Now if you leave it out |
+| `end_time` | With `lifetime_spend_cap` | Unix seconds. With a daily cap and no `end_time`, the campaign spends every day until you pause it |
 | `status` | No | Leave it out to create it paused |
 
-Any other field of Pinterest's campaign object (`is_campaign_budget_optimization`, `tracking_urls`...) is accepted.
+Any other field of Pinterest's campaign object (`is_flexible_daily_budgets`, `tracking_urls`...) is accepted.
+
+For catalog ads (product groups) in a `SALES` or `CONSIDERATION` campaign, also send `"intended_promotion_type": "CATALOG"`. You cannot change it later.
+
+`SALES`, `LEADS` and `WEB_CONVERSION` need a Pinterest tag that has already received signups, leads, checkouts or adds to cart. Until then Pinterest refuses the campaign (code `2306`).
+
+:::info The campaign holds the budget
+Pinterest keeps the budget on the campaign and shares it between its ad groups. This is `is_campaign_budget_optimization`, which is `true` unless you send `false`. Its ad groups then have [no budget and no dates of their own](#create-an-ad-group).
+
+To set a budget on each ad group instead, create the campaign with `"is_campaign_budget_optimization": false` and no cap. You cannot change this later. Pinterest only allows it on some ad accounts: the others get code `2454`.
+:::
 
 ```json
 {
@@ -14156,7 +15426,21 @@ Any other field of Pinterest's campaign object (`is_campaign_budget_optimization
 }
 ```
 
-`errors` lists the items Pinterest refused, with their position in your list and Pinterest's `exceptions`. The others were created.
+:::warning Look at `errors`, not only at `success`
+When Pinterest refuses an item, the answer is still `201` with `"success": true`. Only what is in `items` was created:
+
+```json
+{
+  "success": true,
+  "ad_account_id": "549755885175",
+  "items": [],
+  "errors": [{"index": 0, "exceptions": [{"code": 2384, "message": "CBO (campaign budget optimization) campaigns should have a campaign [lifetime_spend_cap and end_time] or [daily_spend_cap]. "}]}],
+  "born_paused": 1
+}
+```
+
+`errors` has one entry for each refused item. `index` is its position in your list. `exceptions` holds Pinterest's reasons: a list, or a single object in ads. Each one has a `message` and a number, in `code` or in `error_code`. Edits answer the same way, with `200`.
+:::
 
 ## Create an ad group
 
@@ -14172,14 +15456,42 @@ curl -X POST https://api.upload-post.com/api/uploadposts/ads/pinterest/ad-groups
     "campaign_id": "626736533506",
     "name": "Spain, 25-44",
     "billable_event": "IMPRESSION",
-    "budget_type": "DAILY",
-    "budget_in_micro_currency": 10000000,
+    "bid_strategy_type": "AUTOMATIC_BID",
     "auto_targeting_enabled": true,
     "targeting_spec": {"GEO": ["ES"], "AGE_BUCKET": ["25-34", "35-44"]}
   }'
 ```
 
-`campaign_id`, `name` and `billable_event` are required (`IMPRESSION` for awareness, `CLICKTHROUGH` for consideration, `VIDEO_V_50_MRC` for video completion). Targeting keys are Pinterest's: `GEO`, `LOCATION`, `AGE_BUCKET`, `GENDER`, `LOCALE`, `INTEREST`, `KEYWORD`, `AUDIENCE_INCLUDE`, `AUDIENCE_EXCLUDE`, `TARGETING_STRATEGY`... Their allowed values come from the [targeting endpoints](./pinterest-ads-api.md#targeting-values).
+| Field | Required | Description |
+| :--- | :--- | :--- |
+| `campaign_id` | Yes | The campaign it belongs to |
+| `name` | Yes | Ad group name |
+| `billable_event` | Yes | `CLICKTHROUGH` for `CONSIDERATION`. `IMPRESSION` for `AWARENESS`, `VIDEO_COMPLETION`, `SALES`, `LEADS` and `WEB_CONVERSION`. Either one for `CATALOG_SALES`. Pinterest refuses any other pair |
+| `bid_strategy_type` | Unless you send a bid | `AUTOMATIC_BID` lets Pinterest bid: the only choice for `VIDEO_COMPLETION`. `MAX_BID` goes with `bid_in_micro_currency` |
+| `bid_in_micro_currency` | With `MAX_BID` | The most you pay, in micro-currency: per click, or per 1,000 impressions |
+| `targeting_spec` | Yes | Who sees it. At least one place, in `GEO` or `LOCATION` |
+| `auto_targeting_enabled` | No | `true` unless you send `false`. Pinterest then also shows the ads beyond your interests and keywords, never beyond your places, ages, genders or languages |
+| `optimization_goal_metadata` | For `SALES`, `LEADS` and `WEB_CONVERSION` | [The conversion to look for](#look-for-conversions) |
+
+Targeting keys are Pinterest's: `GEO`, `LOCATION`, `AGE_BUCKET`, `GENDER`, `LOCALE`, `INTEREST`, `AUDIENCE_INCLUDE`, `AUDIENCE_EXCLUDE`, `TARGETING_STRATEGY`... Their allowed values come from the [targeting endpoints](./pinterest-ads-api.md#targeting-values). Keywords do not go here: add them once the ad group exists, with [`POST /api/keywords`](./pinterest-ads-api.md).
+
+:::warning No budget and no dates here
+In a campaign that holds the budget, which is the default, Pinterest refuses `budget_in_micro_currency` on an ad group (code `2385`). It also **accepts `start_time` and `end_time` and ignores them**, so set the dates on the campaign.
+
+Only an ad group of a campaign created with `"is_campaign_budget_optimization": false` has a budget and dates of its own: `budget_in_micro_currency` (required there), `budget_type` (`DAILY`, or `LIFETIME` with an `end_time`), `start_time` and `end_time` (which needs a `start_time`).
+:::
+
+### Look for conversions
+
+In a `SALES`, `LEADS` or `WEB_CONVERSION` campaign, the ad group says which conversion of which Pinterest tag to look for:
+
+```json
+"optimization_goal_metadata": {
+  "conversion_tag_v3_goal_metadata": {"conversion_tag_id": "2614324385652", "conversion_event": "SIGNUP"}
+}
+```
+
+`conversion_event` is `SIGNUP` or `LEAD` for `LEADS`, and `CHECKOUT` or `ADD_TO_CART` for `SALES`. The tags of the ad account come from [`GET /api/conversion_tags`](./pinterest-ads-api.md).
 
 ## Create an ad
 
@@ -14206,7 +15518,7 @@ curl -X POST https://api.upload-post.com/api/uploadposts/ads/pinterest/ads \
   -d '{"ad_group_id": "2680060704746", "creative_type": "REGULAR", "pin_id": "813744226420795884", "destination_url": "https://example.com/shirt"}'
 ```
 
-`ad_group_id`, `creative_type` (`REGULAR` for an image Pin, `VIDEO` for a video Pin, `CAROUSEL`, `COLLECTION`, `IDEA`...) and `pin_id` are required. Pinterest reviews every ad (`review_status`).
+`ad_group_id`, `creative_type` (`REGULAR` for an image Pin, `VIDEO` for a video Pin, `CAROUSEL`, `COLLECTION`, `IDEA`...) and `pin_id` are required. A `VIDEO_COMPLETION` campaign only takes video Pins (code `2949` for an image). Pinterest reviews every ad (`review_status`).
 
 ## Edit
 
@@ -14219,11 +15531,15 @@ PATCH /ads/{ad_id}
 Send only the fields to change. The status is never changed unless the body sets `status`.
 
 ```bash
-curl -X PATCH https://api.upload-post.com/api/uploadposts/ads/pinterest/ad-groups/2680060704746 \
+curl -X PATCH https://api.upload-post.com/api/uploadposts/ads/pinterest/campaigns/626736533506 \
   -H 'Authorization: Apikey your-api-key-here' \
   -H 'Content-Type: application/json' \
-  -d '{"budget_in_micro_currency": 15000000}'
+  -d '{"daily_spend_cap": 30000000}'
 ```
+
+- **Budget:** change the cap the campaign already has. To switch from daily to lifetime, send the two caps and the end together: `{"daily_spend_cap": 0, "lifetime_spend_cap": 300000000, "end_time": 1814400000}` (here, 300 EUR until 1 July 2027).
+- **Bid:** send `bid_strategy_type` with it: `{"bid_strategy_type": "MAX_BID", "bid_in_micro_currency": 3000000}` (here, 3 EUR per 1,000 impressions). Below Pinterest's minimum it is refused (code `2351`). On an ad group with `AUTOMATIC_BID`, Pinterest accepts a bid sent alone and ignores it. `{"bid_strategy_type": "AUTOMATIC_BID"}` goes back to automatic.
+- **End date:** a new `end_time` moves it. On a campaign with a daily cap, `-1` removes it: the campaign then spends every day until you pause it. `null` is accepted and changes nothing.
 
 ## Pause, resume and archive
 
@@ -14384,12 +15700,14 @@ URL: https://docs.upload-post.com/api/pinterest-ads-errors
 {
   "success": false,
   "code": "pinterest_ads_error",
-  "message": "Invalid budget. Daily budget must be at least 1.00 EUR.",
-  "details": {"code": "pinterest_ads_error", "pinterest_status": 400, "pinterest_code": 2639}
+  "message": "APP_INSTALL objective is not yet available on the Pinterest API (v5)",
+  "details": {"code": "pinterest_ads_error", "pinterest_status": 400, "pinterest_code": 1}
 }
 ```
 
 The reason is in `code` (Pinterest Ads does not use `error_code`). When Pinterest refused the request, `message` is Pinterest's own and `details.pinterest_code` its code.
+
+That is for a request refused as a whole. When Pinterest refuses an item of a create or an edit, the answer is `"success": true` and the reason is in [`errors`](./pinterest-ads-campaigns.md#create-a-campaign).
 
 ## Codes
 
@@ -14478,7 +15796,7 @@ URL: https://docs.upload-post.com/api/pinterest-ads
 Run ads on Pinterest with the same API key you already use for publishing. Upload-Post talks to Pinterest API v5 for you: you connect your Pinterest ad account once, then create campaigns that promote your Pins, manage them and read the results through `api.upload-post.com`.
 
 :::info What you need
-A **Pinterest business account** with an **ad account** (Pinterest Ads Manager) and a payment method on it. The Pins you promote must be public and belong to that business account (or to one it can use through Business Access).
+A **Pinterest business account** with an **ad account** (Pinterest Ads Manager) and a payment method on it. The Pins you promote must belong to that business account (or to one it can use through Business Access), and be public or on an ads-only board. `GET /pins` does not list the ones on an ads-only board: use the id you got when you made the Pin.
 :::
 
 **Spend runs on your own Pinterest ad account.** Pinterest charges the ads to the billing of your ad account. Upload-Post never charges for ad spend.
@@ -14499,8 +15817,8 @@ A **Pinterest business account** with an **ad account** (Pinterest Ads Manager) 
 ## How Pinterest ads are structured
 
 ```
-Campaign        objective (awareness, consideration, video completion, conversions...), optional spend cap
-└── Ad group    budget, bid, schedule, who sees it (countries, age, gender, interests, keywords, audiences)
+Campaign        objective (awareness, consideration, video completion, conversions...), budget and dates
+└── Ad group    bid, who sees it (countries, age, gender, interests, keywords, audiences)
     └── Ad      the Pin it promotes, optional destination URL
 ```
 
@@ -14532,7 +15850,7 @@ Pinterest Ads is available on every Upload-Post account. Operations that Pintere
 
 ## Related
 
-- [TikTok Ads](./tiktok-ads.md) and [ChatGPT Ads](./chatgpt-ads.md): ads on other platforms with the same API key
+- [TikTok Ads](./tiktok-ads.md), [ChatGPT Ads](./chatgpt-ads.md), [X Ads](./x-ads.md) and [LinkedIn Ads](./linkedin-ads.md): ads on other platforms with the same API key
 - [Get Analytics](./get-analytics.md): organic performance of your published Pins
 - [OpenAPI spec](https://docs.upload-post.com/openapi.json): every Pinterest Ads operation, tag `Pinterest Ads`
 
@@ -15701,6 +17019,31 @@ operation of TikTok's Marketing API v1.3. Spend runs on your own TikTok ad accou
 **Endpoints:** `POST /api/uploadposts/ads/tiktok/connect`, `GET/DELETE /api/uploadposts/ads/tiktok/accounts`, `GET /api/uploadposts/ads/tiktok/identities`, `GET /api/uploadposts/ads/tiktok/spark/posts`, `POST /api/uploadposts/ads/tiktok/boost`, `GET/POST/PATCH /api/uploadposts/ads/tiktok/campaigns`, `GET/POST/PATCH /api/uploadposts/ads/tiktok/adgroups`, `GET/POST/PATCH /api/uploadposts/ads/tiktok/ads`, `POST .../{id}/pause|resume|delete`, `GET /api/uploadposts/ads/tiktok/insights`, `GET /api/uploadposts/ads/tiktok/locations`, `GET /api/uploadposts/ads/tiktok/interests`, `GET/POST /api/uploadposts/ads/tiktok/audiences`, `POST /api/uploadposts/ads/tiktok/creatives/videos|images`, `/api/uploadposts/ads/tiktok/smart-plus/*`, `GET /api/uploadposts/ads/tiktok/capabilities`, `GET|POST /api/uploadposts/ads/tiktok/api/{endpoint}` ([gateway](./tiktok-ads-gateway.md))
 
 **Requires:** a TikTok Ads Manager ad account, with the TikTok account whose posts you promote linked to it
+
+### [X Ads](./x-ads.md)
+
+Run X (Twitter) ads from the same API key. Connect your X ad account once, then
+boost a post in one call (campaign, line item, targeting and promoted post, created
+paused) or build each piece yourself, send people to your website with
+[website cards](./x-ads-campaigns.md#website-cards), upload customer lists and read the
+metrics. Spend runs on your own X ad account.
+
+**Endpoints:** `POST /api/uploadposts/ads/x/connect`, `GET/POST/DELETE /api/uploadposts/ads/x/accounts`, `POST /api/uploadposts/ads/x/boost`, `GET/POST/PATCH/DELETE /api/uploadposts/ads/x/campaigns`, `GET/POST/PATCH/DELETE /api/uploadposts/ads/x/line-items`, `POST .../{id}/pause|resume`, `GET/POST/DELETE /api/uploadposts/ads/x/promoted-posts`, `GET/POST /api/uploadposts/ads/x/posts`, `POST /api/uploadposts/ads/x/media`, `GET /api/uploadposts/ads/x/media/{media_key}`, `GET/POST/DELETE /api/uploadposts/ads/x/cards`, `GET/POST/DELETE /api/uploadposts/ads/x/targeting`, `GET /api/uploadposts/ads/x/targeting/options/{kind}`, `GET/POST/DELETE /api/uploadposts/ads/x/audiences`, `GET /api/uploadposts/ads/x/lead-forms`, `GET /api/uploadposts/ads/x/insights`
+
+**Requires:** an X ad account with a payment method, and an X user with access to it
+
+### [LinkedIn Ads](./linkedin-ads.md)
+
+Run LinkedIn ads from the same API key. Connect your LinkedIn ad account once, then
+sponsor a post of your Page in one call (campaign group, campaign and ad, created as
+drafts) or build each piece yourself, choose the
+[targeting](./linkedin-ads-targeting.md), read the metrics, download the
+[leads and send conversions](./linkedin-ads-leads.md). Spend runs on your own LinkedIn
+ad account.
+
+**Endpoints:** `POST /api/uploadposts/ads/linkedin/connect`, `GET /api/uploadposts/ads/linkedin/grants/{grant_id}/accounts`, `GET/POST/DELETE /api/uploadposts/ads/linkedin/accounts`, `GET/PATCH /api/uploadposts/ads/linkedin/account`, `GET/POST/DELETE /api/uploadposts/ads/linkedin/account/users`, `POST /api/uploadposts/ads/linkedin/boost`, `GET /api/uploadposts/ads/linkedin/pages`, `GET /api/uploadposts/ads/linkedin/pages/{organization_id}/posts`, `POST /api/uploadposts/ads/linkedin/posts`, `POST /api/uploadposts/ads/linkedin/images`, `GET/POST/PATCH/DELETE /api/uploadposts/ads/linkedin/campaign-groups`, `GET/POST/PATCH/DELETE /api/uploadposts/ads/linkedin/campaigns`, `GET/POST/PATCH/DELETE /api/uploadposts/ads/linkedin/creatives`, `POST .../{id}/pause|resume|archive`, `GET /api/uploadposts/ads/linkedin/targeting/facets|entities`, `POST /api/uploadposts/ads/linkedin/targeting/audience-count`, `POST /api/uploadposts/ads/linkedin/budget-pricing`, `GET /api/uploadposts/ads/linkedin/insights`, `GET/POST/PATCH /api/uploadposts/ads/linkedin/lead-forms`, `GET /api/uploadposts/ads/linkedin/leads`, `GET/POST/PATCH /api/uploadposts/ads/linkedin/conversions`, `POST /api/uploadposts/ads/linkedin/conversions/{conversion_id}/campaigns`, `POST /api/uploadposts/ads/linkedin/conversions/events`
+
+**Requires:** a LinkedIn ad account with a payment method, and a LinkedIn member with a role in it
 
 ## User Management APIs
 
@@ -22362,7 +23705,7 @@ Same ad account, same rules (paused by default, `confirm`, money operations), Ti
 
 ## Related
 
-- [ChatGPT Ads](./chatgpt-ads.md) and [Pinterest Ads](./pinterest-ads.md): ads on other platforms with the same API key
+- [ChatGPT Ads](./chatgpt-ads.md), [Pinterest Ads](./pinterest-ads.md), [X Ads](./x-ads.md) and [LinkedIn Ads](./linkedin-ads.md): ads on other platforms with the same API key
 - [Get Analytics](./get-analytics.md): organic performance of your published posts
 - [OpenAPI spec](https://docs.upload-post.com/openapi.json): every TikTok Ads operation, tag `TikTok Ads`
 
@@ -23022,7 +24365,7 @@ Mentions go in the post commentary (`linkedin_description` or `description`): `@
 | facebook_targeting | JSON object | No | Who can see the post (Graph `targeting`): only people who match. Countries go in `geo_locations` as ISO codes, e.g. `{"geo_locations":{"countries":["GB","US"]}}` for the UK and the US. Feed photos and carousels; not Stories. See [Facebook audience targeting](./upload-text.md#facebook-audience-targeting). | - |
 | facebook_feed_targeting | JSON object | No | Who the post is shown to first (Graph `feed_targeting`); anyone else can still see it. Same format and placements as `facebook_targeting`. | - |
 | facebook_no_story | Boolean | No | When `true`, do not publish a story from this post. | - |
-| facebook_secret | Boolean | No | Unpublished/secret photo. | - |
+| facebook_secret | Boolean | No | Not supported on photos or photo Stories: do not send it. Facebook only has this option for Page videos. | - |
 
 Connecting Facebook only links the account; it does **not** pick a destination Page. Meta only allows posting to Pages, not personal profiles. The caption is applied only to the first photo. The Page should be associated with the personal profile, not only a Business Portfolio.
 
@@ -25464,9 +26807,9 @@ For more information about Facebook API parameters, visit the [Facebook Graph AP
 | facebook_thumbnail | File | No     | Image file (JPG/PNG, max 10 MB) to set as the video thumbnail, for Page videos (`"VIDEO"`) and Reels (`"REELS"`, the Reel cover). Works for scheduled posts too. If both `facebook_thumbnail` and `thumbnail_url` are sent, the file takes precedence. Best-effort: if Facebook rejects the image the video is still published and the result carries `thumbnail_set: false` with the reason in `thumbnail_error`. | -           |
 | facebook_is_ai_generated | Boolean | No | Set to `true` to add Facebook's "AI info" label. Applies to Reels and video Stories (`facebook_media_type` `REELS` or `STORIES`); ignored on Page videos. Photo Stories can't be labeled: Meta's API has no flag for them. Not set by the cross-platform `is_ai_generated` alias. | - |
 | facebook_place_id | String | No | Facebook place ID tagged as the post's location (`place`). Reels and Page videos (`facebook_media_type` `REELS` or `VIDEO`); ignored on Stories. Can be changed on a scheduled post with [`PATCH /api/uploadposts/schedule/<job_id>`](./schedule-posts.md#editable-fields). | - |
-| facebook_unpublished_content_type | String | No | Video only: `DRAFT`, `INLINE_CREATED`, or `ADS_POST`. `SCHEDULED` is rejected. | - |
+| facebook_unpublished_content_type | String | No | Page videos only (`facebook_media_type=VIDEO`): `DRAFT`, `INLINE_CREATED`, or `ADS_POST`. `SCHEDULED` is rejected. For a draft Reel use `video_state=DRAFT`; Stories have no draft. A Reel or Story sent with this field is rejected, unless the Reel also has `video_state=DRAFT`. | - |
 | facebook_no_story | Boolean | No | When `true`, do not publish a story from this post. | - |
-| facebook_secret | Boolean | No | Unpublished/secret video. | - |
+| facebook_secret | Boolean | No | Page videos only (`facebook_media_type=VIDEO`). The video **is published** but does not appear on Facebook or in search: anyone with the link can open it, so it is not a private or draft video. Rejected on Reels and Stories, and together with a draft or unpublished video. | - |
 | facebook_collaborators | Page IDs (list, `[]`, or CSV) | No | Reels collaborator invitations. Response includes `collaborators.invited` / `collaborators.failed`. Meta limit: 10 invitations per Page per 24 h. | - |
 | facebook_sponsor_id | String (numeric) | No | Sponsor's Facebook Page id for the branded content tag (`sponsor_id`). Page videos only (`facebook_media_type=VIDEO`): Facebook's Reels and Stories API has no sponsor field, so there it is skipped with a warning. Your Page needs access to Meta's branded content tool. See [Paid Partnership Disclosure](/guides/paid-partnership). | - |
 | facebook_targeting | JSON object | No | Who can see the video (Graph `targeting`): only people who match. Countries go in `geo_locations` as ISO codes, e.g. `{"geo_locations":{"countries":["GB","US"]}}` for the UK and the US. Reels and Page videos (`facebook_media_type` `REELS` or `VIDEO`); not Stories. See [Facebook audience targeting](./upload-text.md#facebook-audience-targeting). | - |
@@ -25565,7 +26908,7 @@ For more information about X API parameters, visit the [X API Post Creation docu
 | x_paid_partnership | Boolean | No | Paid partnership flag (applied to the first tweet). Also set by the cross-network `paid_partnership`; this field wins when both are sent. | false |
 | x_video_title | String | No | Title shown on the video card of the post. | - |
 | x_video_description | String | No | Description shown on the video card. | - |
-| x_video_cta | String | No | Call-to-action button on the video: `visit_site`, `watch_now` or `app_install`. | - |
+| x_video_cta | String | No | Call-to-action button on the video: `visit_site`, `watch_now` or `app_install`. In an ad for `WEBSITE_CLICKS`, X does not count it as the link: use a [website card](./x-ads-campaigns.md#website-cards). | - |
 | x_video_cta_url | String | No | `visit_site` / `watch_now`: the https URL the button opens. | - |
 | x_video_cta_app_store_id | String | No | `app_install`: Apple App Store iPhone app id. | - |
 | x_video_cta_ipad_app_store_id | String | No | `app_install`: Apple App Store iPad app id. | - |
@@ -29103,6 +30446,1109 @@ Since 2026 WhatsApp can identify people by a user id and a username instead of t
 
 
 ---
+# X Ads: audiences and lead forms
+URL: https://docs.upload-post.com/api/x-ads-audiences
+
+# Audiences and lead forms
+
+- **Authentication:** API key, `Authorization: Apikey your-api-key-here`
+- **Base URL:** `https://api.upload-post.com/api/uploadposts/ads/x`
+- **Ad account:** `X-Ads-Account-Id` header (see [Choosing the ad account](./x-ads.md#choosing-the-ad-account))
+
+## Custom audiences
+
+A custom audience is a list of your own customers. You create it empty, add users to it, and then use it in the [targeting](./x-ads-campaigns.md#targeting) of a line item.
+
+### 1. Create the audience
+
+```
+POST /audiences
+```
+
+`name` is required. `description` and `idempotency_key` are optional.
+
+```bash
+curl -X POST https://api.upload-post.com/api/uploadposts/ads/x/audiences \
+  -H 'Authorization: Apikey your-api-key-here' \
+  -H 'Content-Type: application/json' \
+  -d '{"name": "Newsletter readers", "description": "Signed up in 2026"}'
+```
+
+```json
+{
+  "success": true,
+  "audience_id": "2k9fz",
+  "audience": {"id": "2k9fz", "name": "Newsletter readers", "targetable": false, "audience_size": null, "...": "..."}
+}
+```
+
+### 2. Add or remove users
+
+```
+POST /audiences/{audience_id}/users
+```
+
+| Name | Type | Required | Description |
+| :--- | :--- | :--- | :--- |
+| `users` | Array | Yes | Up to 2500 users per request (and 5 MB). Each one is an object with at least one identifier. |
+| `operation` | String | No | `add` (default) or `remove` |
+| `effective_at`, `expires_at` | String | No | ISO 8601 with its offset, like `2027-01-01T00:00:00Z` |
+| `idempotency_key` | String | No | See [Idempotency](./x-ads-errors.md#idempotency) |
+
+Identifiers of a user. Each takes one value or a list of them:
+
+| Identifier | Format |
+| :--- | :--- |
+| `email` | `ana@example.com` |
+| `phone_number` | International format: `+34600000000` |
+| `handle` | The X username, with or without `@` |
+| `x_user_id` | The numeric id of the X user |
+| `device_id` | The id of the device |
+| `partner_user_id` | Your own id for that person. Sent as it is |
+
+```bash
+curl -X POST https://api.upload-post.com/api/uploadposts/ads/x/audiences/2k9fz/users \
+  -H 'Authorization: Apikey your-api-key-here' \
+  -H 'Content-Type: application/json' \
+  -d '{
+    "operation": "add",
+    "users": [
+      {"email": "ana@example.com", "phone_number": "+34600000000"},
+      {"email": ["leo@example.com", "leo.work@example.com"]},
+      {"handle": "@example_user"}
+    ]
+  }'
+```
+
+```json
+{"success": true, "audience_id": "2k9fz", "operation": "add", "success_count": 3, "total_count": 3}
+```
+
+**Privacy.** Upload-Post normalizes and hashes (SHA-256) every identifier except `partner_user_id` before sending it to X, and never stores them. Values you already hashed with SHA-256 are sent as they are.
+
+If X does not take the whole list, the call answers `502` with `success_count` and `total_count` in `details`. Sending the same list again is safe.
+
+### 3. Check it and target it
+
+```
+GET /audiences
+GET /audiences/{audience_id}
+```
+
+The audience can be used once X marks it `targetable: true`. Then add it to a line item:
+
+```bash
+curl -X POST https://api.upload-post.com/api/uploadposts/ads/x/targeting \
+  -H 'Authorization: Apikey your-api-key-here' \
+  -H 'Content-Type: application/json' \
+  -d '{"line_item_id": "m4p9z", "targeting_type": "CUSTOM_AUDIENCE", "targeting_value": "2k9fz"}'
+```
+
+The list takes `ids`, `name`, `permission_scope` (`OWNER` or `SHARED`), `sort_by`, `with_deleted`, `page_size` and `page_token`, as in [List](./x-ads-campaigns.md#list).
+
+### Delete an audience
+
+```
+DELETE /audiences/{audience_id}
+```
+
+Needs `confirm: true`. X cannot undo it.
+
+## Lead forms
+
+```
+GET /lead-forms
+GET /lead-forms/{lead_form_id}
+```
+
+The lead generation forms of the ad account, read only. These calls return the forms, not the answers people send. The list takes `with_deleted`, `page_size` (1 to 200, default 100) and `page_token`.
+
+```bash
+curl https://api.upload-post.com/api/uploadposts/ads/x/lead-forms \
+  -H 'Authorization: Apikey your-api-key-here'
+```
+
+```json
+{
+  "success": true,
+  "lead_forms": [
+    {"id": "7c1e4f20-1a2b-4c3d-8e9f-001122334455", "name": "Newsletter form", "...": "..."}
+  ],
+  "count": 1,
+  "next_page_token": null
+}
+```
+
+
+---
+# X Ads: campaigns, line items and targeting
+URL: https://docs.upload-post.com/api/x-ads-campaigns
+
+# Campaigns, line items and targeting
+
+These routes take and return **X's own fields** (same names as X's Ads API reference). `status` is a shorter name for X's `entity_status`.
+
+- **Authentication:** API key, `Authorization: Apikey your-api-key-here`
+- **Base URL:** `https://api.upload-post.com/api/uploadposts/ads/x`
+- **Ad account:** `X-Ads-Account-Id` header (see [Choosing the ad account](./x-ads.md#choosing-the-ad-account))
+- **Money:** micros of the ad account's currency (`5500000` is 5.50)
+- **Dates:** ISO 8601 with its offset, like `2027-01-01T00:00:00Z`
+
+:::warning Created paused
+Campaigns, line items and boosts are created `PAUSED` unless you send another `status`. Nothing spends until you [resume](#pause-and-resume) them.
+:::
+
+## Boost a post
+
+```
+POST /boost
+```
+
+The shortest way to advertise: one call creates the campaign, the line item, its targeting and the promoted post from a post that is already on X.
+
+```bash
+curl -X POST https://api.upload-post.com/api/uploadposts/ads/x/boost \
+  -H 'Authorization: Apikey your-api-key-here' \
+  -H 'Content-Type: application/json' \
+  -d '{
+    "post_id": "1990000000000000001",
+    "name": "Launch post",
+    "daily_budget_amount_local_micro": 10000000,
+    "total_budget_amount_local_micro": 50000000,
+    "end_time": "2027-01-08T00:00:00Z",
+    "targeting": [
+      {"targeting_type": "LOCATION", "targeting_value": "0123456789abcdef"},
+      {"targeting_type": "LANGUAGE", "targeting_value": "en"}
+    ]
+  }'
+```
+
+| Field | Required | Description |
+| :--- | :--- | :--- |
+| `post_id` or `post_ids` | Yes | Id of the post on X, as a string. Up to 50 in `post_ids` |
+| `daily_budget_amount_local_micro` | Yes | Daily budget |
+| `end_time` | Yes | When it stops |
+| `start_time` | No | Default: now |
+| `total_budget_amount_local_micro` | No | Cap for the whole boost |
+| `objective` | No | `ENGAGEMENTS` (default), `REACH`, `VIDEO_VIEWS`, `WEBSITE_CLICKS` (the post needs a [website card](#website-cards) or a link in its text) or `FOLLOWERS` |
+| `targeting` | No | Up to 500 [targeting criteria](#targeting). **Without it X serves the ad worldwide** |
+| `bid_amount_local_micro` | No | Your bid. Without it the bid is automatic |
+| `name` | No | Name of the campaign and the line item |
+| `funding_instrument_id` | No | Who pays. Needed only when the ad account has several usable payment methods |
+| `status` | No | `PAUSED` (default) or `ACTIVE` |
+| `idempotency_key` | No | See [Idempotency](./x-ads-errors.md#idempotency) |
+
+It also takes `placements`, `bid_strategy`, `goal`, `pay_by`, `audience_expansion`, `frequency_cap`, `duration_in_days` and `advertiser_domain`, as in [Create a line item](#create-a-line-item).
+
+```json
+{
+  "success": true,
+  "campaign_id": "hx7k2",
+  "line_item_id": "m4p9z",
+  "targeting_ids": ["ta81c", "ta81d"],
+  "promoted_post_ids": ["9d2rw"],
+  "post_ids": ["1990000000000000001"],
+  "status": "PAUSED",
+  "objective": "ENGAGEMENTS"
+}
+```
+
+To start it, resume the line item and the campaign. With `"status": "ACTIVE"` both are turned on at the very end, after everything else was created.
+
+If it stops half way, the error lists what was already created in `details.created`. Those objects stay on X: finish the job with the calls below, or delete the campaign. If the `code` is `write_outcome_unknown`, look at X Ads Manager first.
+
+## Create a campaign
+
+```
+POST /campaigns
+```
+
+| Field | Required | Description |
+| :--- | :--- | :--- |
+| `name` | Yes | Up to 255 characters |
+| `total_budget_amount_local_micro` | No | Optional cap for the whole campaign |
+| `funding_instrument_id` | No | Who pays. Needed only when the ad account has several usable [payment methods](./x-ads-connect.md#3-check-the-account) |
+| `purchase_order_number` | No | Up to 50 characters |
+| `status` | No | `PAUSED` (default), `ACTIVE` or `DRAFT` |
+| `idempotency_key` | No | See [Idempotency](./x-ads-errors.md#idempotency) |
+
+:::note No daily budget here
+X takes the daily budget on each line item. Sending `daily_budget_amount_local_micro` on a new campaign answers `400` `invalid_field`.
+:::
+
+```bash
+curl -X POST https://api.upload-post.com/api/uploadposts/ads/x/campaigns \
+  -H 'Authorization: Apikey your-api-key-here' \
+  -H 'Content-Type: application/json' \
+  -d '{"name": "Spring sale", "total_budget_amount_local_micro": 100000000}'
+```
+
+```json
+{
+  "success": true,
+  "campaign_id": "hx7k2",
+  "status": "PAUSED",
+  "campaign": {"id": "hx7k2", "name": "Spring sale", "entity_status": "PAUSED", "total_budget_amount_local_micro": 100000000, "...": "..."}
+}
+```
+
+## Create a line item
+
+```
+POST /line-items
+```
+
+The line item is X's ad group: objective, budget, dates, bid and placements.
+
+```bash
+curl -X POST https://api.upload-post.com/api/uploadposts/ads/x/line-items \
+  -H 'Authorization: Apikey your-api-key-here' \
+  -H 'Content-Type: application/json' \
+  -d '{
+    "campaign_id": "hx7k2",
+    "name": "Spring sale, week 1",
+    "objective": "ENGAGEMENTS",
+    "product_type": "PROMOTED_TWEETS",
+    "placements": ["ALL_ON_TWITTER"],
+    "bid_strategy": "AUTO",
+    "daily_budget_amount_local_micro": 10000000,
+    "start_time": "2027-01-01T00:00:00Z",
+    "end_time": "2027-01-08T00:00:00Z"
+  }'
+```
+
+| Field | Required | Description |
+| :--- | :--- | :--- |
+| `campaign_id` | Yes | Campaign it belongs to |
+| `objective` | Yes | `ENGAGEMENTS`, `REACH`, `VIDEO_VIEWS`, `WEBSITE_CLICKS`, `FOLLOWERS`, `APP_INSTALLS`, `APP_ENGAGEMENTS` or `PREROLL_VIEWS` |
+| `product_type` | Yes | `PROMOTED_TWEETS` (posts), `PROMOTED_ACCOUNT` or `MEDIA` |
+| `placements` | Yes | List: `ALL_ON_TWITTER`, `TWITTER_TIMELINE`, `TWITTER_SEARCH`, `TWITTER_PROFILE`, `TWITTER_REPLIES`, `PUBLISHER_NETWORK`, `TAP_BANNER`, `TAP_FULL`, `TAP_FULL_LANDSCAPE`, `TAP_NATIVE`, `TAP_MRECT` |
+| `start_time`, `end_time` | Yes | `start_time` must be before `end_time` |
+| `daily_budget_amount_local_micro` | Yes | Daily budget. There is no default |
+| `total_budget_amount_local_micro` | No | Optional cap. It cannot be lower than the daily budget |
+| `bid_strategy` | No | `AUTO`, `MAX` or `TARGET`. `MAX` and `TARGET` need `bid_amount_local_micro`. Default: `AUTO` without a bid amount; with one, `TARGET` for `FOLLOWERS` and `MAX` for the rest |
+| `bid_amount_local_micro` | No | Your bid |
+| `goal` | No | `ENGAGEMENT`, `LINK_CLICKS`, `SITE_VISITS`, `WEBSITE_CONVERSIONS`, `MAX_REACH`, `REACH_WITH_ENGAGEMENT`, `VIDEO_VIEW`, `VIEW_6S`, `VIEW_15S`, `VIEW_3S_100PCT`, `PREROLL`, `PREROLL_STARTS`, `FOLLOWERS`, `APP_CLICKS`, `APP_INSTALLS`, `APP_PURCHASES` |
+| `pay_by` | No | `IMPRESSION`, `LINK_CLICK` or `APP_CLICK` |
+| `audience_expansion` | No | `DEFINED`, `EXPANDED` or `BROAD` |
+| `frequency_cap`, `duration_in_days` | No | A whole number, and `1`, `7` or `30` days |
+| `name` | No | Up to 255 characters |
+| `status` | No | `PAUSED` (default), `ACTIVE` or `DRAFT` |
+| `idempotency_key` | No | See [Idempotency](./x-ads-errors.md#idempotency) |
+
+**X's rules by objective:**
+
+- All the line items of a campaign share the same `objective`.
+- `FOLLOWERS` needs `product_type` `PROMOTED_ACCOUNT` and does not take the `MAX` bid.
+- `TARGET` works with `REACH`, `WEBSITE_CLICKS`, `FOLLOWERS` and the app objectives.
+- The post has to suit the objective. For `VIDEO_VIEWS` it needs a video. For `WEBSITE_CLICKS` it needs a [website card](#website-cards) or a link in its text, not both.
+- **The button of a video (`video_cta`) does not count as the link** for `WEBSITE_CLICKS`. X refuses that post with "not appropriate for objective WEBSITE_CLICKS".
+
+Also accepted: `advertiser_domain`, `advertiser_user_id`, `android_app_store_identifier`, `ios_app_store_identifier`, `categories`, `primary_web_event_tag` and `standard_delivery`.
+
+The answer carries `line_item_id`, `status` and the whole `line_item`.
+
+:::warning Add targeting before you turn it on
+Without targeting criteria, X serves the line item **worldwide**.
+:::
+
+## Targeting
+
+```
+POST   /targeting
+GET    /targeting?line_item_id={line_item_id}
+DELETE /targeting/{targeting_id}
+```
+
+Send one criterion (`line_item_id`, `targeting_type`, `targeting_value`), or up to 500 in `criteria`. Either all of them are added or none.
+
+```bash
+curl -X POST https://api.upload-post.com/api/uploadposts/ads/x/targeting \
+  -H 'Authorization: Apikey your-api-key-here' \
+  -H 'Content-Type: application/json' \
+  -d '{
+    "line_item_id": "m4p9z",
+    "criteria": [
+      {"targeting_type": "LOCATION", "targeting_value": "0123456789abcdef"},
+      {"targeting_type": "LANGUAGE", "targeting_value": "en"},
+      {"targeting_type": "BROAD_KEYWORD", "targeting_value": "running shoes"},
+      {"targeting_type": "UNORDERED_KEYWORD", "targeting_value": "casino", "operator_type": "NE"}
+    ]
+  }'
+```
+
+- `operator_type` is optional: `EQ` (default) includes, `NE` excludes. `GTE` and `LT` are also accepted.
+- X only excludes some types. `LOCATION`, `PHRASE_KEYWORD` and `UNORDERED_KEYWORD` can be excluded; `BROAD_KEYWORD`, `LANGUAGE`, `INTEREST` and `PLATFORM` cannot.
+- `EXACT_KEYWORD` is not accepted on line items with product `PROMOTED_TWEETS`. `GENDER` takes `MALE` or `FEMALE`.
+- The answer carries `targeting` (with the `id` of each criterion) and `count`.
+- Deleting one needs `confirm: true`. A line item left without criteria is served worldwide.
+
+**Types:** `LOCATION`, `LANGUAGE`, `AGE`, `GENDER`, `INTEREST`, `CONVERSATION`, `EVENT`, `BROAD_KEYWORD`, `EXACT_KEYWORD`, `PHRASE_KEYWORD`, `UNORDERED_KEYWORD`, `FOLLOWERS_OF_USER`, `SIMILAR_TO_FOLLOWERS_OF_USER`, `CUSTOM_AUDIENCE`, `CUSTOM_AUDIENCE_EXPANDED`, `CAMPAIGN_ENGAGEMENT`, `CAMPAIGN_ENGAGEMENT_LOOKALIKE`, `USER_ENGAGEMENT`, `USER_ENGAGEMENT_LOOKALIKE`, `ENGAGEMENT_TYPE`, `PLATFORM`, `PLATFORM_VERSION`, `DEVICE`, `WIFI_ONLY`, `NETWORK_OPERATOR`, `NETWORK_ACTIVATION_DURATION`, `APP_LIST`, `APP_STORE_CATEGORY`, `APP_STORE_CATEGORY_LOOKALIKE`. TV targeting is not available.
+
+### Search targeting values
+
+```
+GET /targeting/options/{kind}
+```
+
+Gives you the `targeting_value` to send. Answers are cached for a day.
+
+| `kind` | Parameters |
+| :--- | :--- |
+| `locations` | `q`, `country_code` (two letters), `location_type` (`COUNTRIES`, `REGIONS`, `METROS`, `CITIES`, `POSTAL_CODES`) |
+| `interests`, `languages`, `devices` | `q` |
+| `platforms` | `q`, `lang` (language of the names) |
+| `events` | `event_types` (**required**: `CONFERENCE`, `HOLIDAY`, `MUSIC_AND_ENTERTAINMENT`, `OTHER`, `POLITICS`, `RECURRING`, `SPORTS`), `country_codes`, `start_time`, `end_time` |
+| `conversations` | `conversation_type` |
+
+All of them take `page_size`. All but `devices` and `platforms` also take `page_token`.
+
+Search in English. For a country, add `location_type=COUNTRIES`: without it, X may answer only with cities and regions.
+
+```bash
+curl -G https://api.upload-post.com/api/uploadposts/ads/x/targeting/options/locations \
+  -H 'Authorization: Apikey your-api-key-here' \
+  --data-urlencode 'q=Madrid' \
+  --data-urlencode 'location_type=CITIES'
+```
+
+```json
+{
+  "success": true,
+  "kind": "locations",
+  "options": [
+    {"name": "Madrid, Spain", "country_code": "ES", "location_type": "CITIES", "targeting_type": "LOCATION", "targeting_value": "0123456789abcdef"}
+  ],
+  "count": 1,
+  "next_page_token": null
+}
+```
+
+## Promoted posts
+
+```
+POST   /promoted-posts
+GET    /promoted-posts
+DELETE /promoted-posts/{promoted_post_id}
+```
+
+Attach one post (`post_id`) or up to 50 (`post_ids`) to a line item:
+
+```bash
+curl -X POST https://api.upload-post.com/api/uploadposts/ads/x/promoted-posts \
+  -H 'Authorization: Apikey your-api-key-here' \
+  -H 'Content-Type: application/json' \
+  -d '{"line_item_id": "m4p9z", "post_id": "1990000000000000001"}'
+```
+
+X creates promoted posts active and cannot pause them. Whether they are shown depends on the line item and its campaign. To stop promoting one post, delete it with its **promoted post id** (not the post id) and `confirm: true`. The post itself stays on X.
+
+If X refuses one of the posts of a call, none of them is promoted.
+
+### Find a post to promote
+
+```
+GET /posts
+```
+
+| Name | Description |
+| :--- | :--- |
+| `type` | `all` (default), `organic` or `promoted_only` (never shown on the profile) |
+| `ids` | Only these post ids, comma-separated (up to 200) |
+| `x_user_id` | Posts of this X user. Default: the ad account's own |
+| `name` | Text the ad name contains |
+| `include_mentions_and_replies` | `true` to include them |
+| `page_size`, `page_token` | Paging, as in [List](#list) |
+
+Post ids are strings: keep them as strings in your code.
+
+### Create a post only for ads
+
+```
+POST /posts
+```
+
+Creates a post that never shows on the profile or in the followers' timeline. With `"promoted_only": false` it is a normal public post.
+
+```bash
+curl -X POST https://api.upload-post.com/api/uploadposts/ads/x/posts \
+  -H 'Authorization: Apikey your-api-key-here' \
+  -H 'Content-Type: application/json' \
+  -d '{"text": "Spring sale: 20% off until Sunday. https://example.com/sale"}'
+```
+
+`text` or `media_keys` (keys of the ad account's media library) is required. Optional: `promoted_only` (default `true`), `as_user_id` (the X user who writes it; needed when the ad account has several, see `GET /promotable-users`), `name` (up to 80 characters), `card_uri` (a [website card](#website-cards)), `made_with_ai`, `conversation_settings` (`EVERYONE`, `FOLLOWING`, `MENTIONED_USERS`), `video_title`, `video_description`, `video_cta`, `video_cta_value` and `idempotency_key`.
+
+The answer carries `post_id`, ready to [promote](#promoted-posts).
+
+**X's AI label.** `"made_with_ai": true` tells X that the post has media made with AI. A post with the label:
+
+- Is written by the X user who connected the ad account, and by no other. The ad account must be able to promote that user's posts (`GET /promotable-users`).
+- Takes its video or image in `media_keys`. X does not put its label on a post with a website card: it answers `The card URI provided is invalid.` and nothing is published. For a card, [say it in the text](#website-cards) instead.
+- Answers with its author in `as_user_id` and `username`. When the ad account has several X users, send that `as_user_id` to confirm it.
+- Can be refused by X. Nothing is published then. Only when `details.label_refused` is `true` is it the label that X refused, and you can send the same post without it. For any other reason, read `message`.
+- Uses the [daily X allowance](../guides/x-usage-limits.md) of your plan, like any post you publish. When it is used up, the call answers `429` `x_daily_budget_reached` and nothing is sent. A link in the text uses more of it, unless your [X Links add-on](../guides/x-links-addon.md) has link posts left. A website card does not.
+
+## Website cards
+
+```
+POST   /media
+GET    /media/{media_key}
+POST   /cards
+GET    /cards
+GET    /cards/{card_id}
+DELETE /cards/{card_id}
+```
+
+A website card is a video or an image with a title, and it opens your website when people tap it. It gives a post the link that `WEBSITE_CLICKS` asks for, without an address in the text.
+
+These are all the steps, from the address of a video to an ad. The first three publish nothing and spend nothing.
+
+### 1. Send the video to X
+
+```bash
+curl -X POST https://api.upload-post.com/api/uploadposts/ads/x/media \
+  -H 'Authorization: Apikey your-api-key-here' \
+  -H 'Content-Type: application/json' \
+  -d '{"media_url": "https://example.com/spring-sale.mp4", "name": "Spring sale video"}'
+```
+
+| Field | Required | Description |
+| :--- | :--- | :--- |
+| `media_url` | Yes | Public address of the file itself: an `mp4` or `mov` video of up to 200 MB, or a `jpg`, `png` or `webp` image of up to 5 MB. Upload-Post downloads it and sends it to X as it is |
+| `name` | No | Name of the file in the ad account's media library. Up to 100 characters |
+| `idempotency_key` | No | See [Idempotency](./x-ads-errors.md#idempotency) |
+
+```json
+{
+  "success": true,
+  "media_key": "13_2135000000000000001",
+  "media_type": "VIDEO",
+  "status": "processing",
+  "check_after_seconds": 15
+}
+```
+
+The call answers once X has the whole file, in up to 85 seconds, so give your request time. If you stop waiting, repeat it with the same `idempotency_key` and `media_url`: you get the `media_key` of the file that is already there.
+
+X keeps the file for 24 hours unless a card uses it. After that, send it again.
+
+### 2. Wait until it is ready
+
+X takes a moment to prepare a video. Ask for it with its `media_key`. The call knows the files you sent with that ad account in the last 30 days:
+
+```bash
+curl https://api.upload-post.com/api/uploadposts/ads/x/media/13_2135000000000000001 \
+  -H 'Authorization: Apikey your-api-key-here'
+```
+
+```json
+{"success": true, "media_key": "13_2135000000000000001", "status": "ready"}
+```
+
+| `status` | What to do |
+| :--- | :--- |
+| `processing` | Ask again after `check_after_seconds` |
+| `ready` | Make the card |
+| `failed` | X could not use the file, or no longer has it. `error` carries the reason when X gives one. Send it again, or another one |
+
+### 3. Make the card
+
+```bash
+curl -X POST https://api.upload-post.com/api/uploadposts/ads/x/cards \
+  -H 'Authorization: Apikey your-api-key-here' \
+  -H 'Content-Type: application/json' \
+  -d '{
+    "media_key": "13_2135000000000000001",
+    "title": "Spring sale: 20% off",
+    "url": "https://example.com/sale",
+    "name": "Spring sale, card 1"
+  }'
+```
+
+| Field | Required | Description |
+| :--- | :--- | :--- |
+| `media_key` | Yes | From step 1, once it is `ready`. A file that is already in the ad account's media library works too |
+| `title` | Yes | The text people read on the card. Up to 70 characters |
+| `url` | Yes | The page the card opens: `https`, on a public site |
+| `name` | No | Its name in the ad account, to find it later. Up to 80 characters. Default: the title |
+| `idempotency_key` | No | See [Idempotency](./x-ads-errors.md#idempotency) |
+
+```json
+{
+  "success": true,
+  "card_uri": "card://2135000000000000002",
+  "card_id": "2135000000000000003",
+  "card": {"id": "2135000000000000003", "name": "Spring sale, card 1", "card_type": "VIDEO_WEBSITE", "card_uri": "card://2135000000000000002", "...": "..."}
+}
+```
+
+The post takes `card_uri`. To read or delete the card, use `card_id`: it can be another number than the one in `card_uri`. A card cannot be edited: make another one.
+
+:::info Shapes X documents for a website card
+- **Video:** 16:9 or 1:1.
+- **Image:** 1:1 or 1.91:1, at least 800 pixels wide and up to 3 MB.
+
+Whether a card with another shape is accepted is up to X. When it refuses one, the call answers with X's message and no card is made.
+:::
+
+### 4. Create the post with the card
+
+```bash
+curl -X POST https://api.upload-post.com/api/uploadposts/ads/x/posts \
+  -H 'Authorization: Apikey your-api-key-here' \
+  -H 'Content-Type: application/json' \
+  -d '{
+    "text": "Spring sale: 20% off until Sunday.",
+    "card_uri": "card://2135000000000000002"
+  }'
+```
+
+```json
+{
+  "success": true,
+  "post_id": "1990000000000000001",
+  "promoted_only": true,
+  "post": {"id": "1990000000000000001", "text": "Spring sale: 20% off until Sunday.", "...": "..."}
+}
+```
+
+The post needs a `text`. Leave links out of it: the card already carries one, and X does not take both. If the media was made with AI, say so in the text, for example "Video made with AI.": X does not take its [`made_with_ai` label](#create-a-post-only-for-ads) on a post with a card. The other fields are the ones of [a post only for ads](#create-a-post-only-for-ads).
+
+### 5. Promote it
+
+Create a campaign and, in it, a line item whose `objective` is `WEBSITE_CLICKS`. Both start paused:
+
+```bash
+curl -X POST https://api.upload-post.com/api/uploadposts/ads/x/line-items \
+  -H 'Authorization: Apikey your-api-key-here' \
+  -H 'Content-Type: application/json' \
+  -d '{
+    "campaign_id": "hx7k2",
+    "name": "Spring sale, website",
+    "objective": "WEBSITE_CLICKS",
+    "product_type": "PROMOTED_TWEETS",
+    "placements": ["ALL_ON_TWITTER"],
+    "daily_budget_amount_local_micro": 5000000,
+    "start_time": "2027-04-01T00:00:00Z",
+    "end_time": "2027-04-08T00:00:00Z"
+  }'
+```
+
+Then add the post to it:
+
+```bash
+curl -X POST https://api.upload-post.com/api/uploadposts/ads/x/promoted-posts \
+  -H 'Authorization: Apikey your-api-key-here' \
+  -H 'Content-Type: application/json' \
+  -d '{"line_item_id": "m4p9z", "post_id": "1990000000000000001"}'
+```
+
+```json
+{
+  "success": true,
+  "line_item_id": "m4p9z",
+  "promoted_posts": [
+    {"id": "9d2rw", "line_item_id": "m4p9z", "tweet_id": "1990000000000000001", "entity_status": "ACTIVE", "approval_status": "ACCEPTED", "...": "..."}
+  ],
+  "count": 1
+}
+```
+
+Or give the `post_id` to [Boost](#boost-a-post) with `"objective": "WEBSITE_CLICKS"`: it creates the campaign and the line item too.
+
+### When a step is refused
+
+| Step | HTTP | `code` | What to do |
+| :--- | :--- | :--- | :--- |
+| 1 | 400 | `media_unreachable` | The address gave no file, or it is not public. Send the direct link to the file |
+| 1 | 400 | `media_type` | The file is not an `mp4`, `mov`, `jpg`, `png` or `webp` |
+| 1 | 400 | `media_too_large` | The file is over the limit in `details.max_mb`. Send a smaller one |
+| 1 | 429 | `x_ads_rate_limited` | Too many uploads at once, or the files your account may send in a day. Wait `details.retry_after` seconds when it is there |
+| 1 | 502, 504 | `x_ads_error` | X did not get the whole file, or it took too long. Nothing was published: send it again, or a smaller one |
+| 3 | 409 | `media_not_ready` | X is still preparing the video and no card was made. Send it again after `details.check_after_seconds` |
+| 4 | 400 | `x_ads_error` | X refused the post and nothing was published. Read `message`. `The card URI provided is invalid.` with `made_with_ai` means that X does not put its label on a post with a card: leave `made_with_ai` out and say it in the text |
+| 4 | 429 | `x_daily_budget_reached` | With `made_with_ai`, the daily X allowance of your plan is used up until 00:00 UTC. Nothing was sent |
+| 4 | 429 | `x_daily_write_limit` | With `made_with_ai`, that X account has made its posts, replies and edits of the day. Nothing was sent |
+| 5 | 400 | `x_ads_error` | "not appropriate for objective WEBSITE_CLICKS": the post has no website card and no link in its text, or it has both |
+| Any | 502 | `write_outcome_unknown` | It may have been done. Look before you send it again: `GET /cards?name=...` for a card, `GET /posts?type=promoted_only` for a post (by its text or `card_uri`; with `made_with_ai`, `details.x_user_id` says whose posts) |
+
+Every code is in [Rules and errors](./x-ads-errors.md#codes).
+
+### List or delete cards
+
+`GET /cards` lists the cards of the ad account in `cards`, and `GET /cards/{card_id}` returns one in `card`. The list takes `ids`, `name` (how the name starts), `sort_by`, `with_deleted`, `page_size` (1 to 200, default 100) and `page_token`, as in [List](#list).
+
+```bash
+curl -G https://api.upload-post.com/api/uploadposts/ads/x/cards \
+  -H 'Authorization: Apikey your-api-key-here' \
+  --data-urlencode 'name=Spring sale'
+```
+
+```json
+{
+  "success": true,
+  "cards": [
+    {"id": "2135000000000000003", "name": "Spring sale, card 1", "card_type": "VIDEO_WEBSITE", "card_uri": "card://2135000000000000002", "deleted": false, "...": "..."}
+  ],
+  "count": 1,
+  "next_page_token": null
+}
+```
+
+`DELETE /cards/{card_id}` needs `confirm: true`, in the body or as `?confirm=true`. X cannot undo it.
+
+## List
+
+```
+GET /campaigns
+GET /campaigns/{campaign_id}
+GET /line-items
+GET /line-items/{line_item_id}
+```
+
+| Name | Description |
+| :--- | :--- |
+| `ids` | Only these ids, comma-separated (up to 200) |
+| `campaign_id` | Line items of these campaigns, comma-separated |
+| `funding_instrument_id` | Only the ones paid with these payment methods |
+| `name` | Text the name contains |
+| `sort_by` | Field and direction, like `created_at-desc` |
+| `with_deleted`, `with_draft` | `true` to include them |
+| `page_size` | 1 to 1000 (default 100) |
+| `page_token` | Next page: the `next_page_token` of the previous answer |
+
+```bash
+curl -G https://api.upload-post.com/api/uploadposts/ads/x/line-items \
+  -H 'Authorization: Apikey your-api-key-here' \
+  --data-urlencode 'campaign_id=hx7k2'
+```
+
+```json
+{
+  "success": true,
+  "line_items": [
+    {"id": "m4p9z", "campaign_id": "hx7k2", "name": "Spring sale, week 1", "objective": "ENGAGEMENTS", "entity_status": "PAUSED", "daily_budget_amount_local_micro": 10000000, "...": "..."}
+  ],
+  "count": 1,
+  "next_page_token": null
+}
+```
+
+`GET /promoted-posts` and `GET /targeting` (`line_item_id` is required there) take `line_item_id`, `ids`, `sort_by`, `with_deleted`, `page_size` and `page_token`. Lists are never cached.
+
+## Edit
+
+```
+PATCH /campaigns/{campaign_id}
+PATCH /line-items/{line_item_id}
+```
+
+Send only the fields to change. `null` empties an optional one, such as the total budget. `status` takes `ACTIVE` or `PAUSED`.
+
+- **Campaign:** `name`, `total_budget_amount_local_micro`, `purchase_order_number`, `status`.
+- **Line item:** every field of [Create a line item](#create-a-line-item) except `campaign_id`, `objective`, `placements`, `product_type`, `primary_web_event_tag` and `standard_delivery`. The daily budget cannot be emptied.
+
+```bash
+curl -X PATCH https://api.upload-post.com/api/uploadposts/ads/x/line-items/m4p9z \
+  -H 'Authorization: Apikey your-api-key-here' \
+  -H 'Content-Type: application/json' \
+  -d '{"daily_budget_amount_local_micro": 15000000}'
+```
+
+The answer lists the changed fields in `updated`.
+
+## Pause and resume
+
+```
+POST /campaigns/{campaign_id}/pause     | /resume
+POST /line-items/{line_item_id}/pause   | /resume
+```
+
+- `pause` sets `PAUSED`.
+- `resume` sets `ACTIVE`. **Delivery and spend start** once the campaign and the line item are both active.
+
+```bash
+curl -X POST https://api.upload-post.com/api/uploadposts/ads/x/campaigns/hx7k2/resume \
+  -H 'Authorization: Apikey your-api-key-here'
+```
+
+## Delete
+
+```
+DELETE /campaigns/{campaign_id}
+DELETE /line-items/{line_item_id}
+```
+
+Needs `confirm: true` in the body, or `?confirm=true`. X cannot undo it.
+
+```bash
+curl -X DELETE 'https://api.upload-post.com/api/uploadposts/ads/x/campaigns/hx7k2?confirm=true' \
+  -H 'Authorization: Apikey your-api-key-here'
+```
+
+```json
+{"success": true, "campaign_id": "hx7k2", "deleted": true}
+```
+
+
+---
+# X Ads: connect an ad account
+URL: https://docs.upload-post.com/api/x-ads-connect
+
+# Connect an X ad account
+
+You connect each X ad account once. The X user who has access to it signs in and approves the ads permissions. From then on every X Ads call can use it.
+
+- **Authentication:** API key, `Authorization: Apikey your-api-key-here`
+- **Base URL:** `https://api.upload-post.com/api/uploadposts/ads/x`
+
+## Your publishing connection
+
+Ads and publishing share one X authorization per X user. The sign-in asks for the publishing permissions plus `ads.read` and `ads.write`, and it also renews the permission to publish as that X user:
+
+- **Same Upload-Post account:** profiles that publish as that X user keep publishing. There is nothing to do.
+- **Another Upload-Post account:** if the same X user is also connected there, that connection stops working. Reconnect X in that account. The answer that finishes the connection (the one the Upload-Post dashboard receives) says so with `disconnected_elsewhere: true`.
+
+## 1. Get the authorization link
+
+```
+POST /api/uploadposts/ads/x/connect
+```
+
+| Name | Type | Required | Description |
+| :--- | :--- | :--- | :--- |
+| `profile_username` | String | No | Link the ad account to this profile when it connects. |
+| `redirect_url` | String | No | Where the Upload-Post dashboard sends the user back after connecting (`http`/`https`, up to 2000 characters). It gets `grant_id`, `ad_accounts_count` and, when the only ad account was connected right away, `account_id`. It also gets `disconnected_elsewhere=true` when that X user was publishing from another Upload-Post account ([what happens](#your-publishing-connection)). Parameters of yours with those names are replaced. |
+
+```bash
+curl -X POST https://api.upload-post.com/api/uploadposts/ads/x/connect \
+  -H 'Authorization: Apikey your-api-key-here' \
+  -H 'Content-Type: application/json' \
+  -d '{"profile_username": "my-profile", "redirect_url": "https://example.com/ads/done"}'
+```
+
+```json
+{
+  "success": true,
+  "authorize_url": "https://x.com/i/oauth2/authorize?response_type=code&client_id=...&state=...",
+  "expires_in": 3600,
+  "scopes": ["tweet.read", "tweet.write", "users.read", "...", "ads.read", "ads.write", "offline.access"]
+}
+```
+
+Open `authorize_url` in a browser within the hour, sign in as the X user who has access to the ad account and approve every permission. X then sends the browser to the Upload-Post dashboard, which finishes the connection.
+
+- If the X user reaches **one** ad account, it is connected right away.
+- If they reach **several**, pick the one to connect. With `redirect_url`, the user comes back to your site: read `grant_id` from the URL and [connect the account you want](#connect-another-account-of-the-same-sign-in) by API.
+
+## 2. List the connected accounts
+
+```
+GET /api/uploadposts/ads/x/accounts
+```
+
+Reads Upload-Post only (no X call). No token is ever returned.
+
+```json
+{
+  "success": true,
+  "count": 1,
+  "accounts": [
+    {
+      "account_id": "18ce54abc1d",
+      "name": "Acme Ads",
+      "currency": "EUR",
+      "timezone": "Europe/Madrid",
+      "status": "ACCEPTED",
+      "default": true,
+      "reauth_required": false,
+      "connected_at": "2026-12-01T10:00:00+00:00",
+      "updated_at": "2026-12-01T10:00:00+00:00",
+      "profiles": ["my-profile"]
+    }
+  ]
+}
+```
+
+`reauth_required: true` means X no longer accepts the authorization. [Connect](#1-get-the-authorization-link) again with the same X user: every ad account they had connected is renewed at once.
+
+## 3. Check the account
+
+| Call | What it returns |
+| :--- | :--- |
+| `GET /account` | The ad account as X describes it: name, time zone, approval status and currency |
+| `GET /account/access` | What the connected X user may do: `permissions` (their roles, such as `ACCOUNT_ADMIN`, `AD_MANAGER` or `ANALYST`) and `scopes` |
+| `GET /funding-instruments` | The payment methods. Ads need one with `able_to_fund: true` |
+| `GET /promotable-users` | The X users whose posts this ad account may promote |
+
+The last two are lists: they take `ids`, `sort_by`, `with_deleted`, `page_size` and `page_token`, as in [List](./x-ads-campaigns.md#list).
+
+```bash
+curl https://api.upload-post.com/api/uploadposts/ads/x/funding-instruments \
+  -H 'Authorization: Apikey your-api-key-here'
+```
+
+```json
+{
+  "success": true,
+  "funding_instruments": [
+    {"id": "lk4x7", "type": "CREDIT_CARD", "description": "Visa ending in 0000", "currency": "EUR", "able_to_fund": true, "...": "..."}
+  ],
+  "count": 1,
+  "next_page_token": null
+}
+```
+
+## Connect another account of the same sign-in
+
+```
+GET  /api/uploadposts/ads/x/grants/{grant_id}/accounts
+POST /api/uploadposts/ads/x/accounts
+```
+
+The first call lists every ad account the X user reaches (`ad_accounts`), each with `connected`. It is cached for 5 minutes, because X allows very few of these calls. The second connects one:
+
+| Name | Type | Required | Description |
+| :--- | :--- | :--- | :--- |
+| `grant_id` | String | Yes | From the connection's return. |
+| `account_id` | String | Yes | One of the listed accounts. |
+| `profile_username` | String | No | Link it to this profile. |
+| `default` | Boolean | No | Make it the default account. |
+
+```bash
+curl -X POST https://api.upload-post.com/api/uploadposts/ads/x/accounts \
+  -H 'Authorization: Apikey your-api-key-here' \
+  -H 'Content-Type: application/json' \
+  -d '{"grant_id": "g_9xK2mQ4pT7vR", "account_id": "18ce54abc1d", "profile_username": "client-a"}'
+```
+
+## Disconnect
+
+```
+DELETE /api/uploadposts/ads/x/accounts/{account_id}
+```
+
+Removes the ad account from Upload-Post and unlinks it from every profile. With `?profile_username=` only that profile is unlinked. **Campaigns keep running on X**: pause them first if you want them to stop. The X connection you publish with is not affected.
+
+
+---
+# X Ads: rules and errors
+URL: https://docs.upload-post.com/api/x-ads-errors
+
+# X Ads: rules and errors
+
+## The rules
+
+**Micros.** Every amount (budgets, bids, spend) is a whole number of micros of the ad account's currency: `5500000` is 5.50. Decimals are refused.
+
+**The daily budget goes on the line item.** It is always required there. A new campaign only takes `total_budget_amount_local_micro`, an optional cap.
+
+**Created paused.** Campaigns and line items are `PAUSED` unless you send `status`. An ad runs only while its campaign and its line item are both active.
+
+**No targeting means worldwide.** Add [targeting](./x-ads-campaigns.md#targeting) before you turn a line item on.
+
+**`WEBSITE_CLICKS` needs a link.** The post carries a [website card](./x-ads-campaigns.md#website-cards) or a link in its text, not both. The button of a video does not count as the link.
+
+**Deleting is final.** Every `DELETE` of an X object needs `confirm: true`, in the body or as `?confirm=true`. X cannot undo it.
+
+**Only known fields.** A field we do not know answers `400` `invalid_field` and nothing is sent to X.
+
+**Spend.** X charges the ad spend to your ad account. Upload-Post never charges it.
+
+## Idempotency
+
+Creates, uploads, edits, pause and resume take an optional `idempotency_key` (up to 128 characters). A second request with the same key in the next 10 minutes answers `409` `duplicate_request` instead of repeating the change. If X refused the first request, you can use the key again. An upload that already ended answers its `media_key` instead.
+
+Upload-Post never retries a change by itself.
+
+## Error format
+
+```json
+{
+  "success": false,
+  "code": "x_ads_error",
+  "message": "Expected time, got \"\" for start_time",
+  "details": {
+    "code": "x_ads_error",
+    "x_status": 400,
+    "x_code": "INVALID_PARAMETER",
+    "errors": [{"code": "INVALID_PARAMETER", "message": "Expected time, got \"\" for start_time", "field": "start_time"}]
+  }
+}
+```
+
+The reason is in `code` (X Ads does not use `error_code`). When X refused the request, `message` is X's own, `details.x_code` its code and `details.errors` every problem it found. Some `400` and `404` answers carry only `message`.
+
+## Codes
+
+| HTTP | `code` | What it means | What to do |
+| :--- | :--- | :--- | :--- |
+| 400 | `x_ads_error` | X rejected the request. | Read `message` and `details.errors`. If it says "not appropriate for objective", see [X's rules by objective](./x-ads-campaigns.md#create-a-line-item). |
+| 400 | `missing_field` | A required field is missing (`details.field`). | Send it. |
+| 400 | `invalid_field` | A field that does not exist or cannot be changed here, or a value it does not take (`details.field`). | Read `message`: remove the field or send another value. A daily budget goes on the line item. |
+| 400 | `confirmation_required` | A delete without `confirm: true`. | Send `confirm: true`. |
+| 400 | `media_unreachable` | The address in `media_url` gave no file, or it is not public. | Send the direct link to the file. |
+| 400 | `media_type` | The file is not an `mp4`, `mov`, `jpg`, `png` or `webp`. | Send one of those. |
+| 400 | `media_too_large` | The file is over the limit (`details.max_mb`): 200 MB for a video, 5 MB for an image. | Send a smaller one. |
+| 400 | `authorization_cancelled`, `auth_code_invalid`, `state_*` | The sign-in was cancelled, or its link expired or was already used. | [Start the connection again](./x-ads-connect.md). |
+| 401 | `x_ads_reauth_required` | X no longer accepts the authorization of this ad account. | [Connect](./x-ads-connect.md) it again with the same X user. |
+| 403 | `x_ads_permission_denied` | The X user who connected the ad account lacks the role this needs, or did not approve every permission. | Check `GET /account/access`, or reconnect and accept every permission. |
+| 404 | (none) | No ad account connected, a profile without a linked one, or an unknown profile. | Read `message`. |
+| 404 | `x_ads_error` | X does not find that object in the ad account. | Check the id and the ad account. |
+| 409 | `duplicate_request` | That `idempotency_key` was used in the last 10 minutes. | Do not repeat it, or use another key. |
+| 409 | `media_not_ready` | X is still preparing the file of a [website card](./x-ads-campaigns.md#website-cards). No card was made. | Send it again after `details.check_after_seconds`. |
+| 409 | `x_ads_error` | X is applying another change to the same object. | Retry in a moment. |
+| 429 | `x_ads_rate_limited` | X's rate limit, or Upload-Post's daily X Ads limit. | Wait `details.retry_after` seconds. Without it, `message` says when the limit resets. |
+| 429 | `x_daily_budget_reached` | A post with `made_with_ai`, and the [daily X allowance](../guides/x-usage-limits.md) of your plan is used up. Nothing was sent. | Wait until 00:00 UTC, or upgrade your plan. |
+| 429 | `x_daily_write_limit` | A post with `made_with_ai`, and that X account has made its posts, replies and edits of the day. Nothing was sent. | Wait until 00:00 UTC. |
+| 503 | `x_ads_unavailable` | Upload-Post cannot send it to X right now. Nothing was sent. | Try again later. |
+| 502 | `write_outcome_unknown` | A change was sent and X did not confirm it. | List the objects or check X Ads Manager before retrying: it may be applied. |
+| 502, 504 | `x_ads_error` | X failed or did not answer. | Retry later. |
+| 503 | `idempotency_unavailable` | Idempotency keys cannot be checked right now. Nothing was sent. | Retry later. |
+| 503 | `x_ads_disabled`, `x_ads_not_configured` | X Ads is not available right now. | Retry later or contact support. |
+
+A [boost](./x-ads-campaigns.md#boost-a-post) that stops half way answers with one of these codes and lists what was created in `details.created`.
+
+
+---
+# X Ads: reports
+URL: https://docs.upload-post.com/api/x-ads-reports
+
+# X Ads reports
+
+```
+GET /api/uploadposts/ads/x/insights
+```
+
+Metrics of up to 20 campaigns, line items or promoted posts at once, for up to 90 days.
+
+| Name | Required | Description |
+| :--- | :--- | :--- |
+| `entity` | No | What the ids are: `CAMPAIGN` (default), `LINE_ITEM`, `PROMOTED_POST`, `PROMOTED_ACCOUNT`, `FUNDING_INSTRUMENT` or `ACCOUNT` |
+| `entity_ids` | Yes, except `ACCOUNT` | Comma-separated ids (up to 20) |
+| `start` / `end` | No | A date (`2027-01-01`), or a whole hour in ISO 8601 (`2027-01-01T10:00:00Z`). Default: the last 7 days |
+| `granularity` | No | `TOTAL` (default), `DAY` or `HOUR` |
+| `metric_groups` | No | Comma-separated: `ENGAGEMENT`, `BILLING` (both by default), `VIDEO`, `WEB_CONVERSION`, `MOBILE_CONVERSION`, `LIFE_TIME_VALUE_MOBILE_CONVERSION` |
+| `placement` | No | `ALL_ON_TWITTER` (default), `SPOTLIGHT` or `TREND` |
+
+```bash
+curl -G https://api.upload-post.com/api/uploadposts/ads/x/insights \
+  -H 'Authorization: Apikey your-api-key-here' \
+  --data-urlencode 'entity=CAMPAIGN' \
+  --data-urlencode 'entity_ids=hx7k2' \
+  --data-urlencode 'start=2027-01-01' \
+  --data-urlencode 'end=2027-01-03' \
+  --data-urlencode 'granularity=DAY'
+```
+
+```json
+{
+  "success": true,
+  "entity": "CAMPAIGN",
+  "granularity": "DAY",
+  "placement": "ALL_ON_TWITTER",
+  "metric_groups": ["ENGAGEMENT", "BILLING"],
+  "start": "2026-12-31T23:00:00Z",
+  "end": "2027-01-03T23:00:00Z",
+  "timezone": "Europe/Madrid",
+  "currency": "EUR",
+  "periods": ["2027-01-01", "2027-01-02", "2027-01-03"],
+  "totals": {"impressions": 9200, "engagements": 230, "billed_charge_local_micro": 24600000},
+  "rows": [
+    {
+      "id": "hx7k2",
+      "metrics": {
+        "impressions": [3000, 3100, 3100],
+        "engagements": [70, 85, 75],
+        "billed_charge_local_micro": [8000000, 8400000, 8200000]
+      }
+    }
+  ]
+}
+```
+
+## How to read it
+
+- Every metric is a **list with one value per item of `periods`**: a single value with `TOTAL`, one per day or hour otherwise. It is `null` when X has no data.
+- Conversion metrics are objects made of such lists.
+- `totals` adds up every row.
+- Metric names are X's. Spend is `billed_charge_local_micro`, in micros of the ad account's currency (divide by 1,000,000).
+- Dates are days in the **ad account's time zone** (`timezone`). An `end` date is included; an `end` hour is not.
+- `DAY` needs dates, or midnights in the ad account's time zone.
+- `ACCOUNT` only has `ENGAGEMENT`. `FUNDING_INSTRUMENT` has `ENGAGEMENT` and `BILLING`.
+- With `PROMOTED_POST`, send **promoted post ids**, not post ids. Get them from [`GET /promoted-posts`](./x-ads-campaigns.md#promoted-posts).
+- Answers are cached for 5 minutes per ad account and query.
+
+
+---
+# X Ads
+URL: https://docs.upload-post.com/api/x-ads
+
+# X Ads
+
+Run ads on X (Twitter) with the same API key you already use for publishing. Upload-Post talks to the X Ads API for you: you connect your X ad account once, then boost posts, build campaigns and read the results through `api.upload-post.com`.
+
+:::info What you need
+An **X ad account** with a **payment method** on it. Payment methods are added in X Ads Manager, not here. The X user who connects it needs access to that ad account.
+:::
+
+**Spend runs on your own X ad account.** X charges the ads to your payment method. Upload-Post never charges for ad spend.
+
+## What you can do, in order
+
+| Step | What | Where |
+| :--- | :--- | :--- |
+| 1 | Connect your X ad account (once) | [Connect](./x-ads-connect.md) |
+| 2 | Boost a post that is already on X, in one call | [Boost](./x-ads-campaigns.md#boost-a-post) |
+| 2 | Or build it yourself: campaign → line item → targeting → promoted post | [Campaigns](./x-ads-campaigns.md) |
+| 2 | To send people to your website: make a website card for the post | [Website cards](./x-ads-campaigns.md#website-cards) |
+| 3 | Pause, resume, edit or delete what you created | [Campaigns](./x-ads-campaigns.md#pause-and-resume) |
+| 4 | Read impressions, engagements and spend | [Reports](./x-ads-reports.md) |
+| Extra | Reach your own customers, read your lead forms | [Audiences and lead forms](./x-ads-audiences.md) |
+| Help | X's rules and every error code | [Rules and errors](./x-ads-errors.md) |
+
+## How X ads are structured
+
+```
+Campaign            who pays, optional total budget
+└── Line item       objective, daily budget, dates, bid, placements
+    ├── Targeting       who sees it (places, languages, interests, keywords, audiences...)
+    └── Promoted post   the post on X that is shown
+```
+
+An ad runs only while its **campaign and its line item are both active**.
+
+:::warning Everything starts paused
+Campaigns and line items are created with status `PAUSED` unless you send another `status`, so nothing spends by accident. Turn them on with `/resume`, or send `"status": "ACTIVE"` on purpose. X has no paused state for promoted posts: they follow their line item.
+:::
+
+## Money is in micros
+
+Every amount is a whole number of **micros** of your ad account's currency: `5500000` is 5.50. A daily budget of 20 EUR is `"daily_budget_amount_local_micro": 20000000`.
+
+The **daily budget goes on each line item** and is always required. The campaign only takes a total budget, as an optional cap.
+
+## Choosing the ad account
+
+Most calls work on one ad account. With a single account connected there is nothing to do. With several, send the **`X-Ads-Account-Id`** header with the ad account id (or `account_id` in the query or the body; the header wins). Without it the **default** account is used: the first one you connected, or the one you marked `default`. With several accounts and no default, the call answers `400`.
+
+To work for a client, send `profile_username` instead: only the ad account **linked to that profile** is used, never the default. A profile without a linked account answers `404`. An explicit account id wins over `profile_username`.
+
+```bash
+curl https://api.upload-post.com/api/uploadposts/ads/x/campaigns \
+  -H 'Authorization: Apikey your-api-key-here' \
+  -H 'X-Ads-Account-Id: 18ce54abc1d'
+```
+
+## Related
+
+- [TikTok Ads](./tiktok-ads.md), [Pinterest Ads](./pinterest-ads.md), [LinkedIn Ads](./linkedin-ads.md) and [ChatGPT Ads](./chatgpt-ads.md): ads on other platforms with the same API key
+- [Get Analytics](./get-analytics.md): organic performance of your published posts
+- [OpenAPI spec](https://docs.upload-post.com/openapi.json): every X Ads operation, tag `X Ads`
+
+
+---
 # X: mentions, reads, lists and actions
 URL: https://docs.upload-post.com/api/x-reads
 
@@ -31425,6 +33871,18 @@ curl -X POST https://api.upload-post.com/api/upload \
 
 The flag is preserved for scheduled posts and can be reviewed in the calendar editor before publication.
 
+For an ad on X, send `made_with_ai` when you [create the post](../api/x-ads-campaigns.md#create-a-post-only-for-ads).
+
+### Threads only
+
+To label a post on Threads and on no other platform, send `threads_is_made_with_ai=true` to `/api/upload`, `/api/upload_photos` or `/api/upload_text`. `false` keeps the label off Threads when the same request carries `is_ai_generated=true`. A ghost post (`threads_ghost_post`) cannot carry the label.
+
+| Where | Option |
+|---|---|
+| REST API | `threads_is_made_with_ai` |
+| [`upload-post` SDK](https://www.npmjs.com/package/upload-post) for Node.js (2.37.0 or later) | `threadsIsMadeWithAi` |
+| ChatGPT, Claude and other [MCP clients](./mcp-server-integration.md) | `platformOptions.threadsIsMadeWithAi` on `upload_video`, `upload_photos` and `upload_text`; just ask for it: "post this photo on Threads and label it as made with AI" |
+
 ## Platforms without an API-level label
 
 Some platforms have no public API parameter for AI disclosure; for those, `is_ai_generated` is a documented no-op and labeling happens through other channels:
@@ -31581,11 +34039,12 @@ Let's create an Airtable automation script that uploads videos via Upload-Post:
 
 1. Click _Add Action_
 2. Select _Run Script_
-3. Delete any default code in the script editor
-4. Copy and paste this code:
+3. In the script editor, open the _Secrets_ tab and add a secret named `UPLOAD_POST_API_KEY` with your Upload-Post API key as its value
+4. Delete any default code in the script editor
+5. Copy and paste this code:
 
 ```javascript
-const API_KEY = "Your API Key"; // Get your key at app.upload-post.com
+const API_KEY = input.secret("UPLOAD_POST_API_KEY"); // the secret you added in step 3
 
 console.log(`Starting Upload ${base.name}!`);
 
@@ -31661,7 +34120,7 @@ for (let record of filteredRecords) {
 }
 ```
 
-Replace `Your API Key` with your actual Upload-Post API key.
+The script reads the key from the secret, so there is nothing to replace in the code. Do not paste the key into the script: anyone who can edit the base could read it there.
 
 ## Test the Script
 
@@ -31671,8 +34130,8 @@ The script will run and process any pending records. If successful, you'll see y
 
 ## Security Best Practices
 
-- Never share your API key
-- Consider using environment variables where possible
+- Never share your API key, and keep it in an Airtable secret, never in the script or in a field of the base
+- If your key is already written in a script, add the secret, delete that key in [API Keys](https://app.upload-post.com/api-keys) and create a new one
 - Review records before processing large batches
 
 
@@ -33834,7 +36293,7 @@ For Make integration, you'll need to configure an HTTP module with the following
 ```bash
 Endpoint: https://api.upload-post.com/api/upload
 Method: POST
-Headers: Authorization: Apikey your-api-key-here
+Authentication type: API key (sent as the header Authorization: Apikey your-api-key-here)
 ```
 
 **Note:** Find your API key in your [Upload-Post API Keys](https://app.upload-post.com/api-keys) page.
@@ -33860,9 +36319,10 @@ Configure your Make HTTP module with these parameters:
 2. Configure the Request Settings:
    - **Method**: Set to POST.
    - **URL**: Enter `https://api.upload-post.com/api/upload`.
-   - **Headers**: Add a header with:
-     - **Key**: Authorization
-     - **Value**: `Apikey [YOUR_API_KEY]`
+   - **Authentication type**: Choose **API key** and create a keychain in **Credentials**:
+     - **Key**: `Apikey [YOUR_API_KEY]` (the word `Apikey`, a space and your key)
+     - **API key placement**: In the header
+     - **API key parameter name**: `Authorization`
    - Set the **Request Body**: Change the body type to `multipart/form-data` and add the following form fields:
      - **title**: Set the value to your desired title (you can use a variable if needed).
      - **user**: Enter the name of your Upload-Post profile.
@@ -33882,20 +36342,11 @@ To upload to both TikTok and Instagram simultaneously, add both platform values 
 
 ### Securely Storing API Keys in Make.com
 
-For better security, avoid hardcoding your API key directly in scenarios:
+Keep your API key in the keychain of the HTTP module, as in the steps above, and not in its **Headers** field:
 
-- Create an **App Key** in Make.com
-- Store your Upload-Post API key as a constant
-- Reference the constant in your HTTP module headers
-- When sharing scenarios, use scenario blueprints which do not expose your keys
-
-Example of referencing an API key constant in Make:
-
-```json
-"headers": {
-  "Authorization": "Apikey {{constants.uploadPostApiKey}}"
-}
-```
+- A keychain is stored in your Make team, apart from the scenario. Anyone you share the scenario or its blueprint with has to use a keychain of their own.
+- Anything typed in the module's own fields travels with the scenario and its exported blueprint. **A key written in Headers can be read by whoever gets the file.**
+- If you have already shared a scenario with the key in Headers, delete that key in [API Keys](https://app.upload-post.com/api-keys), create a new one and save it in a keychain.
 
 Need more guidance? Check out this detailed forum post: [Make.com Community Tutorial](https://community.make.com/t/how-to-upload-video-to-tiktok-and-instagram/69264)
 
@@ -34008,6 +36459,8 @@ Upload-Post ships an official **Model Context Protocol (MCP)** server. Connect i
 The server exposes **about 150 tools** across the public Upload-Post API, OAuth connectors, media staging, and the hosted Upload Studio.
 
 - **Hosted endpoint:** `https://mcp.upload-post.com/mcp`
+- **Glama listing:** [Upload-Post MCP connector](https://glama.ai/mcp/connectors/com.upload-post/mcp)
+- **Permissions:** [every tool classified as read, write or sensitive write](./mcp-tool-permissions.md)
 - **Source:** [github.com/Upload-Post/upload-post-mcp](https://github.com/Upload-Post/upload-post-mcp) (MIT)
 
 ## How authentication works
@@ -34183,6 +36636,8 @@ claude mcp add --transport http upload-post https://mcp.upload-post.com/mcp \
 | Media staging | `create_media_upload`, `complete_media_upload`, `get_media_upload`, `delete_media_upload` |
 | Studio        | `open_upload_studio` (ChatGPT only) |
 
+This is a selection. [MCP tool permissions](./mcp-tool-permissions.md) lists every tool and says whether it reads, writes or needs approval every time.
+
 Async uploads return a `request_id`; the agent polls `get_status` (about every 10 seconds) until the top-level `status` is `completed`, `failed` or `retryable`, then reads `success` on each platform result. If the status is `pending_approval`, the post is waiting for a team approval and the agent stops polling. See [Upload Status](../api/upload-status.md).
 
 ## Use it from an agent framework
@@ -34228,6 +36683,15 @@ Tool-specific media inputs:
 - **`upload_photos`** — `photosPathsOrUrls` (array of URLs or local paths), optional `altText`.
 - **`upload_text`** — `title` is the post text; optional `linkUrl` for a link-preview card (LinkedIn, Bluesky, Facebook).
 - **`upload_document`** — `documentPathOrUrl` (PDF/PPT/PPTX/DOC/DOCX, LinkedIn only), `linkedinVisibility`, `targetLinkedinPageId`.
+
+### Photos and files in Instagram DMs
+
+`send_dm` with `platform: "instagram"` sends text (`message`), media, or both:
+
+- **By URL, in any client** — `attachments`: one file or up to 10, `{ "type": "image", "url": "https://example.com/photo.jpg" }`. `type` is `image` (JPEG or PNG, up to 8 MB), `video`, `audio` or `file` (PDF only), up to 25 MB each.
+- **From the chat, in ChatGPT** — attach the image to the conversation (or generate it there) and ask ChatGPT to send it: "send this photo to Ana on Instagram". It goes in `image_files`: up to 10 images, JPEG or PNG, up to 8 MB each.
+
+Instagram delivers the text first and the media as a separate message. If the call fails, check the conversation before sending it again: the text may already be there. As with any Instagram DM, you can only answer within 24 hours of the person's last message. API reference: [Direct Messages](../api/instagram-dms.md).
 
 ### `platformOptions` — per-platform overrides
 
@@ -34334,6 +36798,7 @@ Tool-specific media inputs:
 |-----|-------------|
 | `threadsLongTextAsPost` | Single post instead of a thread. |
 | `threadsThreadMediaLayout` | Media items per Threads post, e.g. `"5,5"`. |
+| `threadsIsMadeWithAi` | Add Threads' "AI info" label to the post ([AI content labeling](./ai-content-labeling.md#threads-only)). |
 | `redditSubreddit` | Unused while Reddit posting is unavailable (503 `reddit_unavailable`). |
 | `redditFlairId` | Unused while Reddit posting is unavailable. |
 | `blueskyLinkUrl` | External embed link preview. |
@@ -34454,6 +36919,261 @@ Both modes expose the same tools.
 ## Need assistance?
 
 Open an issue at [github.com/Upload-Post/upload-post-mcp/issues](https://github.com/Upload-Post/upload-post-mcp/issues) or contact our [support team](mailto:info@upload-post.com).
+
+
+---
+# MCP Tool Permissions
+URL: https://docs.upload-post.com/guides/mcp-tool-permissions
+
+# MCP Tool Permissions
+
+What each tool of the [Upload-Post MCP server](./mcp-server-integration.md) can do, for AI clients that ask the user before a tool runs and for teams that review the server before allowing it.
+
+- **Endpoint:** `https://mcp.upload-post.com/mcp` (Streamable HTTP)
+- **Authentication:** OAuth 2.1 with PKCE, or an API key in the `Authorization` header. See [how authentication works](./mcp-server-integration.md#how-authentication-works).
+
+## How tools are classified
+
+| Class | Meaning | Recommended approval |
+|-------|---------|----------------------|
+| **Read** | Retrieves information. Changes nothing in Upload-Post or on the social networks. | Can be always allowed |
+| **Write** | Creates or changes something small that is easy to undo or not public, such as a profile, a staged file or a paused rule. | Ask on first use |
+| **Sensitive write** | Publishes, sends a message, spends money, changes access, or edits or deletes something in a way that may not be undone. | Ask every time |
+
+A tool that can both read and write is classified by the strongest thing it can do. For example, `manage_profile` can read a profile and also change it, so it is a sensitive write.
+
+The same information is in the server's `tools/list` response, in the standard MCP annotations of each tool: `readOnlyHint`, `destructiveHint` and `openWorldHint`.
+
+## Tools by class
+
+<!-- BEGIN mcp-tool-permissions: generated by scripts/mcp-tool-permissions.js, do not edit by hand -->
+
+**149 tools:** 59 read, 12 write, 78 sensitive write.
+
+### Read (59) {#read}
+
+| Tool | What it does |
+|------|--------------|
+| `get_status` | **Get async upload status.** Check the status of an async upload by `request_id`. |
+| `get_job_status` | **Get scheduled job status.** Check the status of a scheduled or queued upload by `job_id`. |
+| `get_history` | **Get upload history.** Paginated history of uploads across all profiles. |
+| `get_media` | **Get recent media from connected accounts.** Retrieve recent media (videos, photos, text posts) pulled directly from a profile's connected social accounts. |
+| `list_scheduled` | **List scheduled posts.** List all currently scheduled (not-yet-published) posts. |
+| `get_analytics` | **Get profile analytics.** Aggregated analytics for a profile across selected platforms (followers, views, engagement). |
+| `get_total_impressions` | **Get total impressions.** Sum of impressions for a profile from daily snapshots. |
+| `get_cached_post_analytics` | **Get cached post analytics.** Replays per-post metrics Upload-Post already fetched, instead of calling the platforms again. |
+| `get_platform_metrics` | **List platform metrics.** Reference: which metrics are available per platform (impressions, likes, …) and their human labels. |
+| `get_audience` | **Get audience insights.** Who follows the profile, when they are online and what they tap on it. |
+| `get_suggestions` | **Get hashtag or keyword suggestions.** What to write about: the hashtags or the searches a network suggests around a word. |
+| `get_account_info` | **Get account info.** Return the connected Upload-Post account: email, plan and usage limits. |
+| `list_users` | **List profiles.** List all Upload-Post profiles in the account, with their connected social accounts. |
+| `validate_jwt` | **Validate platform-integration JWT.** Verify a JWT previously issued by `generate_jwt`. |
+| `get_facebook_pages` | **List Facebook pages.** Facebook pages connected to a profile. |
+| `get_linkedin_pages` | **List LinkedIn pages.** LinkedIn company pages connected to a profile. |
+| `resolve_linkedin_organization` | **Resolve a LinkedIn company Page.** Turn any LinkedIn company, showcase or school Page (its URL, vanity name, numeric id or urn:li:organization:ID) into `&#123; urn, id, name, vanity_name, mention &#125;`, so it can be @mentioned in a LinkedIn post. |
+| `get_pinterest_boards` | **List Pinterest boards.** Pinterest boards available to a profile. |
+| `tiktok_music_trending` | **List trending TikTok music.** Trending tracks from the TikTok Commercial Music Library, to soundtrack a TikTok video. |
+| `tiktok_music_search` | **Search TikTok music.** Find a TikTok Commercial Music Library track by song title or artist, to soundtrack a TikTok video. |
+| `tiktok_location_search` | **Search TikTok locations.** Search TikTok places to tag on a post. |
+| `tiktok_publishing_settings` | **Get TikTok publishing settings.** What the connected TikTok account is allowed to publish. |
+| `get_google_business_locations` | **List Google Business locations.** Google Business Profile locations the profile can post to. |
+| `get_google_business_reviews` | **List Google Business reviews.** List reviews for a Google Business Profile location. |
+| `get_reddit_detailed_posts` | **Get detailed Reddit posts.** Recent Reddit posts published from a profile, with the platform-side metadata (subreddit, flair, score, …). |
+| `get_post_comments` | **Get post comments.** List comments on a post. |
+| `list_dm_conversations` | **List DM conversations.** DM conversations for a profile on a given platform, newest first, each with its latest messages. |
+| `list_autodms` | **List AutoDMs and comment auto-replies.** List the account's AutoDM and comment auto-reply monitors (one post each) with their `platform`, state and counters. |
+| `get_autodm_logs` | **Get AutoDM logs.** Read the activity log of one AutoDM monitor: comments seen and DMs sent or failed. |
+| `list_autodm_rules` | **List account-wide AutoDM rules.** List the account's AutoDM rules (Instagram, Facebook, TikTok, YouTube, Threads, Bluesky) (the account-wide ones from create_autodm_rule; per-post monitors are in list_autodms). |
+| `get_ffmpeg_job` | **Poll FFmpeg job status.** Poll the status of an FFmpeg job. |
+| `download_ffmpeg_result` | **Get FFmpeg result download URL.** Returns how to get a finished FFmpeg job's output without streaming it through MCP. |
+| `get_ffmpeg_consumption` | **Get FFmpeg quota usage.** Monthly FFmpeg processing minutes used vs. plan allowance. |
+| `get_queue_settings` | **Get queue settings.** Posting queue configuration (slots per day, time windows, timezone). |
+| `preview_queue` | **Preview queue.** Preview the upcoming queue slots and what would land in them. |
+| `get_media_upload` | **Get media upload.** Internal/app staging helper. |
+| `list_media_uploads` | **List staged media.** List the media this account staged and can still publish (staged in the last 24 hours), newest first, each with a fresh temporary media_url. |
+| `list_webhook_deliveries` | **List webhook deliveries.** History of the webhook events Upload-Post sent to the user's own webhook URLs over the last 7 days, newest first: account and profile webhooks and webhook subscriptions (filter one with `subscription_id`), every… |
+| `get_webhook_delivery` | **Get a webhook delivery.** One outgoing webhook delivery with all its attempts and the exact JSON body (`payload`) that was signed and sent. 404 when the id is unknown, older than 7 days or belongs to another account. |
+| `get_best_times` | **Best times to post.** Best hours to publish for one connected account, from its own audience and post history. |
+| `bluesky_read` | **Read Bluesky.** Read-only Bluesky lookups. |
+| `google_business_read` | **Read Google Business.** Read-only Google Business Profile data for the location connected to `user`. |
+| `youtube_read` | **Read YouTube.** Read-only YouTube data of the connected channel. |
+| `chatgpt_ads_read` | **Read ChatGPT Ads.** Read-only ChatGPT Ads (OpenAI's ad platform) data of the ad account the user connected to Upload-Post in the dashboard; spending on it runs on the user's own OpenAI billing. |
+| `tiktok_ads_read` | **Read TikTok Ads.** Read-only TikTok Ads data of the TikTok ad account the user connected to Upload-Post; nothing here changes or spends anything (spend on that account is charged by TikTok, never by Upload-Post). accounts (connected ad… |
+| `pinterest_ads_read` | **Read Pinterest Ads.** Read-only Pinterest Ads data of the Pinterest ad account the user connected to Upload-Post; nothing here changes or spends anything (spend on that account is charged by Pinterest, never by Upload-Post). |
+| `x_ads_read` | **Read X Ads.** Read-only X (Twitter) Ads data of the X ad account the user connected to Upload-Post; nothing here changes or spends anything (spend on that account is charged by X, never by Upload-Post). |
+| `linkedin_ads_read` | **Read LinkedIn Ads.** Read-only LinkedIn Ads data of the LinkedIn ad account the user connected to Upload-Post; nothing here changes or spends anything. |
+| `list_webhook_subscriptions` | **List webhook subscriptions.** The account's webhook subscriptions: extra destinations (an n8n trigger, a REST hook…) that receive the listed events besides the account webhook, newest first, active and disabled, with `limit` (at most 10 active)… |
+| `list_pending_approvals` | **List posts awaiting approval.** Posts created by team members (Editors and Contributors) that wait for the account owner or an Admin: status pending_approval (an Editor's post, published once approved) or draft (a Contributor's, the reviewer sets… |
+| `get_team_info` | **Get team info.** Read-only team data. roles: the role matrix (owner, admin, editor, contributor, viewer and what each can do), whether roles and approvals are enabled, and the caller's own role and profiles. members: the owner's team… |
+| `get_scheduled_post` | **Get a scheduled post.** One scheduled or queued post by `job_id` (from list_scheduled). details: the options it was scheduled with (what edit_scheduled can change), signed media URLs and whether it can still be edited. preview: short-lived… |
+| `get_publishing_limits` | **Get publishing limits.** How many posts Instagram or Threads still lets the connected account publish: both networks cap posts per rolling 24 hours, and a post over the cap fails. |
+| `facebook_page_read` | **Read a Facebook Page.** Live reads of the Facebook Page connected to a profile. |
+| `pinterest_api_read` | **Read the Pinterest API v5.** Pinterest's own API v5 read with the profile's Pinterest connection. |
+| `instagram_account_read` | **Read Instagram.** Reads of the Instagram account connected to a profile. stories: its stories of the last 24 hours (id, media_type, media_product_type, media_url, thumbnail_url, permalink, timestamp, caption; cached 2 minutes).… |
+| `threads_read` | **Read Threads.** Reads of Threads with the account connected to a profile. |
+| `x_read` | **Read X.** X bills every post, user or list it returns, so mentions and reads spend the daily X allowance of the Upload-Post plan (403 x_read_payment_required while the subscription payment is pending). |
+| `phone_numbers_read` | **Read Upload-Post phone numbers.** Upload-Post phone numbers: real numbers the account rents from Upload-Post to receive SMS and calls, verify WhatsApp Business on them and, outside the US and Canada, send SMS. |
+
+### Write (12) {#write}
+
+| Tool | What it does |
+|------|--------------|
+| `get_post_analytics` | **Get post analytics.** Per-platform metrics for one post. |
+| `get_connect_link` | **Get link to connect social accounts.** Get the link the user opens to connect (or reconnect) social accounts such as TikTok, Instagram or YouTube. |
+| `create_user` | **Create profile.** Create a new Upload-Post profile (logical container for connected socials). |
+| `like_comment` | **Like or unlike a comment.** Like a comment as the profile's account, or remove that like with `liked: false`. |
+| `pause_autodm` | **Pause an AutoDM.** Pause an AutoDM monitor: no DMs are sent until resume_autodm. |
+| `pause_autodm_rule` | **Pause an AutoDM rule.** Pause an account-wide AutoDM rule: it sends no DMs until resume_autodm_rule. |
+| `submit_ffmpeg_job` | **Submit FFmpeg processing job.** Process media with FFmpeg on Upload-Post's encoding servers (trim, transcode, resize, watermark, concatenate, extract a thumbnail…). |
+| `create_media_upload` | **Create media upload.** Step 1 of staging a local file for publishing. |
+| `complete_media_upload` | **Complete media upload.** Step 2 of staging a local file. |
+| `send_feedback` | **Send feedback to the Upload-Post team.** Tell the Upload-Post team about a problem with this API or these tools: an error you could not understand, a tool description that did not match what happened, something that looks like a bug, or a capability you… |
+| `mark_queue_slot` | **Mark a queue slot.** Mark one slot of a profile's posting queue as full, so the queue skips it (for example because the user filled it outside Upload-Post), or free it again with `full: false`. |
+| `manage_pinterest_boards` | **Manage Pinterest boards.** Pinterest boards of a profile's connected account (list them with get_pinterest_boards). list_sections (board_id): the board's sections, whose id goes in the upload's pinterest board section option. create_board… |
+
+### Sensitive write (78) {#sensitive-write}
+
+| Tool | What it does |
+|------|--------------|
+| `upload_video` | **Upload video.** Publish a video to one or more platforms. |
+| `upload_photos` | **Upload photos / carousel.** Publish one or more photos (single image or carousel; items are published in array order). |
+| `upload_text` | **Upload text post.** Publish a text-only post. |
+| `upload_document` | **Upload document (LinkedIn).** Publish a document (PDF / PPT / PPTX / DOC / DOCX) to LinkedIn. |
+| `cancel_scheduled` | **Cancel scheduled post.** Cancel a scheduled post by its `job_id`. |
+| `edit_scheduled` | **Edit scheduled post.** Edit a pending scheduled post in place, keeping its job ID and media: reschedule it (scheduledDate/timezone) and/or fix its text. |
+| `delete_user` | **Delete profile.** Permanently delete a profile and disconnect its socials. |
+| `generate_jwt` | **Generate platform-integration JWT.** Generate a JWT + connection URL so an end-user can connect socials inside an embedded Upload-Post flow (white-label integration). |
+| `reply_to_google_business_review` | **Reply to a Google Business review.** Create or update the owner reply to a Google Business review. |
+| `reply_to_comment` | **Private reply (DM) to commenter.** Send a private DM to the author of an Instagram comment (within Instagram's 7-day reply window). |
+| `public_reply_to_comment` | **Public reply to comment.** Post a public reply visible under the original Instagram comment. |
+| `create_comment` | **Create a comment or reply.** Post a top-level comment or a reply on a post. |
+| `delete_comment` | **Delete a comment.** Delete a comment by `commentId`. |
+| `comment_action` | **Hide, like or pin a comment.** Moderate or react to a comment on one of the profile's own posts. |
+| `hide_comment` | **Hide or unhide a comment.** Hide a comment on one of the profile's own posts so the public no longer sees it, or show it again with `hidden: false`. |
+| `pin_comment` | **Pin or unpin a TikTok comment.** Pin a comment to the top of one of the profile's own TikTok videos, or unpin it with `pinned: false`. |
+| `edit_comment` | **Edit a Facebook comment.** Replace the text of a comment the Page itself wrote on Facebook. |
+| `hold_comment` | **Hold a YouTube comment for review.** Move a comment on one of the channel's YouTube videos to "Held for review", taking it off the public video until it is approved. |
+| `approve_comment` | **Approve a pending Threads reply.** Approve a reply waiting for approval on one of the profile's Threads posts, so it shows publicly. |
+| `ignore_comment` | **Ignore a pending Threads reply.** Ignore a reply waiting for approval on one of the profile's Threads posts, so it stays unpublished. |
+| `set_post_comments` | **Turn comments on or off for an Instagram post.** Turn commenting off on one of the profile's own Instagram posts, or back on with `enabled: true`. |
+| `retry_post` | **Retry a failed upload.** Retry a failed upload. |
+| `unpublish_post` | **Delete a published post.** Delete a post already published to a platform. |
+| `send_dm` | **Send a direct message.** Send a DM as a connected Upload-Post profile, on Instagram or Bluesky. |
+| `manage_autodms` | **Manage automatic DM monitoring.** Control AutoDM monitors, which answer every comment on a post (or only those containing `trigger_keywords`). |
+| `start_autodm` | **Start an AutoDM or comment auto-reply.** Watch one of the profile's posts and automatically answer everyone who comments on it (optionally only comments containing `trigger_keywords`, e.g. 'comment POST'). |
+| `resume_autodm` | **Resume an AutoDM.** Resume a paused AutoDM monitor, so it sends DMs to new matching comments again. |
+| `stop_autodm` | **Stop an AutoDM.** Stop an AutoDM monitor: it stops sending DMs and shows as stopped in list_autodms (with `include_inactive`). |
+| `delete_autodm` | **Delete an AutoDM.** Permanently delete an AutoDM monitor with its stats and logs. |
+| `create_autodm_rule` | **Create an account-wide AutoDM rule (Instagram, Facebook, TikTok, YouTube, Threads, Bluesky).** Create a rule that AUTOMATICALLY sends private Instagram DMs as the user, with nobody reviewing each message, to everyone who triggers it on the whole Instagram account: comments on ANY post or reel (present and… |
+| `resume_autodm_rule` | **Resume an AutoDM rule.** Resume a paused account-wide AutoDM rule (any network create_autodm_rule supports), so it AUTOMATICALLY replies again, as the user, to everyone who triggers it, as the rule was set up (private DMs and/or public replies). |
+| `delete_autodm_rule` | **Delete an AutoDM rule.** Permanently delete an account-wide AutoDM rule with its stats and queued DMs. |
+| `update_queue_settings` | **Update queue settings.** Update posting queue configuration for a profile. |
+| `redeliver_webhook` | **Redeliver a webhook.** Send a past webhook delivery again, now, with the same body, to the webhook URL configured TODAY for that account or profile. |
+| `edit_post` | **Edit a published post.** Change a post that is already live, in place. |
+| `repost_post` | **Repost / forward a post.** Reshare a published post. |
+| `post_action` | **Act on a published post.** Actions on a published post. |
+| `manage_telegram_chat` | **Manage the Telegram chat.** Read and administer the Telegram channel or group the profile publishes to, through the profile's own bot (it needs the matching admin rights). |
+| `manage_telegram_bot` | **Manage the Telegram bot.** Profile and commands of the profile's own Telegram bot. |
+| `manage_telegram_payments` | **Telegram Stars and payments.** Telegram Stars, invoices and gifts of the profile's own bot. |
+| `manage_telegram_business` | **Manage the Telegram Business account.** A Telegram Business account (the user's own Telegram account) connected to the profile's bot. |
+| `manage_bluesky_account` | **Manage the Bluesky account.** Change the connected Bluesky account. |
+| `update_google_business_location` | **Edit Google Business location info.** Edit the public info of the Google Business location (what shows on Google Search and Maps). edit_mode legacy (default): only description, website, phone, additional_phones, regular_hours, special_hours,… |
+| `manage_google_business` | **Manage Google Business.** Change the Google Business location connected to `user` beyond its basic info (edit that with update_google_business_location). |
+| `manage_youtube_playlists` | **Manage YouTube playlists.** Playlists of the connected channel. create (title, description, privacy_status public\|unlisted\|private, default_language, localizations); update (playlist_id; only what you send changes, localizations_remove); delete… |
+| `manage_youtube_comments` | **Manage YouTube comments.** Comments on the connected channel's videos, as the channel. create (text, and parent_id to reply or video_id for a new comment; idempotency_key); edit (comment_id, text: only the channel's own comments); delete… |
+| `manage_youtube_channel` | **Manage the YouTube channel.** Settings of the connected channel. update (description, keywords, country, default_language, unsubscribed_trailer, localizations &#123;lang: &#123;title, description&#125;&#125;, localizations_remove; only what you send changes; the… |
+| `manage_youtube_videos` | **Manage YouTube videos.** Per-video actions on the connected channel (edit title, description, tags, privacy and translations with edit_post). rate (video_id, rating like\|dislike\|none); set_thumbnail (video_id, thumbnail_url); captions:… |
+| `manage_youtube_live` | **Manage YouTube live.** Live broadcasts of the connected channel. |
+| `manage_chatgpt_ads` | **Manage ChatGPT Ads.** Create and change ChatGPT Ads campaigns, ad groups and ads in the ad account the user connected to Upload-Post. |
+| `manage_tiktok_ads` | **Manage TikTok Ads.** Create and change TikTok ads in the TikTok ad account the user connected to Upload-Post. |
+| `manage_pinterest_ads` | **Manage Pinterest Ads.** Create and change Pinterest ads in the Pinterest ad account the user connected to Upload-Post. |
+| `manage_x_ads` | **Manage X Ads.** Create and change X (Twitter) ads in the X ad account the user connected to Upload-Post. |
+| `manage_linkedin_ads` | **Manage LinkedIn Ads.** Create and change LinkedIn ads in the LinkedIn ad account the user connected to Upload-Post. |
+| `create_webhook_subscription` | **Create a webhook subscription.** Add a destination that receives the listed events (besides the account webhook), signed like the account webhook (X-Upload-Post-Signature with the account's webhook secret, plus X-Upload-Post-Subscription: &#60;id&#62;). |
+| `delete_webhook_subscription` | **Delete a webhook subscription.** Delete a webhook subscription. |
+| `test_webhook_subscription` | **Test a webhook subscription.** Send one signed sample event to a subscription now, with the keys of the real event and `test: true`. |
+| `manage_webhook_settings` | **Manage webhook settings.** The account webhook (one URL that gets the account's events) and per-profile webhooks (a profile sending its events to its own URL instead). |
+| `approve_post` | **Approve a post.** Approve a team member's post waiting for approval. |
+| `reject_post` | **Reject a post.** Reject a team member's post waiting for approval: it will not be published and the author is notified with the comment. |
+| `edit_pending_post` | **Edit a post awaiting approval.** Change a post while it waits for approval (its author or a reviewer). |
+| `withdraw_pending_post` | **Withdraw a post awaiting approval.** Withdraw (its author) or discard (a reviewer) a post waiting for approval: it becomes withdrawn, will not be published and its media is deleted. |
+| `manage_profile` | **Manage a profile.** One Upload-Post profile (`username`, as list_users returns it). get: the profile and its connected social accounts. rename (display_name): the label shown in the dashboard; the username never changes, so history,… |
+| `save_post` | **Save a Pin or bookmark a post.** Pinterest: save an existing Pin (`post_id`) to one of the profile's boards (`pinterest_board_id`, optionally a section); it shows on that board. |
+| `manage_whatsapp_templates` | **Manage WhatsApp message templates.** Message templates of the profile's WhatsApp Business account. |
+| `manage_whatsapp_business` | **Manage the WhatsApp Business profile and chat links.** The public side of the profile's WhatsApp Business number. get_profile: about, address, description, email, websites, vertical, profile_picture_url, plus phone_number and verified_name. update_profile (only what you… |
+| `manage_whatsapp_number` | **Manage the WhatsApp number.** The profile's WhatsApp Business number. list_blocked (limit, after, before), block_users / unblock_users (users: up to 1,000 phone numbers in international format or WhatsApp user ids; block only reaches people who… |
+| `manage_whatsapp_flows` | **Manage WhatsApp Flows.** WhatsApp Flows (forms inside the chat: sign-ups, bookings, surveys) of the profile's WhatsApp Business account; send one with send_dm (platform 'whatsapp', `flow` &#123; flow_id, cta &#125;). list; create (name, categories… |
+| `manage_facebook_video_captions` | **Manage Facebook video captions.** Add, choose or delete the caption tracks of a video of the profile's Facebook Page. |
+| `manage_pinterest_api` | **Change Pinterest boards and sections.** Pinterest's own API v5 writes with the profile's Pinterest connection: create, update or delete boards and board sections. |
+| `manage_x_lists` | **Manage X lists.** Create, update and delete the X account's lists and their members (needs X connected or reconnected on or after 2026-11-25). create (name 1-25 characters, description up to 100, private), update (list_id, name,… |
+| `manage_instagram_messaging_profile` | **Instagram ice breakers and persistent menu.** The ice breakers (questions offered when someone opens a chat with the Instagram account for the first time) and the persistent menu of its inbox. |
+| `purchase_phone_number` | **Buy an Upload-Post phone number.** Buy a phone number for a profile. |
+| `send_sms` | **Send an SMS.** Send an SMS from one of the account's Upload-Post phone numbers (phone_numbers_read `list`: the number must be active and have sms_send: true). |
+| `manage_phone_number` | **Set up an Upload-Post phone number.** Settings of one of the account's active Upload-Post phone numbers. update_voice (only what you send changes): forward_to = a phone number to forward incoming calls to ('tel:+E164' or '+E164'; null stops forwarding),… |
+| `release_phone_number` | **Release an Upload-Post phone number.** Give an Upload-Post phone number back. |
+| `fix_phone_number_kyc` | **Fix a phone number's identity review.** Fix our carrier's identity review of a number in pending_regulatory or regulatory_declined (otherwise 409 phone_number_not_remediable), without paying again. |
+| `manage_phone_kyc_links` | **Create or revoke phone number KYC links.** Shareable KYC links: a white-label page (no login) where the integrator's end user fills in their own identity and documents for one phone number and accepts the phone number terms; when they submit it, the number is… |
+
+<!-- END mcp-tool-permissions -->
+
+`get_post_analytics` counts as a write only because Upload-Post saves a copy of the metrics it reads. It changes nothing on the post or the account.
+
+ChatGPT also gets `open_upload_studio` (opens the upload window) and `delete_media_upload` (deletes a staged file, a write).
+
+## Approval before acting
+
+Tools that publish, message people or spend money run in two steps, on top of whatever the AI client asks:
+
+1. The first call does nothing. It returns `status: "confirmation_required"` with a preview of what would go out: text, media, platforms, recipients, timing or price.
+2. The agent shows the preview to the user and repeats the call with `confirmed: true` only after the user approves.
+
+`delete_user` asks for the profile name instead (`confirm_username`), because deleting a profile disconnects its social accounts. ChatGPT asks for approval itself, so the server does not add this step there.
+
+If any detail changes after the user approves, the agent has to show the new preview and ask again.
+
+## Permissions and data
+
+- The connection gives access to **one Upload-Post account**: its profiles, its connected social accounts and its posts. It never gives access to other accounts.
+- Social network passwords are never requested or exposed. Users connect each network on its own login page, through the link that `get_connect_link` returns.
+- Each social account only allows what its owner granted when connecting it. If a tool needs a permission that is missing, it returns an error that asks to reconnect the account.
+- Users can revoke an OAuth connection at any time from [AI Assistants (MCP)](https://app.upload-post.com/connected-apps), and an API key from the API Keys section of the dashboard.
+
+## Inputs and outputs
+
+Every tool publishes the JSON Schema of its inputs in `tools/list`, with a description of each field. The parameters of the upload tools are also listed in [Upload tool parameters](./mcp-server-integration.md#upload-tool-parameters). Results are JSON.
+
+## Status handling
+
+- Uploads are asynchronous by default: the tool returns a `request_id`, which means **accepted, not published**.
+- The agent polls `get_status` about every 10 seconds until `status` is `completed`, `failed` or `retryable`, then reads `success` for each platform. One post can succeed on one network and fail on another.
+- `pending_approval` means that a team member has to approve the post. Nothing is published until then, and the agent stops polling.
+- Scheduled and queued posts return a `job_id`. Check it with `get_job_status`, change it with `edit_scheduled` and cancel it with `cancel_scheduled`.
+- An identical upload repeated within a few minutes, for example after a timeout, does not publish twice: it returns the first result with `idempotent_replay: true`.
+- `retry_post` resends only the platforms that failed.
+
+## Errors
+
+Errors come back as a tool result with `isError`, a message in plain language and, when there is one, the `error_code` of the API. The common cases:
+
+| Case | What the agent should do |
+|------|--------------------------|
+| No profile or no connected account | Call `get_connect_link` and give the user the link |
+| Account needs reconnecting | Same as above, for that network |
+| Plan limit reached | Show the user the message. Do not retry until the limit resets or the plan changes |
+| Rate limit (`429`) | Wait for the time the error gives, then retry |
+| Rejected by the social network | Show the reason and fix the content before retrying |
+
+See [Error codes](../api/error-codes.md) for the full list.
+
+## Rate limits
+
+Tools use the same limits as the API: requests per plan, daily posts per social account, and daily comments, replies and likes. See [Rate limits](./rate-limits.md) and [X usage limits](./x-usage-limits.md). File staging has its own limits, listed in [MCP Server](./mcp-server-integration.md).
+
+## Test account for reviewers
+
+If you review Upload-Post for an app directory or for your company, write to [info@upload-post.com](mailto:info@upload-post.com) and we will give you a test account and an API key. No SMS or email code is needed to use the key.
+
+To try publishing without anyone seeing it, set `tiktokPrivacyLevel` to `SELF_ONLY` or `youtubePrivacyStatus` to `private`, or schedule the post for a later date and cancel it with `cancel_scheduled`.
 
 
 ---
@@ -36753,7 +39473,7 @@ The allowance is for the whole Upload-Post account, not per X account. The exist
 
 **Uses the allowance:** every live call to X.
 
-- **Publishing:** posts, threads (every post of the thread), first comments, replies, edits and reposts.
+- **Publishing:** posts, threads (every post of the thread), first comments, replies, edits, reposts and [X Ads posts with X's AI label](../api/x-ads-campaigns.md#create-a-post-only-for-ads).
 - **Reads:** post analytics, the X media list, X comments, account analytics, mentions, DMs, followers, likes, lists, trends, search and the other [X reads](../api/x-reads.md).
 
 **Free:** anything Upload-Post serves from its own stored copies. Analytics of older posts are not re-read from X on every request; they follow this refresh schedule:
@@ -36840,7 +39560,7 @@ When a post no longer fits in the day's allowance, **nothing is sent to X** and 
 - It is never retried automatically: post it again after 00:00 UTC or [upgrade your plan](https://app.upload-post.com/pricing) to publish more today.
 - The other platforms of the same upload are not affected.
 - A **thread** is checked as a whole before its first post, so it is never left half published.
-- Single-post endpoints ([replies](../api/comments.md#create-comment), [edits](../api/edit-post.md) and [reposts](../api/repost.md)) answer **`429`** with `error_code: "x_daily_budget_reached"` and a `Retry-After` header.
+- Single-post endpoints ([replies](../api/comments.md#create-comment), [edits](../api/edit-post.md) and [reposts](../api/repost.md)) answer **`429`** with `error_code: "x_daily_budget_reached"` and a `Retry-After` header. An X Ads post with the AI label answers `429` too, with the reason in `code` and the seconds to wait in `details.retry_after`.
 
 ### Live data comes back by itself
 
@@ -37122,7 +39842,7 @@ Upload-Post is not write-only. Alongside the upload endpoints you get:
 - **AutoDMs**: monitor a post for keywords in the comments and answer automatically. See [AutoDMs](./api/autodms.md).
 - **Scheduling**: hand us a publish time instead of running your own cron queue.
 - **Video processing**: FFmpeg jobs for adapting media per platform.
-- **Paid ads**: run [ChatGPT Ads](./api/chatgpt-ads.md) and [TikTok Ads](./api/tiktok-ads.md) from the same API key — connect your ad account, promote a TikTok post in one call, create campaigns, ad groups and ads, and pull performance insights. Ad spend runs on your own OpenAI or TikTok ad account.
+- **Paid ads**: run [ChatGPT Ads](./api/chatgpt-ads.md), [TikTok Ads](./api/tiktok-ads.md), [X Ads](./api/x-ads.md) and [LinkedIn Ads](./api/linkedin-ads.md) from the same API key — connect your ad account, promote a TikTok, X or LinkedIn Page post in one call, create campaigns, ad groups and ads, and pull performance insights. Ad spend runs on your own OpenAI, TikTok, X or LinkedIn ad account.
 
 Comments are available for Instagram, Facebook, YouTube, LinkedIn and TikTok; DMs are available for Instagram, Bluesky, Telegram (your own bot) and WhatsApp. Analytics cover Instagram, TikTok, YouTube, Threads, Pinterest, Reddit, Facebook, X (Twitter), LinkedIn, Bluesky, Google Business Profile and Telegram (followers and reactions only); Discord and the credential-based channels (Slack, Mastodon, Nostr, Lemmy, Dev.to, Hashnode, WordPress, Whop, Listmonk) do not expose analytics.
 
