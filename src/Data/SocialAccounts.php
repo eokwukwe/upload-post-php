@@ -12,7 +12,7 @@ final readonly class SocialAccounts implements IteratorAggregate
 {
     use HasPlatformEntries;
 
-    private const ENTRY = SocialAccountData::class;
+    private const string ENTRY = SocialAccountData::class;
 
     public function __construct(
         public ?SocialAccountData $tiktok = null,

@@ -104,7 +104,7 @@ final readonly class GenerateJwtData
     public function toArray(): array
     {
         $platforms = array_map(
-            static fn (\Softgeng\UploadPost\Enums\Platform|string $p) => $p instanceof Platform ? $p->value : $p,
+            static fn (Platform|string $p): string => $p instanceof Platform ? $p->value : $p,
             $this->platforms
         );
 

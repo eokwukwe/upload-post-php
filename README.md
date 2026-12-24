@@ -9,7 +9,8 @@ PHP SDK for the Upload-Post API, with support for media uploads, scheduling, ana
 
 ### Requirements
 
-- PHP 8.2 or higher
+- PHP 8.3 or higher
+- Laravel 12 or 13 components (`illuminate/http` and `illuminate/support`)
 - Composer
 
 Install the package with Composer:

@@ -34,9 +34,9 @@ test('media handles urls local files spl files and uploaded file like objects', 
     $file = tempnam(sys_get_temp_dir(), 'upload-post-');
     file_put_contents($file, 'content');
 
-    $uploadedFile = new class($file)
+    $uploadedFile = new readonly class($file)
     {
-        public function __construct(private readonly string $path) {}
+        public function __construct(private string $path) {}
 
         public function getRealPath(): string
         {
@@ -79,9 +79,9 @@ test('media falls back to uploaded file get filename', function (): void {
     $file = tempnam(sys_get_temp_dir(), 'upload-post-');
     file_put_contents($file, 'content');
 
-    $uploadedFile = new class($file)
+    $uploadedFile = new readonly class($file)
     {
-        public function __construct(private readonly string $path) {}
+        public function __construct(private string $path) {}
 
         public function getRealPath(): string
         {

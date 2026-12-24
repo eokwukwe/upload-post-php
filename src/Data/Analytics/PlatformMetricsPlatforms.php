@@ -13,7 +13,7 @@ final readonly class PlatformMetricsPlatforms implements IteratorAggregate
 {
     use HasPlatformEntries;
 
-    private const ENTRY = PlatformMetricsData::class;
+    private const string ENTRY = PlatformMetricsData::class;
 
     public function __construct(
         public ?PlatformMetricsData $tiktok = null,

@@ -45,7 +45,7 @@ final readonly class HistoryQueryData
             throw new InvalidArgumentException('start and end must be provided together.');
         }
 
-        if ($hasStart && $hasEnd) {
+        if ($hasStart) {
             try {
                 if (! self::isIso8601Date((string) $this->start) || ! self::isIso8601Date((string) $this->end)) {
                     throw new InvalidArgumentException('start and end must be valid dates.');

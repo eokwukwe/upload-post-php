@@ -12,7 +12,7 @@ final readonly class ProfileAnalyticsPlatforms implements IteratorAggregate
 {
     use HasPlatformEntries;
 
-    private const ENTRY = ProfileAnalyticsData::class;
+    private const string ENTRY = ProfileAnalyticsData::class;
 
     public function __construct(
         public ?ProfileAnalyticsData $tiktok = null,

@@ -255,7 +255,7 @@ it('uses response bodies and unknown fallbacks for api errors', function (): voi
 
 it('wraps illuminate connection exceptions', function (): void {
     $http = new HttpFactory;
-    $http->fake(fn () => throw new ConnectionException('network down'));
+    $http->fake(fn (): never => throw new ConnectionException('network down'));
 
     $client = new UploadPostClient(new UploadPostConfig(apiKey: 'test'), $http);
 
@@ -265,7 +265,7 @@ it('wraps illuminate connection exceptions', function (): void {
 
 it('wraps unexpected request exceptions', function (): void {
     $http = new HttpFactory;
-    $http->fake(fn () => throw new RuntimeException('boom'));
+    $http->fake(fn (): never => throw new RuntimeException('boom'));
 
     $client = new UploadPostClient(new UploadPostConfig(apiKey: 'test'), $http);
 

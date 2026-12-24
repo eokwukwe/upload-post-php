@@ -13,7 +13,7 @@ final readonly class PostAnalyticsPlatforms implements IteratorAggregate
 {
     use HasPlatformEntries;
 
-    private const ENTRY = PostAnalyticsPlatformData::class;
+    private const string ENTRY = PostAnalyticsPlatformData::class;
 
     public function __construct(
         public ?PostAnalyticsPlatformData $tiktok = null,
