@@ -78,7 +78,7 @@ final readonly class UploadVideoData
         if ($this->common->thumbnail !== null) {
             $payload->media('thumbnail', Media::from($this->common->thumbnail));
         }
-        $this->options->addForVideo($payload, $this->common->platform);
+        $this->options->addForVideo($payload);
 
         return $payload;
     }

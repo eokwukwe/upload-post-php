@@ -892,7 +892,7 @@ test('request DTO array factories cover defensive branches', function (): void {
         'page_urn' => 'urn:li:page:123',
     ])->and(AnalyticsQueryData::fromArray(['platforms' => ''])->toArray())->toBe([]);
 
-    expect(PlatformOptions::empty()->toArray())->toBe([]);
+    expect((new PlatformOptions)->toArray())->toBe([]);
 
     $scheduledDate = (new DateTimeImmutable('+30 days', new DateTimeZone('UTC')))->format(DateTimeInterface::ATOM);
 

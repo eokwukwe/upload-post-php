@@ -31,11 +31,6 @@ final readonly class PlatformOptions
         public ?ThreadsOptions $threads = null,
     ) {}
 
-    public static function empty(): self
-    {
-        return new self;
-    }
-
     /**
      * @param  array<string, mixed>  $data
      */
@@ -117,60 +112,29 @@ final readonly class PlatformOptions
         $this->threads?->validateForText();
     }
 
-    /**
-     * @param  list<Platform|string>  $platforms
-     */
-    public function addForVideo(MultipartPayload $payload, array $platforms): MultipartPayload
+    // Upload DTOs call validateDestinations() first, so options only exist for selected platforms.
+    public function addForVideo(MultipartPayload $payload): MultipartPayload
     {
-        if ($this->hasPlatform($platforms, Platform::TikTok)) {
-            $this->tiktok?->addTo($payload, UploadType::Video);
-        }
-        if ($this->hasPlatform($platforms, Platform::Instagram)) {
-            $this->instagram?->addTo($payload, UploadType::Video);
-        }
-        if ($this->hasPlatform($platforms, Platform::YouTube)) {
-            $this->youtube?->addTo($payload);
-        }
-        if ($this->hasPlatform($platforms, Platform::LinkedIn)) {
-            $this->linkedin?->addTo($payload, UploadType::Video);
-        }
-        if ($this->hasPlatform($platforms, Platform::Facebook)) {
-            $this->facebook?->addTo($payload, UploadType::Video);
-        }
-        if ($this->hasPlatform($platforms, Platform::X)) {
-            $this->x?->addTo($payload, UploadType::Video);
-        }
-        if ($this->hasPlatform($platforms, Platform::Threads)) {
-            $this->threads?->addTo($payload, UploadType::Video);
-        }
+        $this->tiktok?->addTo($payload, UploadType::Video);
+        $this->instagram?->addTo($payload, UploadType::Video);
+        $this->youtube?->addTo($payload);
+        $this->linkedin?->addTo($payload, UploadType::Video);
+        $this->facebook?->addTo($payload, UploadType::Video);
+        $this->x?->addTo($payload, UploadType::Video);
+        $this->threads?->addTo($payload, UploadType::Video);
 
         return $payload;
     }
 
-    /**
-     * @param  list<Platform|string>  $platforms
-     * @param  list<mixed>  $photos
-     */
-    public function addForPhotos(MultipartPayload $payload, array $platforms, array $photos = []): MultipartPayload
+    /** @param list<mixed> $photos */
+    public function addForPhotos(MultipartPayload $payload, array $photos = []): MultipartPayload
     {
-        if ($this->hasPlatform($platforms, Platform::TikTok)) {
-            $this->tiktok?->addTo($payload, UploadType::Photos);
-        }
-        if ($this->hasPlatform($platforms, Platform::Instagram)) {
-            $this->instagram?->addTo($payload, UploadType::Photos, $photos);
-        }
-        if ($this->hasPlatform($platforms, Platform::LinkedIn)) {
-            $this->linkedin?->addTo($payload, UploadType::Photos);
-        }
-        if ($this->hasPlatform($platforms, Platform::Facebook)) {
-            $this->facebook?->addTo($payload, UploadType::Photos);
-        }
-        if ($this->hasPlatform($platforms, Platform::X)) {
-            $this->x?->addTo($payload, UploadType::Photos);
-        }
-        if ($this->hasPlatform($platforms, Platform::Threads)) {
-            $this->threads?->addTo($payload, UploadType::Photos);
-        }
+        $this->tiktok?->addTo($payload, UploadType::Photos);
+        $this->instagram?->addTo($payload, UploadType::Photos, $photos);
+        $this->linkedin?->addTo($payload, UploadType::Photos);
+        $this->facebook?->addTo($payload, UploadType::Photos);
+        $this->x?->addTo($payload, UploadType::Photos);
+        $this->threads?->addTo($payload, UploadType::Photos);
 
         return $payload;
     }
@@ -183,18 +147,13 @@ final readonly class PlatformOptions
         array $platforms,
         ?string $link_url = null
     ): MultipartPayload {
-        if ($this->hasPlatform($platforms, Platform::LinkedIn)) {
+        // LinkedIn needs its link fields even without LinkedIn options.
+        if (in_array(Platform::LinkedIn->value, self::platformsToValues($platforms), true)) {
             ($this->linkedin ?? new LinkedInOptions)->addTo($payload, UploadType::Text, $link_url);
         }
-        if ($this->hasPlatform($platforms, Platform::Facebook)) {
-            $this->facebook?->addTo($payload, UploadType::Text);
-        }
-        if ($this->hasPlatform($platforms, Platform::X)) {
-            $this->x?->addTo($payload, UploadType::Text);
-        }
-        if ($this->hasPlatform($platforms, Platform::Threads)) {
-            $this->threads?->addTo($payload, UploadType::Text);
-        }
+        $this->facebook?->addTo($payload, UploadType::Text);
+        $this->x?->addTo($payload, UploadType::Text);
+        $this->threads?->addTo($payload, UploadType::Text);
 
         return $payload;
     }
@@ -224,13 +183,5 @@ final readonly class PlatformOptions
         }
 
         return $factory($input);
-    }
-
-    /**
-     * @param  list<Platform|string>  $platforms
-     */
-    private function hasPlatform(array $platforms, Platform $platform): bool
-    {
-        return in_array($platform->value, self::platformsToValues($platforms), true);
     }
 }

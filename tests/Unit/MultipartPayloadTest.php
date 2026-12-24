@@ -425,7 +425,7 @@ test('common upload fields are scoped to the endpoint and selected platforms', f
         title: 'Post',
         first_comment: 'General comment',
     ))->addForPhotosTo($photoPayload);
-    $options->addForPhotos($photoPayload, [Platform::YouTube]);
+    $options->addForPhotos($photoPayload);
 
     $photoNames = array_column($photoPayload->all(), 'name');
 
@@ -445,7 +445,7 @@ test('facebook photo descriptions are included for Facebook uploads', function (
         platform: [Platform::Facebook],
         title: 'Photo',
     ))->addForPhotosTo($payload);
-    (new PlatformOptions(facebook: new FacebookOptions(facebook_description: 'Facebook photo description')))->addForPhotos($payload, [Platform::Facebook]);
+    (new PlatformOptions(facebook: new FacebookOptions(facebook_description: 'Facebook photo description')))->addForPhotos($payload);
 
     expect(array_column($payload->all(), 'contents', 'name')['facebook_description'])
         ->toBe('Facebook photo description');
@@ -463,10 +463,10 @@ test('TikTok video and photo uploads include generic and TikTok-specific first c
 
     $videoPayload = new MultipartPayload;
     $data->addForVideoTo($videoPayload);
-    $options->addForVideo($videoPayload, $data->platform);
+    $options->addForVideo($videoPayload);
     $photoPayload = new MultipartPayload;
     $data->addForPhotosTo($photoPayload);
-    $options->addForPhotos($photoPayload, $data->platform);
+    $options->addForPhotos($photoPayload);
 
     expect($options->tiktok->tiktok_first_comment)->toBe('TikTok-specific comment')
         ->and($data->toArray() + $options->tiktok->toArray())->toBe([
