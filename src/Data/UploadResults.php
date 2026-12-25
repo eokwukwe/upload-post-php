@@ -6,12 +6,17 @@ namespace Softgeng\UploadPost\Data;
 
 use IteratorAggregate;
 use Softgeng\UploadPost\Data\Concerns\HasPlatformEntries;
-use Softgeng\UploadPost\Enums\Platform;
 
-/** @implements IteratorAggregate<string, PlatformUploadResult> */
+/**
+ * Upload endpoints return `results` keyed by platform name.
+ *
+ * @implements IteratorAggregate<string, PlatformUploadResult>
+ */
 final readonly class UploadResults implements IteratorAggregate
 {
     use HasPlatformEntries;
+
+    private const string ENTRY = PlatformUploadResult::class;
 
     public function __construct(
         public ?PlatformUploadResult $tiktok = null,
@@ -22,22 +27,4 @@ final readonly class UploadResults implements IteratorAggregate
         public ?PlatformUploadResult $threads = null,
         public ?PlatformUploadResult $x = null,
     ) {}
-
-    /** @param array<array-key, mixed> $raw */
-    public static function fromArray(array $raw): self
-    {
-        $results = [];
-        foreach ($raw as $key => $value) {
-            if (! is_array($value)) {
-                continue;
-            }
-
-            $result = PlatformUploadResult::fromArray($value, is_string($key) ? $key : null);
-            if ($result->platform !== null && Platform::tryFrom($result->platform) !== null) {
-                $results[$result->platform] ??= $result;
-            }
-        }
-
-        return new self(...$results);
-    }
 }

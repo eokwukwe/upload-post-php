@@ -4,26 +4,28 @@ declare(strict_types=1);
 
 namespace Softgeng\UploadPost\Data\Responses;
 
-use Softgeng\UploadPost\Data\UploadResults;
+use Softgeng\UploadPost\Data\PlatformUploadResult;
 use Softgeng\UploadPost\Data\UploadRetryData;
+use Softgeng\UploadPost\Enums\UploadStatus;
 use Softgeng\UploadPost\Support\Arr;
 
 final readonly class StatusResponse extends ApiResponse
 {
     /**
-     * @param  array<string,mixed>  $raw
+     * @param  array<string, mixed>  $raw
+     * @param  list<PlatformUploadResult>  $results
      * @param  list<UploadRetryData>  $retries
      */
     public function __construct(
         array $raw,
-        public ?string $status = null,
         public ?string $request_id = null,
         public ?string $job_id = null,
+        public ?string $external_id = null,
+        public ?UploadStatus $status = null,
         public ?int $completed = null,
         public ?int $total = null,
-        public UploadResults $results = new UploadResults,
+        public array $results = [],
         public ?string $last_update = null,
-        public ?string $external_id = null,
         public ?string $message = null,
         public ?string $approval_id = null,
         public array $retries = [],
@@ -32,23 +34,23 @@ final readonly class StatusResponse extends ApiResponse
     }
 
     /**
-     * @param  array<string,mixed>  $raw
+     * @param  array<string, mixed>  $raw
      */
     public static function fromArray(array $raw): self
     {
         return new self(
-            $raw,
-            self::stringOrNull(Arr::get($raw, 'status')),
-            self::stringOrNull(Arr::get($raw, 'request_id')),
-            self::stringOrNull(Arr::get($raw, 'job_id')),
-            self::intOrNull(Arr::get($raw, 'completed')),
-            self::intOrNull(Arr::get($raw, 'total')),
-            UploadResults::fromArray(self::arrayOrEmpty($raw['results'] ?? null)),
-            self::stringOrNull(Arr::get($raw, 'last_update')),
-            self::stringOrNull(Arr::get($raw, 'external_id')),
-            self::stringOrNull(Arr::get($raw, 'message')),
-            self::stringOrNull($raw['approval_id'] ?? null),
-            array_map(UploadRetryData::fromArray(...), array_values(array_filter(self::arrayOrEmpty($raw['retries'] ?? null), is_array(...)))),
+            raw: $raw,
+            request_id: self::stringOrNull(Arr::get($raw, 'request_id')),
+            job_id: self::stringOrNull(Arr::get($raw, 'job_id')),
+            external_id: self::stringOrNull(Arr::get($raw, 'external_id')),
+            status: UploadStatus::tryFrom(self::stringOrNull(Arr::get($raw, 'status')) ?? ''),
+            completed: self::intOrNull(Arr::get($raw, 'completed')),
+            total: self::intOrNull(Arr::get($raw, 'total')),
+            results: self::listOf($raw['results'] ?? null, PlatformUploadResult::fromArray(...)),
+            last_update: self::stringOrNull(Arr::get($raw, 'last_update')),
+            message: self::stringOrNull(Arr::get($raw, 'message')),
+            approval_id: self::stringOrNull($raw['approval_id'] ?? null),
+            retries: self::listOf($raw['retries'] ?? null, UploadRetryData::fromArray(...)),
         );
     }
 }

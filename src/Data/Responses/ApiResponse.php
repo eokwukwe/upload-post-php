@@ -34,60 +34,42 @@ abstract readonly class ApiResponse extends ResponseData
     /** @return list<CommentData> */
     protected static function commentsFrom(mixed $value): array
     {
-        return self::mapList($value, static fn (array $item): CommentData => CommentData::fromArray($item));
+        return self::listOf($value, static fn (array $item): CommentData => CommentData::fromArray($item));
     }
 
     /** @return list<MediaData> */
     protected static function mediaFrom(mixed $value): array
     {
-        return self::mapList($value, static fn (array $item): MediaData => MediaData::fromArray($item));
+        return self::listOf($value, static fn (array $item): MediaData => MediaData::fromArray($item));
     }
 
     /** @return list<HistoryItemData> */
     protected static function historyFrom(mixed $value): array
     {
-        return self::mapList($value, static fn (array $item): HistoryItemData => HistoryItemData::fromArray($item));
+        return self::listOf($value, static fn (array $item): HistoryItemData => HistoryItemData::fromArray($item));
     }
 
     /** @return list<ScheduledPostData> */
     protected static function scheduledPostsFrom(mixed $value): array
     {
-        return self::mapList($value, static fn (array $item): ScheduledPostData => ScheduledPostData::fromArray($item));
+        return self::listOf($value, static fn (array $item): ScheduledPostData => ScheduledPostData::fromArray($item));
     }
 
     /** @return list<UserProfileData> */
     protected static function userProfilesFrom(mixed $value): array
     {
-        return self::mapList($value, static fn (array $item): UserProfileData => UserProfileData::fromArray($item));
+        return self::listOf($value, static fn (array $item): UserProfileData => UserProfileData::fromArray($item));
     }
 
     /** @return list<ResourceData> */
     protected static function resourcesFrom(mixed $value): array
     {
-        return self::mapList($value, static fn (array $item): ResourceData => ResourceData::fromArray($item));
+        return self::listOf($value, static fn (array $item): ResourceData => ResourceData::fromArray($item));
     }
 
     /** @return list<QueueSlotData> */
     protected static function queueSlotsFrom(mixed $value): array
     {
-        return self::mapList($value, static fn (array $item): QueueSlotData => QueueSlotData::fromArray($item));
-    }
-
-    /**
-     * @template T of ResponseData
-     *
-     * @param  callable(array<string, mixed>): T  $mapper
-     * @return list<T>
-     */
-    private static function mapList(mixed $value, callable $mapper): array
-    {
-        if (! is_array($value)) {
-            return [];
-        }
-
-        return array_values(array_map(
-            static fn (mixed $item) => $mapper(is_array($item) ? $item : []),
-            $value,
-        ));
+        return self::listOf($value, static fn (array $item): QueueSlotData => QueueSlotData::fromArray($item));
     }
 }

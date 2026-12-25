@@ -310,9 +310,9 @@ The SDK also validates documented option relationships, including upload-compati
 
 Upload-Post checks account access, provider permissions, current platform limits, and media processing. Catch `Softgeng\UploadPost\Exceptions\UploadPostException` for API errors. HTTP 422 raises its subclass `UploadPostValidationException` by default. With `throwOnValidation: false`, HTTP 422 still throws the base exception, as HTTP 400 does.
 
-Use `$e->getMessage()`, `$e->status`, and `$e->payload` for the message, HTTP status, and full decoded response. `$e->error_code` and `$e->request_id` default to `null` when absent. Uploads, status responses, retry attempts and API exceptions all expose `UploadResults`, for example `$response->results->youtube?->post_url` and `$e->results->linkedin?->error`.
+Use `$e->getMessage()`, `$e->status`, and `$e->payload` for the message, HTTP status, and full decoded response. `$e->error_code` and `$e->request_id` default to `null` when absent. Uploads and API exceptions expose `results` keyed by platform, for example `$response->results->youtube?->url` and `$e->results->linkedin?->error`. Status responses and retry attempts return `results` as a list, the way the API sends them, so read each entry's `platform`, for example `$status->results[0]->post_url`.
 
-Each platform property returns its first result or `null` if absent. `foreach ($response->results as $platform => $result)` visits each supported destination present once. For the complete original payload, including repeated or unknown entries, use `$response->toArray()` or `$e->payload`.
+Each platform property is `null` when that platform has no result. `foreach ($response->results as $platform => $result)` visits each platform that has one. Results for platforms the SDK doesn't support stay in `$response->toArray()` and `$e->payload`.
 
 An HTTP 200 upload can still fail on individual platforms. Check `$response->results` before retrying so you don't publish twice to destinations that succeeded.
 
@@ -432,7 +432,7 @@ foreach ($history->history as $post) {
 }
 ```
 
-The endpoint response wrappers live in `Softgeng\UploadPost\Data\Responses`; their reusable item/value DTOs live in `Softgeng\UploadPost\Data`. These include `PlatformUploadResult`, `CommentData`, `MediaData`, `HistoryItemData`, `ScheduledPostData`, `UserProfileData`, `ResourceData`, and `QueueSlotData`. `PlatformUploadResult` exposes publish outcome fields including `post_url`, `skipped`, `skip_reason`, `failure_stage`, `thumbnail_error`, `restriction_reason`, `restricted_until`, `retry_after_seconds`, `fallback_to_inbox`, media-processing metadata, and first-comment status; upload responses expose typed usage limits. History responses expose `in_progress`, history items preserve mixed-type `dashboard` values and expose `external_id`/`fallback_to_inbox`, and scheduled responses expose pagination metadata plus item preview, source, platform-content, and timezone fields. Comment and media pagination is a `PaginationData` object. This keeps documented fields discoverable while preserving `raw` for fields that vary by platform or evolve over time.
+The endpoint response wrappers live in `Softgeng\UploadPost\Data\Responses`; their reusable item/value DTOs live in `Softgeng\UploadPost\Data`. These include `PlatformUploadResult`, `CommentData`, `MediaData`, `HistoryItemData`, `ScheduledPostData`, `UserProfileData`, `ResourceData`, and `QueueSlotData`. `PlatformUploadResult` exposes publish outcome fields including `url` (upload results), `post_url` (status results), `skipped`, `skip_reason`, `failure_stage`, `thumbnail_set`, `thumbnail_error`, `thumbnail_pending`, `restriction_reason`, `restricted_until`, `retry_after_seconds`, `fallback_to_inbox` with its `note`, media-processing metadata, first-comment status, YouTube `subtitles` and `playlists` outcomes, and Facebook `collaborators`; upload responses expose typed usage limits. History responses expose `in_progress`, history items preserve mixed-type `dashboard` values and expose `external_id`/`fallback_to_inbox`, and scheduled responses expose pagination metadata plus item preview, source, platform-content, and timezone fields. Comment and media pagination is a `PaginationData` object. This keeps documented fields discoverable while preserving `raw` for fields that vary by platform or evolve over time.
 
 An original failure stays failed even after a successful retry. Check `$result->retried_in?->success` before resubmitting. `$status->retries` lists the attempts and their platform results. For TikTok, read `platform_post_id` and `post_id_resolved_late` on status and history items separately from the initial upload's `post_id`.
 
@@ -462,8 +462,8 @@ Current response types:
 
 | Method | Response type | Common fields |
 | --- | --- | --- |
-| `uploadVideo()`, `uploadPhotos()`, `uploadText()`, `uploadDocument()` | `UploadResponse` | `success`, `request_id`, `external_id`, `job_id`, `scheduled_date`, `queue_slot`, `total_platforms`, `status`, `message`, `results`, `usage`, `warnings` |
-| `getStatus()`, `getJobStatus()` | `StatusResponse` | `request_id`, `external_id`, `job_id`, `approval_id`, `status`, `message`, `completed`, `total`, `results`, `retries`, `last_update` |
+| `uploadVideo()`, `uploadPhotos()`, `uploadText()`, `uploadDocument()` | `UploadResponse` | `success`, `message`, `request_id`, `total_platforms`, `job_id`, `scheduled_date`, `queue_slot`, `results` (keyed by platform), `usage`, and the approval fields `pending_approval`, `approval_id`, `approval_status` (`UploadStatus`), `queued` |
+| `getStatus()`, `getJobStatus()` | `StatusResponse` | `request_id`, `job_id`, `external_id`, `status` (`UploadStatus`), `completed`, `total`, `results` (a list), `last_update`, `message`, `approval_id`, `retries` |
 | `getHistory()` | `HistoryResponse` | `history`, `in_progress`, `total`, `page`, `limit` |
 | `getAnalytics()` | `AnalyticsResponse` | `success`, `data` |
 | `getPostAnalytics()`, `getPostAnalyticsByPlatformId()` | `PostAnalyticsResponse` | `success`, `post`, `platforms` |
@@ -477,12 +477,13 @@ Current response types:
 | `getAudience()` | `AudienceResponse` | Audience demographics, activity, follower history, profile actions, and benchmarks |
 | `getMedia()` | `MediaResponse` | `success`, `media` |
 | `listScheduled()` | `ScheduledPostsResponse` | `scheduled_posts`, `total`, `limit`, `offset` |
-| `editScheduled()` | `ScheduledPostResponse` | `success`, `job_id`, `external_id`, `scheduled_date`, `title`, `caption` |
+| `editScheduled()` | `ScheduledPostResponse` | `success`, `job_id`, `scheduled_date`, `title`, `caption` |
+| `cancelScheduled()` | `CancelScheduledPostResponse` | `success`, `message`, `credits_refunded` |
 | `getQueueSettings()`, `updateQueueSettings()` | `QueueSettingsResponse` | `success`, `configured`, `queue_settings` (`timezone`, `slots`, `days_of_week`, `max_posts_per_slot`, `full_slots`) |
 | `getQueuePreview()` | `QueuePreviewResponse` | `success`, `timezone`, `max_posts_per_slot`, `slots`, `next_available`; each slot exposes `scheduled_posts` and the legacy `scheduled_post` when present |
 | `markQueueSlotFull()`, `unmarkQueueSlotFull()` | `QueueSlotFullResponse` | `success`, `message`, `full_slots` |
 | `getNextAvailableSlot()` | `QueueNextSlotResponse` | `success`, `next_slot`, `message` |
-| `cancelScheduled()`, `deleteUser()`, `createComment()`, `deleteComment()`, `actOnComment()`, `selectFacebookPage()`, `clearFacebookPage()`, `selectLinkedInPage()`, `clearLinkedInPage()` | `ActionResponse` | `success`, `message`, `credits_refunded`, `recipient_id`, `message_id`, `id`, `platform`, `action`, `comment_id`, `facebook_page_id`, `facebook_page_name`, `linkedin_page_id`, `linkedin_page_name`, `result` |
+| `deleteUser()`, `createComment()`, `deleteComment()`, `actOnComment()`, `selectFacebookPage()`, `clearFacebookPage()`, `selectLinkedInPage()`, `clearLinkedInPage()` | `ActionResponse` | `success`, `message`, `recipient_id`, `message_id`, `id`, `platform`, `action`, `comment_id`, `facebook_page_id`, `facebook_page_name`, `linkedin_page_id`, `linkedin_page_name`, `result` |
 | `listUsers()` | `UserProfilesResponse` | `success`, `profiles`, `limit`, `plan` |
 | `getUser()`, `createUser()`, `validateJwt()` | `UserResponse` | `success`, `username`, `profile`, `auto_upgrade` (when creation changed the plan) |
 | `generateJwt()` | `JwtResponse` | `success`, `jwt`, `url`, `access_url`, `duration` |
@@ -493,7 +494,7 @@ Current response types:
 | `getFacebookPage()` | `FacebookPagesResponse` | `success`, `pages`, `selected_page_id`, `selected_page_name` |
 | `getLinkedInPages()` | `LinkedInPagesResponse` | `success`, `pages` |
 | `getLinkedInPage()` | `LinkedInPagesResponse` | `success`, `pages`, `selected_page_id`, `selected_page_name` |
-| `setYouTubeThumbnail()` | `YouTubeThumbnailResponse` | `success`, `video_id`, dimensions, and thumbnail variants |
+| `setYouTubeThumbnail()` | `YouTubeThumbnailResponse` | `success`, `video_id`, `pending`, `message`, `width`, `height`, `thumbnails` (`default`, `high`) |
 
 `GenericResponse` remains available for custom/raw integrations. Analytics, platform metrics, and total impressions expose dedicated response DTOs while retaining `raw` access through `get()` and `toArray()`.
 
@@ -542,7 +543,7 @@ use Softgeng\UploadPost\UploadPostClient;
 $fake = UploadPostClient::fake([
     '/uploadposts/status*' => [
         'request_id' => 'req_123',
-        'status' => 'done',
+        'status' => 'completed',
     ],
 ]);
 

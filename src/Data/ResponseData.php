@@ -69,6 +69,31 @@ abstract readonly class ResponseData
     }
 
     /**
+     * Maps each object entry of a list and skips entries that are not objects.
+     *
+     * @template T
+     *
+     * @param  callable(array<string, mixed>): T  $mapper
+     * @return list<T>
+     */
+    protected static function listOf(mixed $value, callable $mapper): array
+    {
+        if (! is_array($value)) {
+            return [];
+        }
+
+        return array_values(array_map($mapper, array_filter($value, is_array(...))));
+    }
+
+    /**
+     * @return list<string>
+     */
+    protected static function stringsOf(mixed $value): array
+    {
+        return is_array($value) ? array_values(array_filter($value, is_string(...))) : [];
+    }
+
+    /**
      * @return array<int|string, mixed>
      */
     protected static function arrayOrEmpty(mixed $value): array

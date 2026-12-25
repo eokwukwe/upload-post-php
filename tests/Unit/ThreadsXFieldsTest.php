@@ -29,9 +29,9 @@ it('sends the shared text AI label only with Threads and preserves overrides', f
 
 it('separates Instagram Story sharing from Threads success in status and history', function (array $fields, ?ThreadsCrossreshareStatus $expected): void {
     $row = ['platform' => 'threads', 'success' => true] + $fields;
-    $status = StatusResponse::fromArray(['results' => ['threads' => $row]]);
+    $status = StatusResponse::fromArray(['results' => [$row]]);
     $history = HistoryResponse::fromArray(['history' => [$row]]);
-    foreach ([$status->results->threads, $history->history[0]] as $result) {
+    foreach ([$status->results[0], $history->history[0]] as $result) {
         expect($result->success)->toBeTrue()
             ->and($result->crossreshare_to_ig_status)->toBe($expected)
             ->and($result->raw)->toBe($row);

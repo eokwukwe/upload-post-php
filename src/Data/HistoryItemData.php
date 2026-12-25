@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Softgeng\UploadPost\Data;
 
+use Softgeng\UploadPost\Enums\HistoryMediaType;
 use Softgeng\UploadPost\Enums\ThreadsCrossreshareStatus;
 use Softgeng\UploadPost\Support\Arr;
 
@@ -15,7 +16,7 @@ final readonly class HistoryItemData extends ResponseData
         public ?string $user_email = null,
         public ?string $profile_username = null,
         public ?string $platform = null,
-        public ?string $media_type = null,
+        public ?HistoryMediaType $media_type = null,
         public ?string $upload_timestamp = null,
         public ?bool $success = null,
         /** @var string|array<int|string, mixed>|null */
@@ -41,6 +42,8 @@ final readonly class HistoryItemData extends ResponseData
         public ?bool $post_id_resolved_late = null,
         /** @var list<string> */
         public array $warnings = [],
+        public ?bool $first_comment_posted = null,
+        public ?bool $first_comment_posted_late = null,
     ) {
         parent::__construct($raw);
     }
@@ -53,7 +56,7 @@ final readonly class HistoryItemData extends ResponseData
             self::stringOrNull(Arr::get($raw, 'user_email')),
             self::stringOrNull(Arr::get($raw, 'profile_username')),
             self::stringOrNull(Arr::get($raw, 'platform')),
-            self::stringOrNull(Arr::get($raw, 'media_type')),
+            HistoryMediaType::tryFrom(self::stringOrNull(Arr::get($raw, 'media_type')) ?? ''),
             self::stringOrNull(Arr::get($raw, 'upload_timestamp')),
             self::boolOrNull(Arr::get($raw, 'success')),
             self::platformPostId($raw['platform_post_id'] ?? null),
@@ -74,7 +77,9 @@ final readonly class HistoryItemData extends ResponseData
             self::arrayOrEmpty(Arr::get($raw, 'prevalidation_metadata')),
             ThreadsCrossreshareStatus::tryFrom(self::stringOrNull($raw['crossreshare_to_ig_status'] ?? null) ?? ''),
             self::boolOrNull($raw['post_id_resolved_late'] ?? null),
-            array_values(array_filter(self::arrayOrEmpty($raw['warnings'] ?? null), is_string(...))),
+            self::stringsOf($raw['warnings'] ?? null),
+            self::boolOrNull($raw['first_comment_posted'] ?? null),
+            self::boolOrNull($raw['first_comment_posted_late'] ?? null),
         );
     }
 }

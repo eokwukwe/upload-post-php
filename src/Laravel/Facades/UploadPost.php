@@ -16,6 +16,7 @@ use Softgeng\UploadPost\Data\NotificationConfigData;
 use Softgeng\UploadPost\Data\Responses\ActionResponse;
 use Softgeng\UploadPost\Data\Responses\AnalyticsResponse;
 use Softgeng\UploadPost\Data\Responses\AudienceResponse;
+use Softgeng\UploadPost\Data\Responses\CancelScheduledPostResponse;
 use Softgeng\UploadPost\Data\Responses\CommentsResponse;
 use Softgeng\UploadPost\Data\Responses\FacebookPagesResponse;
 use Softgeng\UploadPost\Data\Responses\HistoryResponse;
@@ -67,7 +68,7 @@ use Softgeng\UploadPost\UploadPostClient;
  * @method static PlatformMetricsResponse getPlatformMetrics()
  * @method static MediaResponse getMedia(string $platform, string $user, array<string, string> $query = [])
  * @method static ScheduledPostsResponse listScheduled(?ScheduledPostsQueryData $query = null)
- * @method static ActionResponse cancelScheduled(string $job_id)
+ * @method static CancelScheduledPostResponse cancelScheduled(string $job_id)
  * @method static ScheduledPostResponse editScheduled(string $job_id, ?string $scheduled_date = null, ?string $timezone = null, ?string $title = null, ?string $caption = null)
  * @method static QueueSettingsResponse getQueueSettings(string $profileUsername)
  * @method static QueueSettingsResponse updateQueueSettings(string $profileUsername, array<string, mixed> $settings = [])

@@ -23,6 +23,7 @@ use Softgeng\UploadPost\Data\NotificationConfigData;
 use Softgeng\UploadPost\Data\Responses\ActionResponse;
 use Softgeng\UploadPost\Data\Responses\AnalyticsResponse;
 use Softgeng\UploadPost\Data\Responses\AudienceResponse;
+use Softgeng\UploadPost\Data\Responses\CancelScheduledPostResponse;
 use Softgeng\UploadPost\Data\Responses\CommentsResponse;
 use Softgeng\UploadPost\Data\Responses\FacebookPagesResponse;
 use Softgeng\UploadPost\Data\Responses\HistoryResponse;
@@ -355,11 +356,11 @@ final readonly class UploadPostClient
         );
     }
 
-    public function cancelScheduled(string $job_id): ActionResponse
+    public function cancelScheduled(string $job_id): CancelScheduledPostResponse
     {
         $this->requireNonBlank($job_id, 'job_id');
 
-        return ActionResponse::fromArray($this->delete('/uploadposts/schedule/'.rawurlencode($job_id)));
+        return CancelScheduledPostResponse::fromArray($this->delete('/uploadposts/schedule/'.rawurlencode($job_id)));
     }
 
     public function editScheduled(

@@ -40,6 +40,8 @@ function uploadPostClientWithFake(HttpFactory $http, array $payload = []): Uploa
             'status' => 'ok',
             'message' => 'done',
             'data' => [['id' => 1]],
+            'history' => [['id' => 1]],
+            'scheduled_posts' => [['id' => 1]],
             'pages' => [[
                 'id' => '109876543210987',
                 'name' => 'My Business Page',

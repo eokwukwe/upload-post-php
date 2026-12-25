@@ -6,6 +6,7 @@ namespace Softgeng\UploadPost\Data\Responses;
 
 use Softgeng\UploadPost\Data\UploadResults;
 use Softgeng\UploadPost\Data\UsageData;
+use Softgeng\UploadPost\Enums\UploadStatus;
 use Softgeng\UploadPost\Support\Arr;
 
 final readonly class UploadResponse extends ApiResponse
@@ -15,19 +16,19 @@ final readonly class UploadResponse extends ApiResponse
      */
     public function __construct(
         array $raw,
-        public ?string $request_id = null,
-        public ?string $job_id = null,
-        public ?string $status = null,
-        public ?string $message = null,
         public ?bool $success = null,
-        public UploadResults $results = new UploadResults,
-        public ?string $external_id = null,
+        public ?string $message = null,
+        public ?string $request_id = null,
         public ?int $total_platforms = null,
+        public ?string $job_id = null,
         public ?string $scheduled_date = null,
-        public ?UsageData $usage = null,
-        /** @var list<string> */
-        public array $warnings = [],
         public ?string $queue_slot = null,
+        public UploadResults $results = new UploadResults,
+        public ?UsageData $usage = null,
+        public ?bool $pending_approval = null,
+        public ?string $approval_id = null,
+        public ?UploadStatus $approval_status = null,
+        public ?bool $queued = null,
     ) {
         parent::__construct($raw);
     }
@@ -39,18 +40,19 @@ final readonly class UploadResponse extends ApiResponse
     {
         return new self(
             raw: $raw,
-            request_id: self::stringOrNull(Arr::get($raw, 'request_id')),
-            job_id: self::stringOrNull(Arr::get($raw, 'job_id')),
-            status: self::stringOrNull(Arr::get($raw, 'status')),
-            message: self::stringOrNull(Arr::get($raw, 'message')),
             success: self::boolOrNull(Arr::get($raw, 'success')),
-            results: UploadResults::fromArray(self::arrayOrEmpty($raw['results'] ?? null)),
-            external_id: self::stringOrNull(Arr::get($raw, 'external_id')),
+            message: self::stringOrNull(Arr::get($raw, 'message')),
+            request_id: self::stringOrNull(Arr::get($raw, 'request_id')),
             total_platforms: self::intOrNull(Arr::get($raw, 'total_platforms')),
+            job_id: self::stringOrNull(Arr::get($raw, 'job_id')),
             scheduled_date: self::stringOrNull(Arr::get($raw, 'scheduled_date')),
-            usage: is_array(Arr::get($raw, 'usage')) ? UsageData::fromArray(Arr::get($raw, 'usage')) : null,
-            warnings: array_values(array_filter(self::arrayOrEmpty(Arr::get($raw, 'warnings')), is_string(...))),
             queue_slot: self::stringOrNull($raw['queue_slot'] ?? null),
+            results: UploadResults::fromArray(self::arrayOrEmpty($raw['results'] ?? null)),
+            usage: is_array($raw['usage'] ?? null) ? UsageData::fromArray($raw['usage']) : null,
+            pending_approval: self::boolOrNull($raw['pending_approval'] ?? null),
+            approval_id: self::stringOrNull($raw['approval_id'] ?? null),
+            approval_status: UploadStatus::tryFrom(self::stringOrNull($raw['approval_status'] ?? null) ?? ''),
+            queued: self::boolOrNull($raw['queued'] ?? null),
         );
     }
 }

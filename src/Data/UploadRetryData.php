@@ -6,11 +6,15 @@ namespace Softgeng\UploadPost\Data;
 
 final readonly class UploadRetryData extends ResponseData
 {
+    /**
+     * @param  array<string, mixed>  $raw
+     * @param  list<PlatformUploadResult>  $results
+     */
     public function __construct(
         array $raw,
         public ?string $request_id = null,
         public ?string $retry_of_request_id = null,
-        public UploadResults $results = new UploadResults,
+        public array $results = [],
     ) {
         parent::__construct($raw);
     }
@@ -22,7 +26,7 @@ final readonly class UploadRetryData extends ResponseData
             $raw,
             self::stringOrNull($raw['request_id'] ?? null),
             self::stringOrNull($raw['retry_of_request_id'] ?? null),
-            UploadResults::fromArray(self::arrayOrEmpty($raw['results'] ?? null)),
+            self::listOf($raw['results'] ?? null, PlatformUploadResult::fromArray(...)),
         );
     }
 }

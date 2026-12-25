@@ -68,6 +68,8 @@ use Softgeng\UploadPost\Enums\JwtLanguage;
 use Softgeng\UploadPost\Enums\LinkedInPollDuration;
 use Softgeng\UploadPost\Enums\LinkedInVisibility;
 use Softgeng\UploadPost\Enums\Platform;
+use Softgeng\UploadPost\Enums\ScheduledPostType;
+use Softgeng\UploadPost\Enums\UploadStatus;
 use Softgeng\UploadPost\Enums\WebhookEvent;
 use Softgeng\UploadPost\Enums\XReplySettings;
 use Softgeng\UploadPost\Enums\YouTubeLicense;
@@ -780,8 +782,8 @@ test('current-platform helper responses expose documented fields', function (): 
     expect($thumbnail->video_id)->toBe('video-1')
         ->and($thumbnail->width)->toBe(1280)
         ->and($thumbnail->height)->toBe(720)
-        ->and($thumbnail->thumbnails['default'])->toBeInstanceOf(YouTubeThumbnailData::class)
-        ->and($thumbnail->thumbnails['default']->url)->toBe('https://example.com/thumb.jpg');
+        ->and($thumbnail->thumbnails?->default)->toBeInstanceOf(YouTubeThumbnailData::class)
+        ->and($thumbnail->thumbnails?->default?->url)->toBe('https://example.com/thumb.jpg');
 });
 
 test('explicit current platform options round trip without an additional fields bag', function (): void {
@@ -1076,7 +1078,7 @@ test('response DTOs expose typed fields and raw payloads', function (): void {
     $listFromItems = ListResponse::fromArray(['items' => [['id' => 2]]]);
     $listFromRawList = ListResponse::fromArray([['id' => 3]]);
     $status = StatusResponse::fromArray([
-        'status' => 'done',
+        'status' => 'completed',
         'request_id' => 123,
         'job_id' => 'job',
         'completed' => '1',
@@ -1097,7 +1099,7 @@ test('response DTOs expose typed fields and raw payloads', function (): void {
         ]],
         'last_update' => '2026-01-01T00:00:00Z',
     ]);
-    $upload = UploadResponse::fromArray(['success' => true, 'request_id' => 123, 'external_id' => 'post-123', 'job_id' => 456, 'status' => 'queued', 'message' => 'ok', 'warnings' => ['top-level warning'], 'results' => ['linkedin' => ['id' => 1, 'article_id' => 2, 'draft' => false, 'photos_were_processed' => true, 'video_was_transcoded' => true, 'video_urn' => 'urn:li:video:1', 'document_urn' => 'urn:li:document:1', 'content_type' => 'application/pdf', 'file_size' => '42', 'filename' => 'deck.pdf', 'error_source' => 'linkedin', 'linkedin_status' => 502, 'retryable' => true, 'changes' => ['caption' => true], 'changes_per_image' => [['resized' => true]], 'prevalidation_metadata' => ['duration' => 10], 'first_comment_posted' => true, 'warnings' => ['notice']]], 'total_platforms' => '2', 'scheduled_date' => '2026-01-01T12:00:00Z', 'usage' => ['count' => '2', 'limit' => 100, 'last_reset' => '2026-01-01T00:00:00Z']]);
+    $upload = UploadResponse::fromArray(['success' => true, 'request_id' => 123, 'job_id' => 456, 'message' => 'ok', 'results' => ['linkedin' => ['platform' => 'linkedin', 'post_id' => 1, 'article_id' => 2, 'draft' => false, 'photos_were_processed' => true, 'video_was_transcoded' => true, 'video_urn' => 'urn:li:video:1', 'document_urn' => 'urn:li:document:1', 'content_type' => 'application/pdf', 'file_size' => '42', 'filename' => 'deck.pdf', 'error_source' => 'linkedin', 'linkedin_status' => 502, 'retryable' => true, 'changes' => ['caption' => true], 'changes_per_image' => [['resized' => true]], 'prevalidation_metadata' => ['duration' => 10], 'first_comment_posted' => true, 'warnings' => ['notice']]], 'total_platforms' => '2', 'scheduled_date' => '2026-01-01T12:00:00Z', 'usage' => ['count' => '2', 'limit' => 100, 'last_reset' => '2026-01-01T00:00:00Z']]);
     $impressions = TotalImpressionsResponse::fromArray([
         'success' => true,
         'profile_username' => 'profile',
@@ -1108,11 +1110,6 @@ test('response DTOs expose typed fields and raw payloads', function (): void {
         'per_platform' => ['instagram' => 42],
         'per_day' => ['2026-01-01' => 42],
         'platforms_filter' => ['instagram', 123],
-    ]);
-    $action = ActionResponse::fromArray([
-        'success' => true,
-        'message' => 'Job cancelled.',
-        'credits_refunded' => '2',
     ]);
     $postAnalytics = PostAnalyticsResponse::fromArray([
         'success' => true,
@@ -1179,14 +1176,14 @@ test('response DTOs expose typed fields and raw payloads', function (): void {
         'limit' => '20',
         'offset' => '0',
     ]);
-    $scheduledRootList = ScheduledPostsResponse::fromArray([[
+    $scheduledRootList = ScheduledPostsResponse::fromArray(['scheduled_posts' => [[
         'job_id' => 'job-from-root-list',
         'scheduled_date' => '2026-01-01T12:00:00Z',
         'post_type' => 'video',
         'profile_username' => 'profile',
         'title' => 'Scheduled post',
         'external_id' => 'cms-post-123',
-    ]]);
+    ]]]);
     $scheduledPost = ScheduledPostResponse::fromArray(['success' => true, 'job_id' => 'job', 'scheduled_date' => '2026-01-01T00:00:00Z', 'title' => 'Title', 'caption' => 'Caption']);
     $resources = ResourceListResponse::fromArray(['success' => true, 'pages' => [['id' => 'page']]], 'pages');
     $facebookPages = FacebookPagesResponse::fromArray(['success' => true, 'pages' => [['id' => 'facebook-page', 'followers' => '42', 'likes' => 40]]]);
@@ -1280,25 +1277,24 @@ test('response DTOs expose typed fields and raw payloads', function (): void {
         ->and($listFromRawList->items[0]->id)->toBe('3')
         ->and(ListResponse::fromArray(['data' => 'invalid'])->items)->toBe([])
         ->and(CommentsResponse::fromArray(['comments' => 'invalid'])->comments)->toBe([])
-        ->and($status->status)->toBe('done')
+        ->and($status->status)->toBe(UploadStatus::Completed)
         ->and($status->request_id)->toBe('123')
         ->and($status->job_id)->toBe('job')
         ->and($status->completed)->toBe(1)
         ->and($status->total)->toBe(2)
         ->and($status->message)->toBe('Published successfully')
-        ->and($status->results->tiktok->platform)->toBe('tiktok')
-        ->and($status->results->tiktok->upload_timestamp)->toBe('2026-01-01T00:00:00Z')
-        ->and($status->results->tiktok->skipped)->toBeTrue()
-        ->and($status->results->tiktok->skip_reason)->toBe('profile_platform_not_configured')
-        ->and($status->results->tiktok->failure_stage)->toBe('profile_platform_validation')
-        ->and($status->results->tiktok->thumbnail_error)->toBe('LinkedIn rejected the thumbnail.')
-        ->and($status->results->tiktok->url)->toBe('Video sent to Inbox (No Public URL)')
-        ->and($status->results->tiktok->post_url)->toBe('Video sent to Inbox (No Public URL)')
-        ->and($status->results->tiktok->restriction_reason)->toBe('daily_upload_limit')
-        ->and($status->results->tiktok->restricted_until)->toBe('2026-01-01T02:00:00Z')
-        ->and($status->results->tiktok->retry_after_seconds)->toBe(3600)
-        ->and($status->results->tiktok->fallback_to_inbox)->toBeTrue()
-        ->and($action->credits_refunded)->toBe(2)
+        ->and($status->results[0]->platform)->toBe('tiktok')
+        ->and($status->results[0]->upload_timestamp)->toBe('2026-01-01T00:00:00Z')
+        ->and($status->results[0]->skipped)->toBeTrue()
+        ->and($status->results[0]->skip_reason)->toBe('profile_platform_not_configured')
+        ->and($status->results[0]->failure_stage)->toBe('profile_platform_validation')
+        ->and($status->results[0]->thumbnail_error)->toBe('LinkedIn rejected the thumbnail.')
+        ->and($status->results[0]->url)->toBeNull()
+        ->and($status->results[0]->post_url)->toBe('Video sent to Inbox (No Public URL)')
+        ->and($status->results[0]->restriction_reason)->toBe('daily_upload_limit')
+        ->and($status->results[0]->restricted_until)->toBe('2026-01-01T02:00:00Z')
+        ->and($status->results[0]->retry_after_seconds)->toBe(3600)
+        ->and($status->results[0]->fallback_to_inbox)->toBeTrue()
         ->and($postAnalytics->success)->toBeTrue()
         ->and($postAnalytics->post?->request_id)->toBe('request-123')
         ->and($postAnalytics->post?->source)->toBe('api_uploaded')
@@ -1312,12 +1308,9 @@ test('response DTOs expose typed fields and raw payloads', function (): void {
         ->and($platformMetrics->platforms->youtube->metric_labels)->toBe(['views' => 'Video Views'])
         ->and($status->last_update)->toBe('2026-01-01T00:00:00Z')
         ->and($upload->request_id)->toBe('123')
-        ->and($upload->external_id)->toBe('post-123')
         ->and($upload->job_id)->toBe('456')
-        ->and($upload->status)->toBe('queued')
         ->and($upload->message)->toBe('ok')
         ->and($upload->success)->toBeTrue()
-        ->and($upload->warnings)->toBe(['top-level warning'])
         ->and($upload->total_platforms)->toBe(2)
         ->and($upload->scheduled_date)->toBe('2026-01-01T12:00:00Z')
         ->and($upload->usage?->count)->toBe(2)
@@ -1369,7 +1362,7 @@ test('response DTOs expose typed fields and raw payloads', function (): void {
         ->and($scheduled->scheduled_posts[0]->source_filename)->toBe('video.mp4')
         ->and($scheduled->scheduled_posts[0]->caption)->toBe('Caption')
         ->and($scheduled->scheduled_posts[0]->description)->toBe('Description')
-        ->and($scheduled->scheduled_posts[0]->platform_content)->toBe(['tiktok' => ['title' => 'Title']])
+        ->and($scheduled->scheduled_posts[0]->platform_content['tiktok']->title)->toBe('Title')
         ->and($scheduled->scheduled_posts[0]->fields)->toBe(['privacy_level' => 'PUBLIC_TO_EVERYONE'])
         ->and($scheduled->scheduled_posts[0]->has_cover)->toBeTrue()
         ->and($scheduled->scheduled_posts[0]->cover_preview_url)->toBe('https://example.com/cover.jpg')
@@ -1380,6 +1373,7 @@ test('response DTOs expose typed fields and raw payloads', function (): void {
         ->and($scheduledRootList->scheduled_posts[0]->job_id)->toBe('job-from-root-list')
         ->and($scheduledRootList->scheduled_posts[0]->profile_username)->toBe('profile')
         ->and($scheduledRootList->scheduled_posts[0]->external_id)->toBe('cms-post-123')
+        ->and($scheduledRootList->scheduled_posts[0]->post_type)->toBe(ScheduledPostType::Video)
         ->and($scheduledPost->job_id)->toBe('job')
         ->and($scheduledPost->caption)->toBe('Caption')
         ->and($resources->items[0]->id)->toBe('page')
@@ -1975,11 +1969,11 @@ test('LinkedIn poll duration validates documented values', function (): void {
 
 test('YouTube retry timing distinguishes automatic rescheduling from a quota reset', function (): void {
     $limit = ['error_code' => 'youtube_project_daily_upload_limit'];
-    $deferred = StatusResponse::fromArray(['results' => ['youtube' => $limit + [
+    $deferred = StatusResponse::fromArray(['results' => [$limit + [
         'retry_at' => '2026-12-23T08:23:00+00:00',
         'retry_after' => '2026-12-23T08:00:00Z',
-    ]]])->results->youtube;
-    $failed = StatusResponse::fromArray(['results' => ['youtube' => $limit + ['retry_after' => 0]]])->results->youtube;
+    ]]])->results[0];
+    $failed = StatusResponse::fromArray(['results' => [$limit + ['retry_after' => 0]]])->results[0];
 
     expect($deferred->retry_at)->toBe('2026-12-23T08:23:00+00:00')
         ->and($deferred->retry_after)->toBe('2026-12-23T08:00:00Z')

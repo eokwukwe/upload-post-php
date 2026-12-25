@@ -13,6 +13,7 @@ use Softgeng\UploadPost\Data\UploadPhotosData;
 use Softgeng\UploadPost\Data\UploadTextData;
 use Softgeng\UploadPost\Data\UploadVideoData;
 use Softgeng\UploadPost\Enums\Platform;
+use Softgeng\UploadPost\Enums\UploadStatus;
 use Softgeng\UploadPost\Exceptions\UploadPostConnectionException;
 use Softgeng\UploadPost\Exceptions\UploadPostException;
 use Softgeng\UploadPost\Exceptions\UploadPostValidationException;
@@ -107,7 +108,7 @@ it('sends idempotency keys with the documented upload types', function (): void 
 it('uses the explicit api key when make receives an existing config', function (): void {
     $http = new HttpFactory;
     $http->fake([
-        'https://api.upload-post.com/api/uploadposts/status*' => $http->response(['status' => 'done'], 200),
+        'https://api.upload-post.com/api/uploadposts/status*' => $http->response(['status' => 'completed'], 200),
     ]);
 
     $client = UploadPostClient::make('fresh-key', new UploadPostConfig(apiKey: 'stale-key'), $http);
@@ -120,12 +121,12 @@ it('uses the explicit api key when make receives an existing config', function (
 it('can be created with only an api key through make', function (): void {
     $http = new HttpFactory;
     $http->fake([
-        'https://api.upload-post.com/api/uploadposts/status*' => $http->response(['status' => 'done'], 200),
+        'https://api.upload-post.com/api/uploadposts/status*' => $http->response(['status' => 'completed'], 200),
     ]);
 
     $client = UploadPostClient::make('fresh-key', httpFactory: $http);
 
-    expect($client->getStatus('req_123')->status)->toBe('done');
+    expect($client->getStatus('req_123')->status)->toBe(UploadStatus::Completed);
 
     $http->assertSent(fn ($request): bool => $request->hasHeader('Authorization', 'Apikey fresh-key'));
 });
@@ -144,7 +145,7 @@ it('does not retry JSON mutations but retries read requests', function (): void 
         if (str_contains($request->url(), '/uploadposts/status')) {
             $readAttempts++;
 
-            return $http->response(['status' => 'done'], $readAttempts === 1 ? 500 : 200);
+            return $http->response(['status' => 'completed'], $readAttempts === 1 ? 500 : 200);
         }
 
         return $http->response([], 404);
@@ -158,7 +159,7 @@ it('does not retry JSON mutations but retries read requests', function (): void 
         platform: 'facebook',
         post_id: 'post_123',
     )))->toThrow(UploadPostException::class)
-        ->and($client->getStatus('req_123')->status)->toBe('done')
+        ->and($client->getStatus('req_123')->status)->toBe(UploadStatus::Completed)
         ->and($mutationAttempts)->toBe(1)
         ->and($readAttempts)->toBe(2);
 });
@@ -186,7 +187,6 @@ it('preserves error details and mixed platform outcomes', function (int $status,
             ->and($e->error_code)->toBe('invalid_parameter')
             ->and($e->request_id)->toBe('request-42')
             ->and($e->results->x->post_id)->toBe('123')
-            ->and($e->results->linkedin->platform)->toBe('linkedin')
             ->and($e->results->linkedin->error)->toBe('Title too long')
             ->and($e->results->linkedin->linkedin_status)->toBe(422)
             ->and($e->payload)->toBe($payload);

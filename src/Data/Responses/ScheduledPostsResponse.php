@@ -30,9 +30,7 @@ final readonly class ScheduledPostsResponse extends ApiResponse
     {
         return new self(
             $raw,
-            self::scheduledPostsFrom(
-                array_is_list($raw) ? $raw : (Arr::get($raw, 'scheduled_posts') ?? Arr::get($raw, 'data') ?? Arr::get($raw, 'items')),
-            ),
+            self::scheduledPostsFrom(Arr::get($raw, 'scheduled_posts')),
             self::intOrNull(Arr::get($raw, 'total')),
             self::intOrNull(Arr::get($raw, 'limit')),
             self::intOrNull(Arr::get($raw, 'offset')),

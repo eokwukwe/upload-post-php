@@ -25,7 +25,6 @@ final readonly class ActionResponse extends ApiResponse
         public ?string $facebook_page_name = null,
         public ?string $linkedin_page_id = null,
         public ?string $linkedin_page_name = null,
-        public ?int $credits_refunded = null,
         /** @var array<string, mixed> */
         public array $result = [],
     ) {
@@ -51,7 +50,6 @@ final readonly class ActionResponse extends ApiResponse
             self::stringOrNull(Arr::get($raw, 'facebook_page_name')),
             self::stringOrNull(Arr::get($raw, 'linkedin_page_id')),
             self::stringOrNull(Arr::get($raw, 'linkedin_page_name')),
-            self::intOrNull(Arr::get($raw, 'credits_refunded')),
             is_array(Arr::get($raw, 'result')) ? Arr::get($raw, 'result') : [],
         );
     }

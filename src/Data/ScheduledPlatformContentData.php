@@ -1,0 +1,27 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Softgeng\UploadPost\Data;
+
+final readonly class ScheduledPlatformContentData extends ResponseData
+{
+    /** @param array<string, mixed> $raw */
+    public function __construct(
+        array $raw,
+        public ?string $title = null,
+        public ?string $caption = null,
+    ) {
+        parent::__construct($raw);
+    }
+
+    /** @param array<string, mixed> $raw */
+    public static function fromArray(array $raw): self
+    {
+        return new self(
+            $raw,
+            self::stringOrNull($raw['title'] ?? null),
+            self::stringOrNull($raw['caption'] ?? null),
+        );
+    }
+}

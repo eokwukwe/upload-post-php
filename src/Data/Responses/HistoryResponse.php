@@ -32,7 +32,7 @@ final readonly class HistoryResponse extends ApiResponse
     {
         return new self(
             $raw,
-            self::historyFrom(Arr::get($raw, 'history') ?? Arr::get($raw, 'data') ?? Arr::get($raw, 'items')),
+            self::historyFrom(Arr::get($raw, 'history')),
             self::intOrNull(Arr::get($raw, 'total')),
             self::intOrNull(Arr::get($raw, 'page')),
             self::intOrNull(Arr::get($raw, 'limit')),
