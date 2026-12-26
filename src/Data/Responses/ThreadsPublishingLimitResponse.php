@@ -16,6 +16,8 @@ final readonly class ThreadsPublishingLimitResponse extends ApiResponse
         public ?string $platform = null,
         public ?ThreadsPublishingQuotaData $posts = null,
         public ?ThreadsPublishingQuotaData $replies = null,
+        public ?ThreadsPublishingQuotaData $deletes = null,
+        public ?ThreadsPublishingQuotaData $location_searches = null,
         public ?string $fetched_at = null,
         public ?bool $cached = null,
     ) {
@@ -31,6 +33,8 @@ final readonly class ThreadsPublishingLimitResponse extends ApiResponse
             self::stringOrNull(Arr::get($raw, 'platform')),
             is_array(Arr::get($raw, 'posts')) ? ThreadsPublishingQuotaData::fromArray(Arr::get($raw, 'posts')) : null,
             is_array(Arr::get($raw, 'replies')) ? ThreadsPublishingQuotaData::fromArray(Arr::get($raw, 'replies')) : null,
+            is_array(Arr::get($raw, 'deletes')) ? ThreadsPublishingQuotaData::fromArray(Arr::get($raw, 'deletes')) : null,
+            is_array(Arr::get($raw, 'location_searches')) ? ThreadsPublishingQuotaData::fromArray(Arr::get($raw, 'location_searches')) : null,
             self::stringOrNull(Arr::get($raw, 'fetched_at')),
             self::boolOrNull(Arr::get($raw, 'cached')),
         );

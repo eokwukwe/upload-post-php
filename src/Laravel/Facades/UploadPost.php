@@ -13,7 +13,6 @@ use Softgeng\UploadPost\Data\DeleteCommentData;
 use Softgeng\UploadPost\Data\GenerateJwtData;
 use Softgeng\UploadPost\Data\HistoryQueryData;
 use Softgeng\UploadPost\Data\NotificationConfigData;
-use Softgeng\UploadPost\Data\Responses\ActionResponse;
 use Softgeng\UploadPost\Data\Responses\AnalyticsResponse;
 use Softgeng\UploadPost\Data\Responses\AudienceResponse;
 use Softgeng\UploadPost\Data\Responses\CachedPostAnalyticsResponse;
@@ -22,12 +21,17 @@ use Softgeng\UploadPost\Data\Responses\CommentActionResponse;
 use Softgeng\UploadPost\Data\Responses\CommentsResponse;
 use Softgeng\UploadPost\Data\Responses\CreateCommentResponse;
 use Softgeng\UploadPost\Data\Responses\DeleteCommentResponse;
+use Softgeng\UploadPost\Data\Responses\FacebookPagePinResponse;
+use Softgeng\UploadPost\Data\Responses\FacebookPageSelectionResponse;
 use Softgeng\UploadPost\Data\Responses\FacebookPagesResponse;
 use Softgeng\UploadPost\Data\Responses\HistoryResponse;
 use Softgeng\UploadPost\Data\Responses\InstagramPublishingLimitResponse;
 use Softgeng\UploadPost\Data\Responses\JwtResponse;
+use Softgeng\UploadPost\Data\Responses\LinkedInPagePinResponse;
+use Softgeng\UploadPost\Data\Responses\LinkedInPageSelectionResponse;
 use Softgeng\UploadPost\Data\Responses\LinkedInPagesResponse;
 use Softgeng\UploadPost\Data\Responses\MediaResponse;
+use Softgeng\UploadPost\Data\Responses\MessageResponse;
 use Softgeng\UploadPost\Data\Responses\NotificationConfigResponse;
 use Softgeng\UploadPost\Data\Responses\PlatformMetricsResponse;
 use Softgeng\UploadPost\Data\Responses\PostAnalyticsResponse;
@@ -40,8 +44,9 @@ use Softgeng\UploadPost\Data\Responses\ScheduledPostsResponse;
 use Softgeng\UploadPost\Data\Responses\StatusResponse;
 use Softgeng\UploadPost\Data\Responses\ThreadsPublishingLimitResponse;
 use Softgeng\UploadPost\Data\Responses\TikTokLocationsResponse;
-use Softgeng\UploadPost\Data\Responses\TikTokMusicResponse;
+use Softgeng\UploadPost\Data\Responses\TikTokMusicSearchResponse;
 use Softgeng\UploadPost\Data\Responses\TikTokPublishingSettingsResponse;
+use Softgeng\UploadPost\Data\Responses\TikTokTrendingMusicResponse;
 use Softgeng\UploadPost\Data\Responses\TotalImpressionsResponse;
 use Softgeng\UploadPost\Data\Responses\UploadResponse;
 use Softgeng\UploadPost\Data\Responses\UserPreferencesResponse;
@@ -55,6 +60,7 @@ use Softgeng\UploadPost\Data\UploadTextData;
 use Softgeng\UploadPost\Data\UploadVideoData;
 use Softgeng\UploadPost\Enums\BenchmarkCategory;
 use Softgeng\UploadPost\Enums\Platform;
+use Softgeng\UploadPost\Enums\TikTokMusicDateRange;
 use Softgeng\UploadPost\Support\UploadPostConfig;
 use Softgeng\UploadPost\Testing\UploadPostFake;
 use Softgeng\UploadPost\UploadPostClient;
@@ -86,7 +92,7 @@ use Softgeng\UploadPost\UploadPostClient;
  * @method static UserProfilesResponse listUsers()
  * @method static UserResponse createUser(string $username)
  * @method static UserResponse getUser(string $username)
- * @method static ActionResponse deleteUser(string $username)
+ * @method static MessageResponse deleteUser(string $username)
  * @method static JwtResponse generateJwt(GenerateJwtData $data)
  * @method static UserResponse validateJwt(string $jwt)
  * @method static UserPreferencesResponse getUserPreferences()
@@ -100,18 +106,18 @@ use Softgeng\UploadPost\UploadPostClient;
  * @method static DeleteCommentResponse deleteComment(DeleteCommentData $data)
  * @method static CommentActionResponse actOnComment(CommentActionData $data)
  * @method static FacebookPagesResponse getFacebookPages(?string $profile = null)
- * @method static FacebookPagesResponse getFacebookPage(string $profileUsername)
- * @method static ActionResponse selectFacebookPage(string $pageId, string $profileUsername)
- * @method static ActionResponse clearFacebookPage(string $profileUsername)
+ * @method static FacebookPageSelectionResponse getFacebookPage(string $profileUsername)
+ * @method static FacebookPagePinResponse selectFacebookPage(string $pageId, string $profileUsername)
+ * @method static MessageResponse clearFacebookPage(string $profileUsername)
  * @method static LinkedInPagesResponse getLinkedInPages(?string $profile = null)
- * @method static LinkedInPagesResponse getLinkedInPage(string $profileUsername)
- * @method static ActionResponse selectLinkedInPage(string $pageId, string $profileUsername)
- * @method static ActionResponse clearLinkedInPage(string $profileUsername)
- * @method static TikTokMusicResponse getTikTokTrendingMusic(string $profile, ?string $genre = null, ?string $countryCode = null, ?string $dateRange = null)
- * @method static TikTokMusicResponse searchTikTokMusic(string $profile, ?string $q = null, ?string $genre = null, ?string $countryCode = null, ?string $dateRange = null, ?int $limit = null)
- * @method static TikTokLocationsResponse getTikTokLocations(string $profile, string $q)
- * @method static TikTokPublishingSettingsResponse getTikTokPublishingSettings(string $profile)
- * @method static InstagramPublishingLimitResponse getInstagramPublishingLimit(string $profile, ?bool $refresh = null)
+ * @method static LinkedInPageSelectionResponse getLinkedInPage(string $profileUsername)
+ * @method static LinkedInPagePinResponse selectLinkedInPage(string $pageId, string $profileUsername)
+ * @method static MessageResponse clearLinkedInPage(string $profileUsername)
+ * @method static TikTokTrendingMusicResponse getTikTokTrendingMusic(string $user, ?string $genre = null, ?string $countryCode = null, ?TikTokMusicDateRange $dateRange = null)
+ * @method static TikTokMusicSearchResponse searchTikTokMusic(string $user, ?string $q = null, ?string $genre = null, ?string $countryCode = null, ?TikTokMusicDateRange $dateRange = null, ?int $limit = null)
+ * @method static TikTokLocationsResponse getTikTokLocations(string $user, string $q)
+ * @method static TikTokPublishingSettingsResponse getTikTokPublishingSettings(string $user)
+ * @method static InstagramPublishingLimitResponse getInstagramPublishingLimit(string $user, ?bool $refresh = null)
  * @method static ThreadsPublishingLimitResponse getThreadsPublishingLimit(string $user, ?bool $refresh = null)
  * @method static AudienceResponse getAudience(string $user, ?string $startDate = null, ?string $endDate = null, ?BenchmarkCategory $benchmarkCategory = null, Platform $platform = Platform::TikTok)
  * @method static YouTubeThumbnailResponse setYouTubeThumbnail(string $user, string $videoId, string|object|null $thumbnail = null, ?string $thumbnailUrl = null)

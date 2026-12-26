@@ -24,15 +24,10 @@ final readonly class TikTokMusicCatalogData extends ResponseData
     /** @param array<string, mixed> $raw */
     public static function fromArray(array $raw): self
     {
-        $genres = Arr::get($raw, 'genres_indexed');
-
         return new self(
             $raw,
             self::intOrNull(Arr::get($raw, 'tracks_indexed')),
-            is_array($genres) ? array_values(array_filter(
-                array_map(self::stringOrNull(...), $genres),
-                static fn (?string $genre): bool => $genre !== null,
-            )) : [],
+            self::stringsOf(Arr::get($raw, 'genres_indexed')),
             self::boolOrNull(Arr::get($raw, 'cached')),
         );
     }

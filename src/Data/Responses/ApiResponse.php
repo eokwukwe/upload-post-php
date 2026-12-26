@@ -5,8 +5,6 @@ declare(strict_types=1);
 namespace Softgeng\UploadPost\Data\Responses;
 
 use Softgeng\UploadPost\Data\HistoryItemData;
-use Softgeng\UploadPost\Data\QueueSlotData;
-use Softgeng\UploadPost\Data\ResourceData;
 use Softgeng\UploadPost\Data\ResponseData;
 use Softgeng\UploadPost\Data\ResponseItem;
 use Softgeng\UploadPost\Data\ScheduledPostData;
@@ -45,17 +43,5 @@ abstract readonly class ApiResponse extends ResponseData
     protected static function userProfilesFrom(mixed $value): array
     {
         return self::listOf($value, static fn (array $item): UserProfileData => UserProfileData::fromArray($item));
-    }
-
-    /** @return list<ResourceData> */
-    protected static function resourcesFrom(mixed $value): array
-    {
-        return self::listOf($value, static fn (array $item): ResourceData => ResourceData::fromArray($item));
-    }
-
-    /** @return list<QueueSlotData> */
-    protected static function queueSlotsFrom(mixed $value): array
-    {
-        return self::listOf($value, static fn (array $item): QueueSlotData => QueueSlotData::fromArray($item));
     }
 }

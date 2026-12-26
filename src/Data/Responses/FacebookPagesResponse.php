@@ -4,40 +4,32 @@ declare(strict_types=1);
 
 namespace Softgeng\UploadPost\Data\Responses;
 
-use Softgeng\UploadPost\Support\Arr;
+use Softgeng\UploadPost\Data\FacebookPageData;
 
-final readonly class FacebookPagesResponse extends ResourceListResponse
+final readonly class FacebookPagesResponse extends ApiResponse
 {
-    public function __construct(
-        array $raw,
-        ?bool $success = null,
-        array $items = [],
-        public ?string $selected_page_id = null,
-        public ?string $selected_page_name = null,
-    ) {
-        parent::__construct($raw, $success, $items);
-    }
-
-    public function __get(string $name): mixed
-    {
-        if ($name === 'pages') {
-            return $this->items;
-        }
-
-        return null;
-    }
-
     /**
      * @param  array<string, mixed>  $raw
+     * @param  bool|null  $page_pin_required  True when a limited team member gets no Pages until one is pinned to the profile
+     * @param  list<FacebookPageData>  $pages
      */
-    public static function fromArray(array $raw, string $itemsKey = 'data'): self
+    public function __construct(
+        array $raw,
+        public ?bool $success = null,
+        public array $pages = [],
+        public ?bool $page_pin_required = null,
+    ) {
+        parent::__construct($raw);
+    }
+
+    /** @param array<string, mixed> $raw */
+    public static function fromArray(array $raw): self
     {
         return new self(
             $raw,
-            self::boolOrNull(Arr::get($raw, 'success')),
-            self::resourcesFrom(Arr::get($raw, 'pages') ?? Arr::get($raw, $itemsKey) ?? Arr::get($raw, 'items')),
-            self::stringOrNull(Arr::get($raw, 'selected_page_id')),
-            self::stringOrNull(Arr::get($raw, 'selected_page_name')),
+            success: self::boolOrNull($raw['success'] ?? null),
+            pages: self::listOf($raw['pages'] ?? null, static fn (array $page): FacebookPageData => FacebookPageData::fromArray($page)),
+            page_pin_required: self::boolOrNull($raw['page_pin_required'] ?? null),
         );
     }
 }

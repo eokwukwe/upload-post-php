@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace Softgeng\UploadPost\Data;
 
-use Softgeng\UploadPost\Support\Arr;
+use Softgeng\UploadPost\Enums\QueueSlotsMode;
 
 final readonly class QueueSettingsData extends ResponseData
 {
@@ -13,6 +13,9 @@ final readonly class QueueSettingsData extends ResponseData
      * @param  list<QueueSettingsSlotData>  $slots
      * @param  list<int>  $days_of_week
      * @param  list<string>  $full_slots
+     * @param  list<QueueSettingsSlotData>  $effective_slots  The slots the queue fills now
+     * @param  list<QueueSettingsSlotData>  $auto_slots  Auto mode only
+     * @param  list<string>  $auto_platforms  Auto mode only; empty means every connected network
      */
     public function __construct(
         array $raw,
@@ -21,6 +24,11 @@ final readonly class QueueSettingsData extends ResponseData
         public array $days_of_week = [],
         public ?int $max_posts_per_slot = null,
         public array $full_slots = [],
+        public ?QueueSlotsMode $slots_mode = null,
+        public array $effective_slots = [],
+        public array $auto_slots = [],
+        public ?QueueAutoSlotsInfoData $auto_slots_info = null,
+        public array $auto_platforms = [],
     ) {
         parent::__construct($raw);
     }
@@ -28,46 +36,21 @@ final readonly class QueueSettingsData extends ResponseData
     /** @param array<string, mixed> $raw */
     public static function fromArray(array $raw): self
     {
-        $slots = Arr::get($raw, 'slots');
-        $days = Arr::get($raw, 'days_of_week');
-        $fullSlots = Arr::get($raw, 'full_slots');
-        $slotData = [];
-        $dayData = [];
-        $fullSlotData = [];
-
-        if (is_array($slots)) {
-            foreach ($slots as $slot) {
-                $slotData[] = QueueSettingsSlotData::fromArray(is_array($slot) ? $slot : []);
-            }
-        }
-
-        if (is_array($days)) {
-            foreach ($days as $day) {
-                $dayValue = self::intOrNull($day);
-
-                if ($dayValue !== null) {
-                    $dayData[] = $dayValue;
-                }
-            }
-        }
-
-        if (is_array($fullSlots)) {
-            foreach ($fullSlots as $slot) {
-                $slotValue = self::stringOrNull($slot);
-
-                if ($slotValue !== null) {
-                    $fullSlotData[] = $slotValue;
-                }
-            }
-        }
+        $slot = static fn (array $item): QueueSettingsSlotData => QueueSettingsSlotData::fromArray($item);
+        $info = $raw['auto_slots_info'] ?? null;
 
         return new self(
             $raw,
-            self::stringOrNull(Arr::get($raw, 'timezone')),
-            $slotData,
-            $dayData,
-            self::intOrNull(Arr::get($raw, 'max_posts_per_slot')),
-            $fullSlotData,
+            timezone: self::stringOrNull($raw['timezone'] ?? null),
+            slots: self::listOf($raw['slots'] ?? null, $slot),
+            days_of_week: array_values(array_filter(array_map(self::intOrNull(...), self::arrayOrEmpty($raw['days_of_week'] ?? null)), is_int(...))),
+            max_posts_per_slot: self::intOrNull($raw['max_posts_per_slot'] ?? null),
+            full_slots: self::stringsOf($raw['full_slots'] ?? null),
+            slots_mode: QueueSlotsMode::tryFrom(self::stringOrNull($raw['slots_mode'] ?? null) ?? ''),
+            effective_slots: self::listOf($raw['effective_slots'] ?? null, $slot),
+            auto_slots: self::listOf($raw['auto_slots'] ?? null, $slot),
+            auto_slots_info: is_array($info) ? QueueAutoSlotsInfoData::fromArray($info) : null,
+            auto_platforms: self::stringsOf($raw['auto_platforms'] ?? null),
         );
     }
 }

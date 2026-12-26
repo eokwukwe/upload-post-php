@@ -12,7 +12,8 @@ use Softgeng\UploadPost\Data\Responses\PostAnalyticsResponse;
 use Softgeng\UploadPost\Data\Responses\ScheduledPostResponse;
 use Softgeng\UploadPost\Data\Responses\StatusResponse;
 use Softgeng\UploadPost\Data\Responses\TikTokLocationsResponse;
-use Softgeng\UploadPost\Data\Responses\TikTokMusicResponse;
+use Softgeng\UploadPost\Data\Responses\TikTokMusicSearchResponse;
+use Softgeng\UploadPost\Data\Responses\TikTokTrendingMusicResponse;
 use Softgeng\UploadPost\Data\Responses\TotalImpressionsResponse;
 use Softgeng\UploadPost\Data\Responses\UserResponse;
 use Softgeng\UploadPost\Enums\Platform;
@@ -86,8 +87,8 @@ it('returns typed TikTok music and location responses', function (): void {
 
     $client = new UploadPostClient(new UploadPostConfig(apiKey: 'test'), $http);
 
-    expect($client->getTikTokTrendingMusic('profile'))->toBeInstanceOf(TikTokMusicResponse::class)
-        ->and($client->searchTikTokMusic('profile', 'neon'))->toBeInstanceOf(TikTokMusicResponse::class)
+    expect($client->getTikTokTrendingMusic('profile'))->toBeInstanceOf(TikTokTrendingMusicResponse::class)
+        ->and($client->searchTikTokMusic('profile', 'neon'))->toBeInstanceOf(TikTokMusicSearchResponse::class)
         ->and($client->getTikTokLocations('profile', 'museum'))->toBeInstanceOf(TikTokLocationsResponse::class);
 });
 
@@ -95,8 +96,8 @@ it('validates TikTok music and location query inputs', function (): void {
     $http = new HttpFactory;
     $client = new UploadPostClient(new UploadPostConfig(apiKey: 'test'), $http);
 
-    expect(fn (): TikTokMusicResponse => $client->getTikTokTrendingMusic(' '))
-        ->toThrow(InvalidArgumentException::class, 'profile is required.')
+    expect(fn (): TikTokTrendingMusicResponse => $client->getTikTokTrendingMusic(' '))
+        ->toThrow(InvalidArgumentException::class, 'user is required.')
         ->and(fn (): TikTokLocationsResponse => $client->getTikTokLocations('profile', ' '))
         ->toThrow(InvalidArgumentException::class, 'q is required.');
 

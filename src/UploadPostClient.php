@@ -17,7 +17,6 @@ use Softgeng\UploadPost\Data\DeleteCommentData;
 use Softgeng\UploadPost\Data\GenerateJwtData;
 use Softgeng\UploadPost\Data\HistoryQueryData;
 use Softgeng\UploadPost\Data\NotificationConfigData;
-use Softgeng\UploadPost\Data\Responses\ActionResponse;
 use Softgeng\UploadPost\Data\Responses\AnalyticsResponse;
 use Softgeng\UploadPost\Data\Responses\AudienceResponse;
 use Softgeng\UploadPost\Data\Responses\CachedPostAnalyticsResponse;
@@ -26,12 +25,17 @@ use Softgeng\UploadPost\Data\Responses\CommentActionResponse;
 use Softgeng\UploadPost\Data\Responses\CommentsResponse;
 use Softgeng\UploadPost\Data\Responses\CreateCommentResponse;
 use Softgeng\UploadPost\Data\Responses\DeleteCommentResponse;
+use Softgeng\UploadPost\Data\Responses\FacebookPagePinResponse;
+use Softgeng\UploadPost\Data\Responses\FacebookPageSelectionResponse;
 use Softgeng\UploadPost\Data\Responses\FacebookPagesResponse;
 use Softgeng\UploadPost\Data\Responses\HistoryResponse;
 use Softgeng\UploadPost\Data\Responses\InstagramPublishingLimitResponse;
 use Softgeng\UploadPost\Data\Responses\JwtResponse;
+use Softgeng\UploadPost\Data\Responses\LinkedInPagePinResponse;
+use Softgeng\UploadPost\Data\Responses\LinkedInPageSelectionResponse;
 use Softgeng\UploadPost\Data\Responses\LinkedInPagesResponse;
 use Softgeng\UploadPost\Data\Responses\MediaResponse;
+use Softgeng\UploadPost\Data\Responses\MessageResponse;
 use Softgeng\UploadPost\Data\Responses\NotificationConfigResponse;
 use Softgeng\UploadPost\Data\Responses\PlatformMetricsResponse;
 use Softgeng\UploadPost\Data\Responses\PostAnalyticsResponse;
@@ -44,8 +48,9 @@ use Softgeng\UploadPost\Data\Responses\ScheduledPostsResponse;
 use Softgeng\UploadPost\Data\Responses\StatusResponse;
 use Softgeng\UploadPost\Data\Responses\ThreadsPublishingLimitResponse;
 use Softgeng\UploadPost\Data\Responses\TikTokLocationsResponse;
-use Softgeng\UploadPost\Data\Responses\TikTokMusicResponse;
+use Softgeng\UploadPost\Data\Responses\TikTokMusicSearchResponse;
 use Softgeng\UploadPost\Data\Responses\TikTokPublishingSettingsResponse;
+use Softgeng\UploadPost\Data\Responses\TikTokTrendingMusicResponse;
 use Softgeng\UploadPost\Data\Responses\TotalImpressionsResponse;
 use Softgeng\UploadPost\Data\Responses\UploadResponse;
 use Softgeng\UploadPost\Data\Responses\UserPreferencesResponse;
@@ -59,6 +64,7 @@ use Softgeng\UploadPost\Data\UploadTextData;
 use Softgeng\UploadPost\Data\UploadVideoData;
 use Softgeng\UploadPost\Enums\BenchmarkCategory;
 use Softgeng\UploadPost\Enums\Platform;
+use Softgeng\UploadPost\Enums\TikTokMusicDateRange;
 use Softgeng\UploadPost\Exceptions\UploadPostConnectionException;
 use Softgeng\UploadPost\Exceptions\UploadPostException;
 use Softgeng\UploadPost\Exceptions\UploadPostValidationException;
@@ -260,68 +266,68 @@ final readonly class UploadPostClient
     }
 
     public function getTikTokTrendingMusic(
-        string $profile,
+        string $user,
         ?string $genre = null,
         ?string $countryCode = null,
-        ?string $dateRange = null,
-    ): TikTokMusicResponse {
-        $this->requireNonBlank($profile, 'profile');
+        ?TikTokMusicDateRange $dateRange = null,
+    ): TikTokTrendingMusicResponse {
+        $this->requireNonBlank($user, 'user');
 
-        return TikTokMusicResponse::fromArray($this->get('/uploadposts/tiktok/music/trending', $this->clean([
-            'profile' => $profile,
+        return TikTokTrendingMusicResponse::fromArray($this->get('/uploadposts/tiktok/music/trending', $this->clean([
+            'user' => $user,
             'genre' => $genre,
             'country_code' => $countryCode,
-            'date_range' => $dateRange,
+            'date_range' => $dateRange?->value,
         ])));
     }
 
     public function searchTikTokMusic(
-        string $profile,
+        string $user,
         ?string $q = null,
         ?string $genre = null,
         ?string $countryCode = null,
-        ?string $dateRange = null,
+        ?TikTokMusicDateRange $dateRange = null,
         ?int $limit = null,
-    ): TikTokMusicResponse {
-        $this->requireNonBlank($profile, 'profile');
+    ): TikTokMusicSearchResponse {
+        $this->requireNonBlank($user, 'user');
 
-        return TikTokMusicResponse::fromArray($this->get('/uploadposts/tiktok/music/search', $this->clean([
-            'profile' => $profile,
+        return TikTokMusicSearchResponse::fromArray($this->get('/uploadposts/tiktok/music/search', $this->clean([
+            'user' => $user,
             'q' => $q,
             'genre' => $genre,
             'country_code' => $countryCode,
-            'date_range' => $dateRange,
+            'date_range' => $dateRange?->value,
             'limit' => $limit,
         ])));
     }
 
-    public function getTikTokLocations(string $profile, string $q): TikTokLocationsResponse
+    public function getTikTokLocations(string $user, string $q): TikTokLocationsResponse
     {
-        $this->requireNonBlank($profile, 'profile');
+        $this->requireNonBlank($user, 'user');
         $this->requireNonBlank($q, 'q');
 
         return TikTokLocationsResponse::fromArray($this->get('/uploadposts/tiktok/locations', [
-            'profile' => $profile,
+            'user' => $user,
             'q' => $q,
         ]));
     }
 
-    public function getTikTokPublishingSettings(string $profile): TikTokPublishingSettingsResponse
+    public function getTikTokPublishingSettings(string $user): TikTokPublishingSettingsResponse
     {
-        $this->requireNonBlank($profile, 'profile');
+        $this->requireNonBlank($user, 'user');
 
         return TikTokPublishingSettingsResponse::fromArray(
-            $this->get('/uploadposts/tiktok/settings', ['profile' => $profile])
+            $this->get('/uploadposts/tiktok/settings', ['user' => $user])
         );
     }
 
-    public function getInstagramPublishingLimit(string $profile, ?bool $refresh = null): InstagramPublishingLimitResponse
+    public function getInstagramPublishingLimit(string $user, ?bool $refresh = null): InstagramPublishingLimitResponse
     {
-        $this->requireNonBlank($profile, 'profile');
+        $this->requireNonBlank($user, 'user');
 
         return InstagramPublishingLimitResponse::fromArray(
             $this->get('/uploadposts/instagram/publishing_limit', $this->clean([
-                'profile' => $profile,
+                'user' => $user,
                 'refresh' => $refresh,
             ]))
         );
@@ -494,11 +500,11 @@ final readonly class UploadPostClient
         return UserResponse::fromArray($this->post('/uploadposts/users', ['username' => $username]));
     }
 
-    public function deleteUser(string $username): ActionResponse
+    public function deleteUser(string $username): MessageResponse
     {
         $this->requireNonBlank($username, 'username');
 
-        return ActionResponse::fromArray($this->delete('/uploadposts/users', ['username' => $username]));
+        return MessageResponse::fromArray($this->delete('/uploadposts/users', ['username' => $username]));
     }
 
     public function generateJwt(GenerateJwtData $data): JwtResponse
@@ -603,22 +609,22 @@ final readonly class UploadPostClient
         );
     }
 
-    public function getFacebookPage(string $profileUsername): FacebookPagesResponse
+    public function getFacebookPage(string $profileUsername): FacebookPageSelectionResponse
     {
         $this->requireNonBlank($profileUsername, 'profileUsername');
 
-        return FacebookPagesResponse::fromArray(
+        return FacebookPageSelectionResponse::fromArray(
             $this->get('/uploadposts/users/facebook-page', $this->clean(['profile_username' => $profileUsername]))
         );
     }
 
-    public function selectFacebookPage(string $pageId, string $profileUsername): ActionResponse
+    public function selectFacebookPage(string $pageId, string $profileUsername): FacebookPagePinResponse
     {
         if (trim($pageId) === '' || trim($profileUsername) === '') {
             throw new InvalidArgumentException('pageId and profileUsername are required.');
         }
 
-        return ActionResponse::fromArray(
+        return FacebookPagePinResponse::fromArray(
             $this->post('/uploadposts/users/facebook-page', $this->clean([
                 'profile_username' => $profileUsername,
                 'facebook_page_id' => $pageId,
@@ -626,11 +632,11 @@ final readonly class UploadPostClient
         );
     }
 
-    public function clearFacebookPage(string $profileUsername): ActionResponse
+    public function clearFacebookPage(string $profileUsername): MessageResponse
     {
         $this->requireNonBlank($profileUsername, 'profileUsername');
 
-        return ActionResponse::fromArray(
+        return MessageResponse::fromArray(
             $this->delete('/uploadposts/users/facebook-page', $this->clean(['profile_username' => $profileUsername]))
         );
     }
@@ -642,22 +648,22 @@ final readonly class UploadPostClient
         );
     }
 
-    public function getLinkedInPage(string $profileUsername): LinkedInPagesResponse
+    public function getLinkedInPage(string $profileUsername): LinkedInPageSelectionResponse
     {
         $this->requireNonBlank($profileUsername, 'profileUsername');
 
-        return LinkedInPagesResponse::fromArray(
+        return LinkedInPageSelectionResponse::fromArray(
             $this->get('/uploadposts/users/linkedin-page', $this->clean(['profile_username' => $profileUsername]))
         );
     }
 
-    public function selectLinkedInPage(string $pageId, string $profileUsername): ActionResponse
+    public function selectLinkedInPage(string $pageId, string $profileUsername): LinkedInPagePinResponse
     {
         if (trim($pageId) === '' || trim($profileUsername) === '') {
             throw new InvalidArgumentException('pageId and profileUsername are required.');
         }
 
-        return ActionResponse::fromArray(
+        return LinkedInPagePinResponse::fromArray(
             $this->post('/uploadposts/users/linkedin-page', $this->clean([
                 'profile_username' => $profileUsername,
                 'linkedin_page_id' => $pageId,
@@ -665,11 +671,11 @@ final readonly class UploadPostClient
         );
     }
 
-    public function clearLinkedInPage(string $profileUsername): ActionResponse
+    public function clearLinkedInPage(string $profileUsername): MessageResponse
     {
         $this->requireNonBlank($profileUsername, 'profileUsername');
 
-        return ActionResponse::fromArray(
+        return MessageResponse::fromArray(
             $this->delete('/uploadposts/users/linkedin-page', $this->clean(['profile_username' => $profileUsername]))
         );
     }

@@ -20,8 +20,9 @@ use Softgeng\UploadPost\Data\Responses\PlatformMetricsResponse;
 use Softgeng\UploadPost\Data\Responses\PostAnalyticsResponse;
 use Softgeng\UploadPost\Data\Responses\ThreadsPublishingLimitResponse;
 use Softgeng\UploadPost\Data\Responses\TikTokLocationsResponse;
-use Softgeng\UploadPost\Data\Responses\TikTokMusicResponse;
+use Softgeng\UploadPost\Data\Responses\TikTokMusicSearchResponse;
 use Softgeng\UploadPost\Data\Responses\TikTokPublishingSettingsResponse;
+use Softgeng\UploadPost\Data\Responses\TikTokTrendingMusicResponse;
 use Softgeng\UploadPost\Data\Responses\TotalImpressionsResponse;
 use Softgeng\UploadPost\Data\Responses\YouTubeThumbnailResponse;
 use Softgeng\UploadPost\Data\ScheduledPostsQueryData;
@@ -31,6 +32,7 @@ use Softgeng\UploadPost\Data\UploadVideoData;
 use Softgeng\UploadPost\Enums\BenchmarkCategory;
 use Softgeng\UploadPost\Enums\CommentAction;
 use Softgeng\UploadPost\Enums\Platform;
+use Softgeng\UploadPost\Enums\TikTokMusicDateRange;
 use Softgeng\UploadPost\Enums\WebhookEvent;
 use Softgeng\UploadPost\Support\UploadPostConfig;
 use Softgeng\UploadPost\UploadPostClient;
@@ -120,14 +122,14 @@ it('calls TikTok music and location endpoints with documented query parameters',
     $http = new HttpFactory;
     $client = uploadPostClientWithFake($http);
 
-    expect($client->getTikTokTrendingMusic('profile', 'HIP_HOP/RAP', 'ES', '30DAY'))->toBeInstanceOf(TikTokMusicResponse::class)
-        ->and($client->searchTikTokMusic('profile', 'neon', 'POP', 'US', '7DAY', 5))->toBeInstanceOf(TikTokMusicResponse::class)
+    expect($client->getTikTokTrendingMusic('profile', 'HIP_HOP/RAP', 'ES', TikTokMusicDateRange::ThirtyDays))->toBeInstanceOf(TikTokTrendingMusicResponse::class)
+        ->and($client->searchTikTokMusic('profile', 'neon', 'POP', 'US', TikTokMusicDateRange::SevenDays, 5))->toBeInstanceOf(TikTokMusicSearchResponse::class)
         ->and($client->getTikTokLocations('profile', 'Museo del Prado'))->toBeInstanceOf(TikTokLocationsResponse::class);
 
     $http->assertSent(fn ($request): bool => $request->method() === 'GET'
         && str_contains((string) $request->url(), '/uploadposts/tiktok/music/trending')
         && requestQuery((string) $request->url()) === [
-            'profile' => 'profile',
+            'user' => 'profile',
             'genre' => 'HIP_HOP/RAP',
             'country_code' => 'ES',
             'date_range' => '30DAY',
@@ -135,7 +137,7 @@ it('calls TikTok music and location endpoints with documented query parameters',
     $http->assertSent(fn ($request): bool => $request->method() === 'GET'
         && str_contains((string) $request->url(), '/uploadposts/tiktok/music/search')
         && requestQuery((string) $request->url()) === [
-            'profile' => 'profile',
+            'user' => 'profile',
             'q' => 'neon',
             'genre' => 'POP',
             'country_code' => 'US',
@@ -145,7 +147,7 @@ it('calls TikTok music and location endpoints with documented query parameters',
     $http->assertSent(fn ($request): bool => $request->method() === 'GET'
         && str_contains((string) $request->url(), '/uploadposts/tiktok/locations')
         && requestQuery((string) $request->url()) === [
-            'profile' => 'profile',
+            'user' => 'profile',
             'q' => 'Museo del Prado',
         ]);
 });
@@ -167,10 +169,10 @@ it('calls the current-platform helper endpoints', function (): void {
 
     $http->assertSent(fn ($request): bool => $request->method() === 'GET'
         && str_contains((string) $request->url(), '/uploadposts/tiktok/settings')
-        && requestQuery((string) $request->url()) === ['profile' => 'profile']);
+        && requestQuery((string) $request->url()) === ['user' => 'profile']);
     $http->assertSent(fn ($request): bool => $request->method() === 'GET'
         && str_contains((string) $request->url(), '/uploadposts/instagram/publishing_limit')
-        && requestQuery((string) $request->url()) === ['profile' => 'profile', 'refresh' => '1']);
+        && requestQuery((string) $request->url()) === ['user' => 'profile', 'refresh' => '1']);
     $http->assertSent(fn ($request): bool => $request->method() === 'GET'
         && str_contains((string) $request->url(), '/uploadposts/threads/publishing_limit')
         && requestQuery((string) $request->url()) === ['user' => 'profile', 'refresh' => '1']);
@@ -196,8 +198,7 @@ it('validates helper endpoint identifiers and exclusive inputs', function (): vo
     $client = uploadPostClientWithFake(new HttpFactory);
 
     expect(fn (): mixed => $client->getTikTokPublishingSettings(' '))
-        ->toThrow(InvalidArgumentException::class, 'profile is required.')
-
+        ->toThrow(InvalidArgumentException::class, 'user is required.')
         ->and(fn (): mixed => $client->setYouTubeThumbnail('profile', 'video-1'))
         ->toThrow(InvalidArgumentException::class, 'Exactly one of thumbnail or thumbnailUrl is required.')
         ->and(fn (): mixed => $client->setYouTubeThumbnail('profile', 'video-1', thumbnail: 'https://example.com/thumb.jpg'))

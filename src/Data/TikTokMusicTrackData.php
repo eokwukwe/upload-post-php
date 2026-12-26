@@ -38,22 +38,9 @@ final readonly class TikTokMusicTrackData extends ResponseData
             self::stringOrNull(Arr::get($raw, 'artist')),
             self::intOrNull(Arr::get($raw, 'duration')),
             self::intOrNull(Arr::get($raw, 'rank')),
-            self::genresFrom(Arr::get($raw, 'genres')),
+            self::stringsOf(Arr::get($raw, 'genres')),
             self::stringOrNull(Arr::get($raw, 'cover_url')),
             self::stringOrNull(Arr::get($raw, 'preview_url')),
         );
-    }
-
-    /** @return list<string> */
-    private static function genresFrom(mixed $value): array
-    {
-        if (! is_array($value)) {
-            return [];
-        }
-
-        return array_values(array_filter(
-            array_map(self::stringOrNull(...), $value),
-            static fn (?string $genre): bool => $genre !== null,
-        ));
     }
 }

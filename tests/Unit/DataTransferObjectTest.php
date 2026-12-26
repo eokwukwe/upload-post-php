@@ -18,17 +18,21 @@ use Softgeng\UploadPost\Data\Platforms\ThreadsOptions;
 use Softgeng\UploadPost\Data\Platforms\TikTokOptions;
 use Softgeng\UploadPost\Data\Platforms\XOptions;
 use Softgeng\UploadPost\Data\Platforms\YouTubeOptions;
-use Softgeng\UploadPost\Data\Responses\ActionResponse;
 use Softgeng\UploadPost\Data\Responses\AudienceResponse;
 use Softgeng\UploadPost\Data\Responses\CommentsResponse;
+use Softgeng\UploadPost\Data\Responses\FacebookPagePinResponse;
+use Softgeng\UploadPost\Data\Responses\FacebookPageSelectionResponse;
 use Softgeng\UploadPost\Data\Responses\FacebookPagesResponse;
 use Softgeng\UploadPost\Data\Responses\GenericResponse;
 use Softgeng\UploadPost\Data\Responses\HistoryResponse;
 use Softgeng\UploadPost\Data\Responses\InstagramPublishingLimitResponse;
 use Softgeng\UploadPost\Data\Responses\JwtResponse;
+use Softgeng\UploadPost\Data\Responses\LinkedInPagePinResponse;
+use Softgeng\UploadPost\Data\Responses\LinkedInPageSelectionResponse;
 use Softgeng\UploadPost\Data\Responses\LinkedInPagesResponse;
 use Softgeng\UploadPost\Data\Responses\ListResponse;
 use Softgeng\UploadPost\Data\Responses\MediaResponse;
+use Softgeng\UploadPost\Data\Responses\MessageResponse;
 use Softgeng\UploadPost\Data\Responses\NotificationConfigResponse;
 use Softgeng\UploadPost\Data\Responses\PlatformMetricsResponse;
 use Softgeng\UploadPost\Data\Responses\PostAnalyticsResponse;
@@ -36,14 +40,14 @@ use Softgeng\UploadPost\Data\Responses\QueueNextSlotResponse;
 use Softgeng\UploadPost\Data\Responses\QueuePreviewResponse;
 use Softgeng\UploadPost\Data\Responses\QueueSettingsResponse;
 use Softgeng\UploadPost\Data\Responses\QueueSlotFullResponse;
-use Softgeng\UploadPost\Data\Responses\ResourceListResponse;
 use Softgeng\UploadPost\Data\Responses\ScheduledPostResponse;
 use Softgeng\UploadPost\Data\Responses\ScheduledPostsResponse;
 use Softgeng\UploadPost\Data\Responses\StatusResponse;
 use Softgeng\UploadPost\Data\Responses\ThreadsPublishingLimitResponse;
 use Softgeng\UploadPost\Data\Responses\TikTokLocationsResponse;
-use Softgeng\UploadPost\Data\Responses\TikTokMusicResponse;
+use Softgeng\UploadPost\Data\Responses\TikTokMusicSearchResponse;
 use Softgeng\UploadPost\Data\Responses\TikTokPublishingSettingsResponse;
+use Softgeng\UploadPost\Data\Responses\TikTokTrendingMusicResponse;
 use Softgeng\UploadPost\Data\Responses\TotalImpressionsResponse;
 use Softgeng\UploadPost\Data\Responses\UploadResponse;
 use Softgeng\UploadPost\Data\Responses\UserPreferencesResponse;
@@ -73,8 +77,11 @@ use Softgeng\UploadPost\Enums\LiveLimitReason;
 use Softgeng\UploadPost\Enums\MediaType;
 use Softgeng\UploadPost\Enums\Platform;
 use Softgeng\UploadPost\Enums\PostSource;
+use Softgeng\UploadPost\Enums\QueueSlotsMode;
 use Softgeng\UploadPost\Enums\ScheduledPostType;
 use Softgeng\UploadPost\Enums\ThreadsMediaType;
+use Softgeng\UploadPost\Enums\TikTokMusicDateRange;
+use Softgeng\UploadPost\Enums\TikTokPrivacyLevel;
 use Softgeng\UploadPost\Enums\UploadStatus;
 use Softgeng\UploadPost\Enums\WebhookEvent;
 use Softgeng\UploadPost\Enums\XReplySettings;
@@ -753,7 +760,7 @@ test('current-platform helper responses expose documented fields', function (): 
     ]);
 
     expect($settings->success)->toBeTrue()
-        ->and($settings->privacy_level_options)->toBe(['PUBLIC_TO_EVERYONE'])
+        ->and($settings->privacy_level_options)->toBe([TikTokPrivacyLevel::PublicToEveryone])
         ->and($settings->max_video_post_duration_sec)->toBe(600)
         ->and($settings->duet_disabled)->toBeTrue();
 
@@ -767,11 +774,15 @@ test('current-platform helper responses expose documented fields', function (): 
     expect(ThreadsPublishingLimitResponse::fromArray([
         'posts' => ['used' => 10],
         'replies' => ['remaining' => 997],
+        'deletes' => ['used' => 2],
+        'location_searches' => ['remaining' => 40],
     ])->posts)->toBeInstanceOf(ThreadsPublishingQuotaData::class)
         ->and(ThreadsPublishingLimitResponse::fromArray([
             'posts' => ['used' => 10],
             'replies' => ['remaining' => 997],
-        ])->posts?->used)->toBe(10);
+        ])->posts?->used)->toBe(10)
+        ->and(ThreadsPublishingLimitResponse::fromArray(['deletes' => ['used' => 2]])->deletes?->used)->toBe(2)
+        ->and(ThreadsPublishingLimitResponse::fromArray(['location_searches' => ['remaining' => 40]])->location_searches?->remaining)->toBe(40);
 
     $audience = AudienceResponse::fromArray([
         'platform' => 'tiktok',
@@ -1180,13 +1191,8 @@ test('response DTOs expose typed fields and raw payloads', function (): void {
         'external_id' => 'cms-post-123',
     ]]]);
     $scheduledPost = ScheduledPostResponse::fromArray(['success' => true, 'job_id' => 'job', 'scheduled_date' => '2026-01-01T00:00:00Z', 'title' => 'Title', 'caption' => 'Caption']);
-    $resources = ResourceListResponse::fromArray(['success' => true, 'pages' => [['id' => 'page']]], 'pages');
     $facebookPages = FacebookPagesResponse::fromArray(['success' => true, 'pages' => [['id' => 'facebook-page', 'followers' => '42', 'likes' => 40]]]);
-    $facebookPagesCurrent = FacebookPagesResponse::fromArray(['success' => true, 'pages' => [[
-        'page_id' => 'facebook-page-current',
-        'page_name' => 'Current Page Name',
-        'profile' => 'profile',
-    ]]]);
+    $facebookPagesPinRequired = FacebookPagesResponse::fromArray(['success' => true, 'pages' => [], 'page_pin_required' => true]);
     $linkedinPages = LinkedInPagesResponse::fromArray(['success' => true, 'pages' => [['id' => 'linkedin-page', 'vanityName' => 'company', 'followers' => 12]]]);
     $queueSettings = QueueSettingsResponse::fromArray([
         'success' => true,
@@ -1196,6 +1202,17 @@ test('response DTOs expose typed fields and raw payloads', function (): void {
             'days_of_week' => [0, 1, 2, 3, 4, 5, 6],
             'max_posts_per_slot' => 1,
             'full_slots' => [],
+            'slots_mode' => 'auto',
+            'effective_slots' => [['hour' => 18, 'minute' => 30]],
+            'auto_slots' => [['hour' => 18, 'minute' => 30]],
+            'auto_slots_info' => [
+                'computed_at' => '2026-01-01T00:00:00Z',
+                'timezone' => 'America/New_York',
+                'count' => '1',
+                'status' => 'ok',
+                'platforms' => ['instagram' => ['source' => 'account', 'confidence' => 'high'], 0 => ['source' => 'ignored'], 'tiktok' => 'invalid'],
+            ],
+            'auto_platforms' => ['instagram'],
         ],
     ]);
     $queueSettingsWithoutArray = QueueSettingsResponse::fromArray([
@@ -1213,8 +1230,13 @@ test('response DTOs expose typed fields and raw payloads', function (): void {
         'success' => true,
         'timezone' => 'America/New_York',
         'max_posts_per_slot' => '3',
+        'slots_mode' => 'fixed',
         'slots' => [[
             'datetime_utc' => '2026-01-01T14:00:00+00:00',
+            'scheduled_posts' => [
+                ['job_id' => 'legacy-job', 'title' => 'Legacy scheduled post', 'platforms' => ['instagram']],
+                ['job_id' => 'second-job', 'title' => 'Second post', 'platforms' => ['tiktok', 'x']],
+            ],
             'scheduled_post' => [
                 'job_id' => 'legacy-job',
                 'title' => 'Legacy scheduled post',
@@ -1371,21 +1393,31 @@ test('response DTOs expose typed fields and raw payloads', function (): void {
         ->and($scheduledRootList->scheduled_posts[0]->post_type)->toBe(ScheduledPostType::Video)
         ->and($scheduledPost->job_id)->toBe('job')
         ->and($scheduledPost->caption)->toBe('Caption')
-        ->and($resources->items[0]->id)->toBe('page')
         ->and($facebookPages->pages[0]->id)->toBe('facebook-page')
         ->and($facebookPages->pages[0]->followers)->toBe(42)
         ->and($facebookPages->pages[0]->likes)->toBe(40)
-        ->and($facebookPagesCurrent->pages[0]->id)->toBe('facebook-page-current')
-        ->and($facebookPagesCurrent->pages[0]->name)->toBe('Current Page Name')
-        ->and($facebookPagesCurrent->pages[0]->profile)->toBe('profile')
-        ->and($linkedinPages->pages[0]->vanity_name)->toBe('company')
+        ->and($facebookPagesPinRequired->pages)->toBe([])
+        ->and($facebookPagesPinRequired->page_pin_required)->toBeTrue()
+        ->and($linkedinPages->pages[0]->vanityName)->toBe('company')
+        ->and($linkedinPages->page_pin_required)->toBeNull()
         ->and($linkedinPages->pages[0]->followers)->toBe(12)
         ->and($queueSettings->queue_settings?->timezone)->toBe('America/New_York')
         ->and($queueSettings->queue_settings?->slots[0]->hour)->toBe(9)
+        ->and($queueSettings->queue_settings?->slots_mode)->toBe(QueueSlotsMode::Auto)
+        ->and($queueSettings->queue_settings?->effective_slots[0]->hour)->toBe(18)
+        ->and($queueSettings->queue_settings?->auto_slots[0]->minute)->toBe(30)
+        ->and($queueSettings->queue_settings?->auto_slots_info?->count)->toBe(1)
+        ->and($queueSettings->queue_settings?->auto_slots_info?->computed_at)->toBe('2026-01-01T00:00:00Z')
+        ->and(array_keys($queueSettings->queue_settings->auto_slots_info->platforms ?? []))->toBe(['instagram'])
+        ->and($queueSettings->queue_settings?->auto_slots_info?->platforms['instagram']->confidence)->toBe('high')
+        ->and($queueSettings->queue_settings?->auto_platforms)->toBe(['instagram'])
         ->and($queueSettingsWithoutArray->queue_settings)->toBeNull()
         ->and($queueSettingsWithNumericKeys->queue_settings?->timezone)->toBe('America/New_York')
         ->and($queuePreview->timezone)->toBe('America/New_York')
         ->and($queuePreview->max_posts_per_slot)->toBe(3)
+        ->and($queuePreview->slots_mode)->toBe(QueueSlotsMode::Fixed)
+        ->and($queuePreview->slots[0]->scheduled_posts[1]->job_id)->toBe('second-job')
+        ->and($queuePreview->slots[0]->scheduled_posts[1]->platforms)->toBe(['tiktok', 'x'])
         ->and($queuePreview->slots[0]->datetime_utc)->toBe('2026-01-01T14:00:00+00:00')
         ->and($queuePreview->slots[0]->scheduled_post?->job_id)->toBe('legacy-job')
         ->and($queuePreview->slots[0]->scheduled_post?->platforms)->toBe(['instagram'])
@@ -1393,6 +1425,7 @@ test('response DTOs expose typed fields and raw payloads', function (): void {
         ->and($queueSlotFull->message)->toBe('Slot marked as full')
         ->and($queueSlotFull->full_slots)->toBe(['2026-01-01T14:00:00+00:00'])
         ->and($queueNextSlot->next_slot?->timezone)->toBe('America/New_York')
+        ->and($queueNextSlot->next_slot?->datetime_local)->toBe('2026-01-01T09:00:00-05:00')
         ->and($queueNextSlotEmpty->next_slot)->toBeNull()
         ->and($queueNextSlotEmpty->message)->toBe('No available slots found')
         ->and($users->profiles[0]->username)->toBe('profile')
@@ -1517,30 +1550,39 @@ test('response DTOs convert empty values to null', function (): void {
         ->and(UserResponse::fromArray(['username' => ''])->username)->toBeNull();
 });
 
-test('response DTOs cover fallback accessors and scalar booleans', function (): void {
-    $reply = ActionResponse::fromArray([
+test('page and message responses expose documented fields', function (): void {
+    $facebookSelection = FacebookPageSelectionResponse::fromArray([
         'success' => 'true',
-        'recipient_id' => 123,
-        'message_id' => 'mid',
-        'id' => 456,
-        'platform' => 'tiktok',
-        'action' => 'hide',
-        'comment_id' => 789,
-        'result' => ['comment_id' => '789'],
+        'pages' => [['id' => 'fb-1', 'name' => 'Page One'], 'invalid'],
+        'selected_page_id' => 104,
+        'selected_page_name' => 'Page One',
     ]);
+    $linkedinSelection = LinkedInPageSelectionResponse::fromArray([
+        'success' => true,
+        'pages' => [['id' => 'li-1', 'vanityName' => 'acme']],
+        'selected_page_id' => null,
+        'selected_page_name' => null,
+    ]);
+    $facebookPin = FacebookPagePinResponse::fromArray(['success' => true, 'facebook_page_id' => 104, 'facebook_page_name' => 'Page One']);
+    $linkedinPin = LinkedInPagePinResponse::fromArray(['success' => true, 'linkedin_page_id' => '1049', 'linkedin_page_name' => 'Acme']);
+    $message = MessageResponse::fromArray(['success' => true, 'message' => 'User deleted']);
 
-    expect($reply->success)->toBeTrue()
-        ->and($reply->recipient_id)->toBe('123')
-        ->and($reply->message_id)->toBe('mid')
-        ->and($reply->id)->toBe('456')
-        ->and($reply->platform)->toBe('tiktok')
-        ->and($reply->action)->toBe('hide')
-        ->and($reply->comment_id)->toBe('789')
-        ->and($reply->result)->toBe(['comment_id' => '789'])
+    expect($facebookSelection->success)->toBeTrue()
+        ->and($facebookSelection->pages)->toHaveCount(1)
+        ->and($facebookSelection->pages[0]->name)->toBe('Page One')
+        ->and($facebookSelection->selected_page_id)->toBe('104')
+        ->and($facebookSelection->selected_page_name)->toBe('Page One')
+        ->and($linkedinSelection->pages[0]->vanityName)->toBe('acme')
+        ->and($linkedinSelection->selected_page_id)->toBeNull()
+        ->and($facebookPin->facebook_page_id)->toBe('104')
+        ->and($facebookPin->facebook_page_name)->toBe('Page One')
+        ->and($linkedinPin->linkedin_page_id)->toBe('1049')
+        ->and($linkedinPin->linkedin_page_name)->toBe('Acme')
+        ->and($message->success)->toBeTrue()
+        ->and($message->message)->toBe('User deleted')
+        ->and($message->raw)->toBe(['success' => true, 'message' => 'User deleted'])
         ->and(CommentsResponse::fromArray(['comments' => []])->get('missing'))->toBeNull()
-        ->and(FacebookPagesResponse::fromArray(['pages' => []])->missing)->toBeNull()
         ->and(HistoryResponse::fromArray(['history' => []])->get('missing'))->toBeNull()
-        ->and(LinkedInPagesResponse::fromArray(['pages' => []])->missing)->toBeNull()
         ->and(MediaResponse::fromArray(['media' => []])->get('missing'))->toBeNull()
         ->and(QueuePreviewResponse::fromArray(['slots' => []])->get('missing'))->toBeNull()
         ->and(ScheduledPostsResponse::fromArray(['scheduled_posts' => []])->get('missing'))->toBeNull()
@@ -1548,7 +1590,7 @@ test('response DTOs cover fallback accessors and scalar booleans', function (): 
 });
 
 test('TikTok music and location responses expose typed data and raw payloads', function (): void {
-    $music = TikTokMusicResponse::fromArray([
+    $music = TikTokMusicSearchResponse::fromArray([
         'success' => true,
         'query' => 'neon',
         'genre' => 'POP',
@@ -1573,15 +1615,31 @@ test('TikTok music and location responses expose typed data and raw payloads', f
             'cached' => 'true',
         ],
     ]);
+    $trending = TikTokTrendingMusicResponse::fromArray([
+        'success' => true,
+        'genre' => 'HIP_HOP/RAP',
+        'country_code' => 'ES',
+        'date_range' => '30DAY',
+        'tracks' => [['id' => 'track-1', 'title' => 'Calle']],
+    ]);
 
-    expect($music)->toBeInstanceOf(TikTokMusicResponse::class)
+    expect($music->query)->toBe('neon')
+        ->and($music->date_range)->toBe(TikTokMusicDateRange::SevenDays)
+        ->and($music->limit)->toBe(5)
+        ->and($music->total)->toBe(1)
         ->and($music->tracks[0])->toBeInstanceOf(TikTokMusicTrackData::class)
         ->and($music->tracks[0]->id)->toBe('701')
-        ->and($music->tracks[0]->genres)->toBe(['POP', '123'])
+        ->and($music->tracks[0]->genres)->toBe(['POP'])
         ->and($music->catalog?->tracks_indexed)->toBe(442)
-        ->and($music->catalog?->genres_indexed)->toBe(['ALL', '123'])
+        ->and($music->catalog?->genres_indexed)->toBe(['ALL'])
         ->and($music->catalog?->cached)->toBeTrue()
-        ->and($music->raw['query'])->toBe('neon');
+        ->and($music->raw['query'])->toBe('neon')
+        ->and($trending->genre)->toBe('HIP_HOP/RAP')
+        ->and($trending->country_code)->toBe('ES')
+        ->and($trending->date_range)->toBe(TikTokMusicDateRange::ThirtyDays)
+        ->and($trending->tracks[0]->title)->toBe('Calle')
+        ->and(TikTokTrendingMusicResponse::fromArray(['date_range' => 'YEAR'])->date_range)->toBeNull()
+        ->and(TikTokMusicSearchResponse::fromArray(['catalog' => 'invalid'])->catalog)->toBeNull();
 
     $locations = TikTokLocationsResponse::fromArray([
         'success' => true,

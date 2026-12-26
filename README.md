@@ -434,7 +434,7 @@ foreach ($history->history as $post) {
 }
 ```
 
-The endpoint response wrappers live in `Softgeng\UploadPost\Data\Responses`; their reusable item/value DTOs live in `Softgeng\UploadPost\Data`. These include `PlatformUploadResult`, `CommentData`, `MediaData`, `HistoryItemData`, `ScheduledPostData`, `UserProfileData`, `ResourceData`, and `QueueSlotData`. `PlatformUploadResult` exposes publish outcome fields including `url` (upload results), `post_url` (status results), `skipped`, `skip_reason`, `failure_stage`, `thumbnail_set`, `thumbnail_error`, `thumbnail_pending`, `restriction_reason`, `restricted_until`, `retry_after_seconds`, `fallback_to_inbox` with its `note`, media-processing metadata, first-comment status, YouTube `subtitles` and `playlists` outcomes, and Facebook `collaborators`; upload responses expose typed usage limits. History responses expose `in_progress`, history items preserve mixed-type `dashboard` values and expose `external_id`/`fallback_to_inbox`, and scheduled responses expose pagination metadata plus item preview, source, platform-content, and timezone fields. Comment pagination is `CommentsPaginationData` (`next_cursor`, `has_next`) and media pagination is `MediaPaginationData` (`limit`, `next_cursor`, `has_more`). Instagram carousels list their items in `MediaData::$children`. This keeps documented fields discoverable while preserving `raw` for fields that vary by platform or evolve over time.
+The endpoint response wrappers live in `Softgeng\UploadPost\Data\Responses`; their reusable item/value DTOs live in `Softgeng\UploadPost\Data`. These include `PlatformUploadResult`, `CommentData`, `MediaData`, `HistoryItemData`, `ScheduledPostData`, `UserProfileData`, `FacebookPageData`, `LinkedInPageData`, `QueueSettingsData`, and `QueuePreviewSlotData`. `PlatformUploadResult` exposes publish outcome fields including `url` (upload results), `post_url` (status results), `skipped`, `skip_reason`, `failure_stage`, `thumbnail_set`, `thumbnail_error`, `thumbnail_pending`, `restriction_reason`, `restricted_until`, `retry_after_seconds`, `fallback_to_inbox` with its `note`, media-processing metadata, first-comment status, YouTube `subtitles` and `playlists` outcomes, and Facebook `collaborators`; upload responses expose typed usage limits. History responses expose `in_progress`, history items preserve mixed-type `dashboard` values and expose `external_id`/`fallback_to_inbox`, and scheduled responses expose pagination metadata plus item preview, source, platform-content, and timezone fields. Comment pagination is `CommentsPaginationData` (`next_cursor`, `has_next`) and media pagination is `MediaPaginationData` (`limit`, `next_cursor`, `has_more`). Instagram carousels list their items in `MediaData::$children`. This keeps documented fields discoverable while preserving `raw` for fields that vary by platform or evolve over time.
 
 An original failure stays failed even after a successful retry. Check `$result->retried_in?->success` before resubmitting. `$status->retries` lists the attempts and their platform results. For TikTok, read `platform_post_id` and `post_id_resolved_late` on status and history items separately from the initial upload's `post_id`.
 
@@ -472,34 +472,37 @@ Current response types:
 | `getCachedPostAnalytics()` | `CachedPostAnalyticsResponse` | `success`, `profile_username`, `platform`, `since`, `until`, `source`, `posts` (each with `captured_at` and `metrics` as `PostMetricsData`), `limit`, `next_cursor`, `has_more`, `cached_posts_in_range`, `published_posts_in_range` |
 | `getPlatformMetrics()` | `PlatformMetricsResponse` | One property per platform, each with `primary_impressions_field`, `available_metrics`, `metric_labels` |
 | `getTotalImpressions()` | `TotalImpressionsResponse` | `success`, `profile_username`, `start_date`, `end_date`, `total_impressions`, `metrics` (`ProfileMetricsData`), `per_platform`, `per_day`, `platforms_filter` |
-| `getTikTokTrendingMusic()`, `searchTikTokMusic()` | `TikTokMusicResponse` | `success`, typed tracks, and search catalog metadata |
+| `getTikTokTrendingMusic()` | `TikTokTrendingMusicResponse` | `success`, `genre`, `country_code`, `date_range` (`TikTokMusicDateRange`), `tracks` |
+| `searchTikTokMusic()` | `TikTokMusicSearchResponse` | `success`, `query`, `genre`, `country_code`, `date_range`, `limit`, `total`, `tracks`, `catalog` |
 | `getTikTokLocations()` | `TikTokLocationsResponse` | `success`, `query`, and typed location results |
-| `getTikTokPublishingSettings()` | `TikTokPublishingSettingsResponse` | Account privacy options, duration limit, and comment/duet/stitch restrictions |
+| `getTikTokPublishingSettings()` | `TikTokPublishingSettingsResponse` | Account privacy options (`TikTokPrivacyLevel`), duration limit, and comment/duet/stitch restrictions |
 | `getInstagramPublishingLimit()` | `InstagramPublishingLimitResponse` | Quota usage, remaining posts, reset window, and cache metadata |
-| `getThreadsPublishingLimit()` | `ThreadsPublishingLimitResponse` | Post and reply quota windows |
+| `getThreadsPublishingLimit()` | `ThreadsPublishingLimitResponse` | Post, reply, delete and location search quota windows |
 | `getAudience()` | `AudienceResponse` | Audience demographics, activity, follower history, profile actions, and benchmarks |
 | `getMedia()` | `MediaResponse` | `success`, `media`, `pagination`, X `from_snapshot`, `as_of`, `notice`, `live_limit_reason` |
 | `listScheduled()` | `ScheduledPostsResponse` | `scheduled_posts`, `total`, `limit`, `offset` |
 | `editScheduled()` | `ScheduledPostResponse` | `success`, `job_id`, `scheduled_date`, `title`, `caption` |
 | `cancelScheduled()` | `CancelScheduledPostResponse` | `success`, `message`, `credits_refunded` |
-| `getQueueSettings()`, `updateQueueSettings()` | `QueueSettingsResponse` | `success`, `configured`, `queue_settings` (`timezone`, `slots`, `days_of_week`, `max_posts_per_slot`, `full_slots`) |
-| `getQueuePreview()` | `QueuePreviewResponse` | `success`, `timezone`, `max_posts_per_slot`, `slots`, `next_available`; each slot exposes `scheduled_posts` and the legacy `scheduled_post` when present |
+| `getQueueSettings()`, `updateQueueSettings()` | `QueueSettingsResponse` | `success`, `configured`, `queue_settings` (`timezone`, `slots`, `days_of_week`, `max_posts_per_slot`, `full_slots`, `slots_mode` (`QueueSlotsMode`), `effective_slots`, `auto_slots`, `auto_slots_info`, `auto_platforms`) |
+| `getQueuePreview()` | `QueuePreviewResponse` | `success`, `timezone`, `max_posts_per_slot`, `slots_mode`, `slots`, `next_available`; each slot exposes `scheduled_posts` and the legacy `scheduled_post` when present |
 | `markQueueSlotFull()`, `unmarkQueueSlotFull()` | `QueueSlotFullResponse` | `success`, `message`, `full_slots` |
-| `getNextAvailableSlot()` | `QueueNextSlotResponse` | `success`, `next_slot`, `message` |
+| `getNextAvailableSlot()` | `QueueNextSlotResponse` | `success`, `next_slot` (`datetime_utc`, `datetime_local`, `timezone`; null when no slot is free), `message` |
 | `createComment()` | `CreateCommentResponse` | `success`, `id`, `message`, `platform`, `result`, `warnings` |
 | `deleteComment()` | `DeleteCommentResponse` | `success`, `message`, `platform`, `deleted_id` |
 | `actOnComment()` | `CommentActionResponse` | `success`, `platform`, `action` (`CommentAction`), `comment_id` |
-| `deleteUser()`, `selectFacebookPage()`, `clearFacebookPage()`, `selectLinkedInPage()`, `clearLinkedInPage()` | `ActionResponse` | `success`, `message`, `recipient_id`, `message_id`, `id`, `platform`, `action`, `comment_id`, `facebook_page_id`, `facebook_page_name`, `linkedin_page_id`, `linkedin_page_name`, `result` |
+| `deleteUser()`, `clearFacebookPage()`, `clearLinkedInPage()` | `MessageResponse` | `success`, `message` |
+| `selectFacebookPage()` | `FacebookPagePinResponse` | `success`, `facebook_page_id`, `facebook_page_name` |
+| `selectLinkedInPage()` | `LinkedInPagePinResponse` | `success`, `linkedin_page_id`, `linkedin_page_name` |
 | `listUsers()` | `UserProfilesResponse` | `success`, `profiles`, `limit`, `plan` |
 | `getUser()`, `createUser()`, `validateJwt()` | `UserResponse` | `success`, `username`, `profile`, `auto_upgrade` (when creation changed the plan) |
 | `generateJwt()` | `JwtResponse` | `success`, `jwt`, `url`, `access_url`, `duration` |
 | `configureNotifications()`, `configureWebhook()`, `getNotificationConfig()`, `deleteNotificationConfig()` | `NotificationConfigResponse` | `success`, `notifications` |
 | `getUserPreferences()`, `updateUserPreferences()` | `UserPreferencesResponse` | `success`, `preferences.week_start_day` |
 | `getPostComments()` | `CommentsResponse` | `success`, `comments`, `pagination`, `partial`, `warning`, X `source`, `from_snapshot`, `as_of`, `notice`, `live_limit_reason` |
-| `getFacebookPages()` | `FacebookPagesResponse` | `success`, `pages` |
-| `getFacebookPage()` | `FacebookPagesResponse` | `success`, `pages`, `selected_page_id`, `selected_page_name` |
-| `getLinkedInPages()` | `LinkedInPagesResponse` | `success`, `pages` |
-| `getLinkedInPage()` | `LinkedInPagesResponse` | `success`, `pages`, `selected_page_id`, `selected_page_name` |
+| `getFacebookPages()` | `FacebookPagesResponse` | `success`, `pages` (`FacebookPageData`), `page_pin_required` |
+| `getFacebookPage()` | `FacebookPageSelectionResponse` | `success`, `pages`, `selected_page_id`, `selected_page_name` |
+| `getLinkedInPages()` | `LinkedInPagesResponse` | `success`, `pages` (`LinkedInPageData`), `page_pin_required` |
+| `getLinkedInPage()` | `LinkedInPageSelectionResponse` | `success`, `pages`, `selected_page_id`, `selected_page_name` |
 | `setYouTubeThumbnail()` | `YouTubeThumbnailResponse` | `success`, `video_id`, `pending`, `message`, `width`, `height`, `thumbnails` (`default`, `high`) |
 
 `GenericResponse` remains available for custom/raw integrations. Analytics, platform metrics, and total impressions expose dedicated response DTOs while retaining `raw` access through `get()` and `toArray()`.
