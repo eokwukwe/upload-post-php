@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Softgeng\UploadPost;
 
+use BackedEnum;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\Factory as HttpFactory;
 use Illuminate\Http\Client\PendingRequest;
@@ -66,7 +67,10 @@ use Softgeng\UploadPost\Data\UploadTextData;
 use Softgeng\UploadPost\Data\UploadVideoData;
 use Softgeng\UploadPost\Enums\BenchmarkCategory;
 use Softgeng\UploadPost\Enums\Platform;
+use Softgeng\UploadPost\Enums\QueueSlotsMode;
 use Softgeng\UploadPost\Enums\TikTokMusicDateRange;
+use Softgeng\UploadPost\Enums\TotalImpressionsMetric;
+use Softgeng\UploadPost\Enums\TotalImpressionsPeriod;
 use Softgeng\UploadPost\Enums\WeekStartDay;
 use Softgeng\UploadPost\Exceptions\UploadPostConnectionException;
 use Softgeng\UploadPost\Exceptions\UploadPostException;
@@ -172,9 +176,9 @@ final readonly class UploadPostClient
         );
     }
 
-    public function getAnalytics(string $profileUsername, ?AnalyticsQueryData $query = null): AnalyticsResponse
+    public function getAnalytics(string $profile_username, ?AnalyticsQueryData $query = null): AnalyticsResponse
     {
-        $this->requireNonBlank($profileUsername, 'profileUsername');
+        $this->requireNonBlank($profile_username, 'profile_username');
 
         $queryParameters = $query?->toQuery() ?? [];
 
@@ -183,19 +187,36 @@ final readonly class UploadPostClient
         }
 
         return AnalyticsResponse::fromArray(
-            $this->get('/analytics/'.rawurlencode($profileUsername), $queryParameters)
+            $this->get('/analytics/'.rawurlencode($profile_username), $queryParameters)
         );
     }
 
     /**
-     * @param  array<string,mixed>  $query
+     * @param  list<Platform>  $platform  Empty means every connected platform
+     * @param  list<TotalImpressionsMetric>  $metrics  When set, the response carries `metrics` instead of `total_impressions`
      */
-    public function getTotalImpressions(string $profileUsername, array $query = []): TotalImpressionsResponse
-    {
-        $this->requireNonBlank($profileUsername, 'profileUsername');
+    public function getTotalImpressions(
+        string $profile_username,
+        ?string $date = null,
+        ?string $start_date = null,
+        ?string $end_date = null,
+        ?TotalImpressionsPeriod $period = null,
+        array $platform = [],
+        ?bool $breakdown = null,
+        array $metrics = [],
+    ): TotalImpressionsResponse {
+        $this->requireNonBlank($profile_username, 'profile_username');
 
         return TotalImpressionsResponse::fromArray(
-            $this->get('/uploadposts/total-impressions/'.rawurlencode($profileUsername), $query)
+            $this->get('/uploadposts/total-impressions/'.rawurlencode($profile_username), $this->clean([
+                'date' => $this->optionalDay($date, 'date'),
+                'start_date' => $this->optionalDay($start_date, 'start_date'),
+                'end_date' => $this->optionalDay($end_date, 'end_date'),
+                'period' => $period?->value,
+                'platform' => implode(',', $this->enumValues($platform, Platform::class, 'platform')),
+                'breakdown' => $breakdown,
+                'metrics' => implode(',', $this->enumValues($metrics, TotalImpressionsMetric::class, 'metrics')),
+            ]))
         );
     }
 
@@ -257,30 +278,42 @@ final readonly class UploadPostClient
     }
 
     /**
-     * @param  array<string,string>  $query
+     * @param  string|null  $cursor  The previous response's pagination next_cursor; not supported on LinkedIn
+     * @param  string|null  $page_urn  LinkedIn only: the organization page to read
      */
-    public function getMedia(Platform $platform, string $user, array $query = []): MediaResponse
-    {
+    public function getMedia(
+        Platform $platform,
+        string $user,
+        ?int $limit = null,
+        ?string $cursor = null,
+        ?string $page_urn = null,
+    ): MediaResponse {
         $this->requireNonBlank($user, 'user');
 
         return MediaResponse::fromArray(
-            $this->get('/uploadposts/media', [...$query, 'platform' => $platform->value, 'user' => $user])
+            $this->get('/uploadposts/media', $this->clean([
+                'platform' => $platform->value,
+                'user' => $user,
+                'limit' => $limit,
+                'cursor' => $cursor,
+                'page_urn' => $page_urn,
+            ]))
         );
     }
 
     public function getTikTokTrendingMusic(
         string $user,
         ?string $genre = null,
-        ?string $countryCode = null,
-        ?TikTokMusicDateRange $dateRange = null,
+        ?string $country_code = null,
+        ?TikTokMusicDateRange $date_range = null,
     ): TikTokTrendingMusicResponse {
         $this->requireNonBlank($user, 'user');
 
         return TikTokTrendingMusicResponse::fromArray($this->get('/uploadposts/tiktok/music/trending', $this->clean([
             'user' => $user,
             'genre' => $genre,
-            'country_code' => $countryCode,
-            'date_range' => $dateRange?->value,
+            'country_code' => $country_code,
+            'date_range' => $date_range?->value,
         ])));
     }
 
@@ -288,8 +321,8 @@ final readonly class UploadPostClient
         string $user,
         ?string $q = null,
         ?string $genre = null,
-        ?string $countryCode = null,
-        ?TikTokMusicDateRange $dateRange = null,
+        ?string $country_code = null,
+        ?TikTokMusicDateRange $date_range = null,
         ?int $limit = null,
     ): TikTokMusicSearchResponse {
         $this->requireNonBlank($user, 'user');
@@ -298,8 +331,8 @@ final readonly class UploadPostClient
             'user' => $user,
             'q' => $q,
             'genre' => $genre,
-            'country_code' => $countryCode,
-            'date_range' => $dateRange?->value,
+            'country_code' => $country_code,
+            'date_range' => $date_range?->value,
             'limit' => $limit,
         ])));
     }
@@ -350,22 +383,22 @@ final readonly class UploadPostClient
 
     public function getAudience(
         string $user,
-        ?string $startDate = null,
-        ?string $endDate = null,
-        ?BenchmarkCategory $benchmarkCategory = null,
+        ?string $start_date = null,
+        ?string $end_date = null,
+        ?BenchmarkCategory $benchmark_category = null,
         Platform $platform = Platform::TikTok,
     ): AudienceResponse {
         $this->requireNonBlank($user, 'user');
-        $startDate = $this->optionalDay($startDate, 'start_date');
-        $endDate = $this->optionalDay($endDate, 'end_date');
+        $start_date = $this->optionalDay($start_date, 'start_date');
+        $end_date = $this->optionalDay($end_date, 'end_date');
 
         return AudienceResponse::fromArray(
             $this->get('/uploadposts/audience', $this->clean([
                 'platform' => $platform->value,
                 'user' => $user,
-                'start_date' => $startDate,
-                'end_date' => $endDate,
-                'benchmark_category' => $benchmarkCategory?->value,
+                'start_date' => $start_date,
+                'end_date' => $end_date,
+                'benchmark_category' => $benchmark_category?->value,
             ]))
         );
     }
@@ -412,75 +445,94 @@ final readonly class UploadPostClient
         );
     }
 
-    public function getQueueSettings(string $profileUsername): QueueSettingsResponse
+    public function getQueueSettings(string $profile_username): QueueSettingsResponse
     {
-        $this->requireNonBlank($profileUsername, 'profileUsername');
+        $this->requireNonBlank($profile_username, 'profile_username');
 
         return QueueSettingsResponse::fromArray(
-            $this->get('/uploadposts/queue/settings', ['profile_username' => $profileUsername])
+            $this->get('/uploadposts/queue/settings', ['profile_username' => $profile_username])
         );
     }
 
     /**
-     * @param  array<string, mixed>  $settings
+     * @param  list<array{hour: int, minute: int}>|null  $slots  Fixed slots; sending them switches the queue to fixed mode
+     * @param  list<int>|null  $days_of_week  0 is Monday, 6 is Sunday
+     * @param  int|null  $auto_slots_count  Auto mode: how many hours per day
+     * @param  list<Platform>|null  $auto_platforms  Auto mode: the networks to use
+     * @param  bool|null  $refresh  Auto mode: recalculate the best times when their cache is old
      */
-    public function updateQueueSettings(string $profileUsername, array $settings = []): QueueSettingsResponse
-    {
-        $this->requireNonBlank($profileUsername, 'profileUsername');
-        $this->validateQueueSettings($settings);
+    public function updateQueueSettings(
+        string $profile_username,
+        ?string $timezone = null,
+        ?array $slots = null,
+        ?array $days_of_week = null,
+        ?int $max_posts_per_slot = null,
+        ?QueueSlotsMode $slots_mode = null,
+        ?int $auto_slots_count = null,
+        ?array $auto_platforms = null,
+        ?bool $refresh = null,
+    ): QueueSettingsResponse {
+        $this->requireNonBlank($profile_username, 'profile_username');
 
         return QueueSettingsResponse::fromArray(
-            $this->post(
-                '/uploadposts/queue/settings',
-                $this->clean([...$settings, 'profile_username' => $profileUsername])
-            )
+            $this->post('/uploadposts/queue/settings', $this->clean([
+                'profile_username' => $profile_username,
+                'timezone' => $timezone,
+                'slots' => $this->checkedList($slots, static fn (mixed $slot): bool => is_array($slot) && is_int($slot['hour'] ?? null) && is_int($slot['minute'] ?? null), 'Each queue slot must contain an integer hour and minute.'),
+                'days_of_week' => $this->checkedList($days_of_week, is_int(...), 'days_of_week must be a list of integers.'),
+                'max_posts_per_slot' => $max_posts_per_slot,
+                'slots_mode' => $slots_mode?->value,
+                'auto_slots_count' => $auto_slots_count,
+                'auto_platforms' => $auto_platforms === null ? null : $this->enumValues($auto_platforms, Platform::class, 'auto_platforms'),
+                'refresh' => $refresh,
+            ]))
         );
     }
 
-    public function getQueuePreview(string $profileUsername, ?int $count = null): QueuePreviewResponse
+    public function getQueuePreview(string $profile_username, ?int $count = null): QueuePreviewResponse
     {
-        $this->requireNonBlank($profileUsername, 'profileUsername');
+        $this->requireNonBlank($profile_username, 'profile_username');
 
         return QueuePreviewResponse::fromArray(
             $this->get(
                 '/uploadposts/queue/preview',
-                $this->clean(['profile_username' => $profileUsername, 'count' => $count])
+                $this->clean(['profile_username' => $profile_username, 'count' => $count])
             )
         );
     }
 
-    public function markQueueSlotFull(string $profileUsername, string $slotDatetime): QueueSlotFullResponse
+    public function markQueueSlotFull(string $profile_username, string $slot_datetime): QueueSlotFullResponse
     {
-        $this->requireNonBlank($profileUsername, 'profileUsername');
-        $this->requireNonBlank($slotDatetime, 'slotDatetime');
+        $this->requireNonBlank($profile_username, 'profile_username');
+        $this->requireNonBlank($slot_datetime, 'slot_datetime');
 
         return QueueSlotFullResponse::fromArray(
             $this->post('/uploadposts/queue/slot-full', [
-                'profile_username' => $profileUsername,
-                'slot_datetime' => $slotDatetime,
+                'profile_username' => $profile_username,
+                'slot_datetime' => $slot_datetime,
             ])
         );
     }
 
-    public function unmarkQueueSlotFull(string $profileUsername, string $slotDatetime): QueueSlotFullResponse
+    public function unmarkQueueSlotFull(string $profile_username, string $slot_datetime): QueueSlotFullResponse
     {
-        $this->requireNonBlank($profileUsername, 'profileUsername');
-        $this->requireNonBlank($slotDatetime, 'slotDatetime');
+        $this->requireNonBlank($profile_username, 'profile_username');
+        $this->requireNonBlank($slot_datetime, 'slot_datetime');
 
         return QueueSlotFullResponse::fromArray(
             $this->delete('/uploadposts/queue/slot-full', [
-                'profile_username' => $profileUsername,
-                'slot_datetime' => $slotDatetime,
+                'profile_username' => $profile_username,
+                'slot_datetime' => $slot_datetime,
             ])
         );
     }
 
-    public function getNextAvailableSlot(string $profileUsername): QueueNextSlotResponse
+    public function getNextAvailableSlot(string $profile_username): QueueNextSlotResponse
     {
-        $this->requireNonBlank($profileUsername, 'profileUsername');
+        $this->requireNonBlank($profile_username, 'profile_username');
 
         return QueueNextSlotResponse::fromArray(
-            $this->get('/uploadposts/queue/next-slot', ['profile_username' => $profileUsername])
+            $this->get('/uploadposts/queue/next-slot', ['profile_username' => $profile_username])
         );
     }
 
@@ -609,35 +661,35 @@ final readonly class UploadPostClient
         );
     }
 
-    public function getFacebookPage(string $profileUsername): FacebookPageSelectionResponse
+    public function getFacebookPage(string $profile_username): FacebookPageSelectionResponse
     {
-        $this->requireNonBlank($profileUsername, 'profileUsername');
+        $this->requireNonBlank($profile_username, 'profile_username');
 
         return FacebookPageSelectionResponse::fromArray(
-            $this->get('/uploadposts/users/facebook-page', $this->clean(['profile_username' => $profileUsername]))
+            $this->get('/uploadposts/users/facebook-page', $this->clean(['profile_username' => $profile_username]))
         );
     }
 
-    public function selectFacebookPage(string $pageId, string $profileUsername): FacebookPagePinResponse
+    public function selectFacebookPage(string $facebook_page_id, string $profile_username): FacebookPagePinResponse
     {
-        if (trim($pageId) === '' || trim($profileUsername) === '') {
-            throw new InvalidArgumentException('pageId and profileUsername are required.');
+        if (trim($facebook_page_id) === '' || trim($profile_username) === '') {
+            throw new InvalidArgumentException('facebook_page_id and profile_username are required.');
         }
 
         return FacebookPagePinResponse::fromArray(
             $this->post('/uploadposts/users/facebook-page', $this->clean([
-                'profile_username' => $profileUsername,
-                'facebook_page_id' => $pageId,
+                'profile_username' => $profile_username,
+                'facebook_page_id' => $facebook_page_id,
             ]))
         );
     }
 
-    public function clearFacebookPage(string $profileUsername): MessageResponse
+    public function clearFacebookPage(string $profile_username): MessageResponse
     {
-        $this->requireNonBlank($profileUsername, 'profileUsername');
+        $this->requireNonBlank($profile_username, 'profile_username');
 
         return MessageResponse::fromArray(
-            $this->delete('/uploadposts/users/facebook-page', $this->clean(['profile_username' => $profileUsername]))
+            $this->delete('/uploadposts/users/facebook-page', $this->clean(['profile_username' => $profile_username]))
         );
     }
 
@@ -648,53 +700,53 @@ final readonly class UploadPostClient
         );
     }
 
-    public function getLinkedInPage(string $profileUsername): LinkedInPageSelectionResponse
+    public function getLinkedInPage(string $profile_username): LinkedInPageSelectionResponse
     {
-        $this->requireNonBlank($profileUsername, 'profileUsername');
+        $this->requireNonBlank($profile_username, 'profile_username');
 
         return LinkedInPageSelectionResponse::fromArray(
-            $this->get('/uploadposts/users/linkedin-page', $this->clean(['profile_username' => $profileUsername]))
+            $this->get('/uploadposts/users/linkedin-page', $this->clean(['profile_username' => $profile_username]))
         );
     }
 
-    public function selectLinkedInPage(string $pageId, string $profileUsername): LinkedInPagePinResponse
+    public function selectLinkedInPage(string $linkedin_page_id, string $profile_username): LinkedInPagePinResponse
     {
-        if (trim($pageId) === '' || trim($profileUsername) === '') {
-            throw new InvalidArgumentException('pageId and profileUsername are required.');
+        if (trim($linkedin_page_id) === '' || trim($profile_username) === '') {
+            throw new InvalidArgumentException('linkedin_page_id and profile_username are required.');
         }
 
         return LinkedInPagePinResponse::fromArray(
             $this->post('/uploadposts/users/linkedin-page', $this->clean([
-                'profile_username' => $profileUsername,
-                'linkedin_page_id' => $pageId,
+                'profile_username' => $profile_username,
+                'linkedin_page_id' => $linkedin_page_id,
             ]))
         );
     }
 
-    public function clearLinkedInPage(string $profileUsername): MessageResponse
+    public function clearLinkedInPage(string $profile_username): MessageResponse
     {
-        $this->requireNonBlank($profileUsername, 'profileUsername');
+        $this->requireNonBlank($profile_username, 'profile_username');
 
         return MessageResponse::fromArray(
-            $this->delete('/uploadposts/users/linkedin-page', $this->clean(['profile_username' => $profileUsername]))
+            $this->delete('/uploadposts/users/linkedin-page', $this->clean(['profile_username' => $profile_username]))
         );
     }
 
     public function setYouTubeThumbnail(
         string $user,
-        string $videoId,
+        string $video_id,
         string|object|null $thumbnail = null,
-        ?string $thumbnailUrl = null,
+        ?string $thumbnail_url = null,
     ): YouTubeThumbnailResponse {
         $this->requireNonBlank($user, 'user');
-        $this->requireNonBlank($videoId, 'videoId');
+        $this->requireNonBlank($video_id, 'video_id');
 
-        if (($thumbnail === null) === ($thumbnailUrl === null || trim($thumbnailUrl) === '')) {
-            throw new InvalidArgumentException('Exactly one of thumbnail or thumbnailUrl is required.');
+        if (($thumbnail === null) === ($thumbnail_url === null || trim($thumbnail_url) === '')) {
+            throw new InvalidArgumentException('Exactly one of thumbnail or thumbnail_url is required.');
         }
 
         if (is_string($thumbnail) && preg_match('/^https?:\/\//i', trim($thumbnail)) === 1) {
-            throw new InvalidArgumentException('thumbnail must be a local file input; use thumbnailUrl for URLs.');
+            throw new InvalidArgumentException('thumbnail must be a local file input; use thumbnail_url for URLs.');
         }
 
         if ($thumbnail !== null) {
@@ -702,7 +754,7 @@ final readonly class UploadPostClient
             $media->validate('thumbnail');
 
             $payload = new MultipartPayload;
-            $payload->field('user', $user)->field('video_id', $videoId)->media('thumbnail', $media);
+            $payload->field('user', $user)->field('video_id', $video_id)->media('thumbnail', $media);
 
             return YouTubeThumbnailResponse::fromArray(
                 $this->multipart('/uploadposts/youtube/thumbnail', $payload->all())
@@ -711,8 +763,8 @@ final readonly class UploadPostClient
 
         return YouTubeThumbnailResponse::fromArray($this->post('/uploadposts/youtube/thumbnail', [
             'user' => $user,
-            'video_id' => $videoId,
-            'thumbnail_url' => $thumbnailUrl,
+            'video_id' => $video_id,
+            'thumbnail_url' => $thumbnail_url,
         ]));
     }
 
@@ -765,6 +817,9 @@ final readonly class UploadPostClient
      */
     private function get(string $endpoint, array $query = []): array
     {
+        // Upload-Post documents query booleans as true/false; PHP would send 1 and 0.
+        $query = array_map(static fn (mixed $value): mixed => is_bool($value) ? ($value ? 'true' : 'false') : $value, $query);
+
         return $this->send(fn () => $this->http(withRetry: true)->get($endpoint, $query));
     }
 
@@ -869,33 +924,37 @@ final readonly class UploadPostClient
         return $value;
     }
 
-    /** @param array<string, mixed> $settings */
-    private function validateQueueSettings(array $settings): void
+    /**
+     * @param  array<mixed>|null  $items
+     * @param  callable(mixed): bool  $valid
+     * @return list<mixed>|null
+     */
+    private function checkedList(?array $items, callable $valid, string $message): ?array
     {
-        if (array_key_exists('timezone', $settings) && ! is_string($settings['timezone'])) {
-            throw new InvalidArgumentException('timezone must be a string.');
+        if ($items !== null && array_filter($items, static fn (mixed $item): bool => ! $valid($item)) !== []) {
+            throw new InvalidArgumentException($message);
         }
 
-        if (array_key_exists('slots', $settings)) {
-            if (! is_array($settings['slots'])) {
-                throw new InvalidArgumentException('slots must be an array.');
+        return $items === null ? null : array_values($items);
+    }
+
+    /**
+     * @param  array<mixed>  $items
+     * @param  class-string<BackedEnum>  $enum
+     * @return list<string|int>
+     */
+    private function enumValues(array $items, string $enum, string $field): array
+    {
+        $values = [];
+        foreach ($items as $item) {
+            if (! $item instanceof $enum) {
+                throw new InvalidArgumentException("{$field} must be a list of ".substr((string) strrchr($enum, '\\'), 1).' values.');
             }
 
-            foreach ($settings['slots'] as $slot) {
-                if (! is_array($slot) || ! is_int($slot['hour'] ?? null) || ! is_int($slot['minute'] ?? null)) {
-                    throw new InvalidArgumentException('Each queue slot must contain an integer hour and minute.');
-                }
-            }
+            $values[] = $item->value;
         }
 
-        if (array_key_exists('days_of_week', $settings)
-            && (! is_array($settings['days_of_week']) || array_filter($settings['days_of_week'], static fn (mixed $day): bool => ! is_int($day)) !== [])) {
-            throw new InvalidArgumentException('days_of_week must be a list of integers.');
-        }
-
-        if (array_key_exists('max_posts_per_slot', $settings) && ! is_int($settings['max_posts_per_slot'])) {
-            throw new InvalidArgumentException('max_posts_per_slot must be an integer.');
-        }
+        return $values;
     }
 
     /**

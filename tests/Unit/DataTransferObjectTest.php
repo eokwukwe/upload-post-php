@@ -23,14 +23,12 @@ use Softgeng\UploadPost\Data\Responses\CommentsResponse;
 use Softgeng\UploadPost\Data\Responses\FacebookPagePinResponse;
 use Softgeng\UploadPost\Data\Responses\FacebookPageSelectionResponse;
 use Softgeng\UploadPost\Data\Responses\FacebookPagesResponse;
-use Softgeng\UploadPost\Data\Responses\GenericResponse;
 use Softgeng\UploadPost\Data\Responses\HistoryResponse;
 use Softgeng\UploadPost\Data\Responses\InstagramPublishingLimitResponse;
 use Softgeng\UploadPost\Data\Responses\JwtResponse;
 use Softgeng\UploadPost\Data\Responses\LinkedInPagePinResponse;
 use Softgeng\UploadPost\Data\Responses\LinkedInPageSelectionResponse;
 use Softgeng\UploadPost\Data\Responses\LinkedInPagesResponse;
-use Softgeng\UploadPost\Data\Responses\ListResponse;
 use Softgeng\UploadPost\Data\Responses\MediaResponse;
 use Softgeng\UploadPost\Data\Responses\MessageResponse;
 use Softgeng\UploadPost\Data\Responses\NotificationConfigResponse;
@@ -1121,11 +1119,7 @@ test('generate jwt data sends documented and newer language codes', function ():
 });
 
 test('response DTOs expose typed fields and raw payloads', function (): void {
-    $generic = GenericResponse::fromArray(['nested' => ['value' => 'ok']]);
     $jwtFromApi = JwtResponse::fromArray(['success' => true, 'access_url' => 'https://connect.example.com/new', 'duration' => '36h', 'settings_preserved' => true]);
-    $listFromData = ListResponse::fromArray(['data' => [['id' => 1]]]);
-    $listFromItems = ListResponse::fromArray(['items' => [['id' => 2]]]);
-    $listFromRawList = ListResponse::fromArray([['id' => 3]]);
     $status = StatusResponse::fromArray([
         'status' => 'completed',
         'request_id' => 123,
@@ -1325,16 +1319,11 @@ test('response DTOs expose typed fields and raw payloads', function (): void {
         'preferences' => ['weekStartDay' => 1],
     ]);
 
-    expect($generic->get('nested.value'))->toBe('ok')
-        ->and($generic->toArray())->toBe(['nested' => ['value' => 'ok']])
+    expect($jwtFromApi->get('access_url'))->toBe('https://connect.example.com/new')
         ->and($jwtFromApi->success)->toBeTrue()
         ->and($jwtFromApi->access_url)->toBe('https://connect.example.com/new')
         ->and($jwtFromApi->settings_preserved)->toBeTrue()
         ->and($jwtFromApi->duration)->toBe('36h')
-        ->and($listFromData->items[0]->id)->toBe('1')
-        ->and($listFromItems->items[0]->id)->toBe('2')
-        ->and($listFromRawList->items[0]->id)->toBe('3')
-        ->and(ListResponse::fromArray(['data' => 'invalid'])->items)->toBe([])
         ->and(CommentsResponse::fromArray(['comments' => 'invalid'])->comments)->toBe([])
         ->and($status->status)->toBe(UploadStatus::Completed)
         ->and($status->request_id)->toBe('123')

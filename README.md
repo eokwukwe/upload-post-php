@@ -323,11 +323,11 @@ The client also supports:
 
 - `getStatus()` and `getJobStatus()`
 - `getHistory()` (use `HistoryQueryData` for platform, status, profile, request/job, external-id, and date filters)
-- `getAnalytics()`, `getTotalImpressions()`, `getPostAnalytics()` (optionally filtered by platform), `getCachedPostAnalytics()` (stored per-post metrics in bulk, paged with `cursor`), and `getPlatformMetrics()`
+- `getAnalytics()`, `getTotalImpressions()` (filter by `date`, `start_date`/`end_date` or a `TotalImpressionsPeriod`, a list of `Platform` values and `TotalImpressionsMetric` values), `getPostAnalytics()` (optionally filtered by platform), `getCachedPostAnalytics()` (stored per-post metrics in bulk, paged with `cursor`), and `getPlatformMetrics()`
 - `getTikTokTrendingMusic()`, `searchTikTokMusic()`, and `getTikTokLocations()` for TikTok music and place pickers
 - `getTikTokPublishingSettings()`, `getInstagramPublishingLimit()`, `getThreadsPublishingLimit()`, and `getAudience()` for current-platform publishing and audience limits
 - `listScheduled()` (use `ScheduledPostsQueryData` for profile, date-range, limit, and offset filters), `editScheduled()`, and `cancelScheduled()`
-- `getQueueSettings()`, `updateQueueSettings()`, `getQueuePreview()`, `markQueueSlotFull()`, `unmarkQueueSlotFull()`, and `getNextAvailableSlot()`
+- `getQueueSettings()`, `updateQueueSettings()` (fixed `slots`, or `slots_mode: QueueSlotsMode::Auto` with `auto_slots_count` and `auto_platforms`), `getQueuePreview()`, `markQueueSlotFull()`, `unmarkQueueSlotFull()`, and `getNextAvailableSlot()`
 - `listUsers()`, `getUser()`, `createUser()` (with an optional `display_name`), `deleteUser()`, `generateJwt()`, and `validateJwt()`
 - `getUserPreferences()`, `updateUserPreferences(WeekStartDay::Monday)`, `getNotificationConfig()`, `deleteNotificationConfig()`, `configureNotifications()`, and `configureWebhook()`
 - `getPostComments()`, `createComment()`, `deleteComment()`, and `actOnComment()`
@@ -509,7 +509,7 @@ Current response types:
 | `getLinkedInPage()` | `LinkedInPageSelectionResponse` | `success`, `pages`, `selected_page_id`, `selected_page_name` |
 | `setYouTubeThumbnail()` | `YouTubeThumbnailResponse` | `success`, `video_id`, `pending`, `message`, `width`, `height`, `thumbnails` (`default`, `high`) |
 
-`GenericResponse` remains available for custom/raw integrations. Analytics, platform metrics, and total impressions expose dedicated response DTOs while retaining `raw` access through `get()` and `toArray()`.
+Every response keeps the full API payload in `raw`, readable through `get()` and `toArray()`.
 
 ## Laravel Usage
 

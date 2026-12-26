@@ -62,7 +62,10 @@ use Softgeng\UploadPost\Data\UploadTextData;
 use Softgeng\UploadPost\Data\UploadVideoData;
 use Softgeng\UploadPost\Enums\BenchmarkCategory;
 use Softgeng\UploadPost\Enums\Platform;
+use Softgeng\UploadPost\Enums\QueueSlotsMode;
 use Softgeng\UploadPost\Enums\TikTokMusicDateRange;
+use Softgeng\UploadPost\Enums\TotalImpressionsMetric;
+use Softgeng\UploadPost\Enums\TotalImpressionsPeriod;
 use Softgeng\UploadPost\Enums\WeekStartDay;
 use Softgeng\UploadPost\Support\UploadPostConfig;
 use Softgeng\UploadPost\Testing\UploadPostFake;
@@ -76,22 +79,22 @@ use Softgeng\UploadPost\UploadPostClient;
  * @method static StatusResponse getStatus(string $request_id)
  * @method static StatusResponse getJobStatus(string $job_id)
  * @method static HistoryResponse getHistory(int|HistoryQueryData $page = 1, int $limit = 10)
- * @method static AnalyticsResponse getAnalytics(string $profileUsername, ?AnalyticsQueryData $query = null)
- * @method static TotalImpressionsResponse getTotalImpressions(string $profileUsername, array<string, mixed> $query = [])
+ * @method static AnalyticsResponse getAnalytics(string $profile_username, ?AnalyticsQueryData $query = null)
+ * @method static TotalImpressionsResponse getTotalImpressions(string $profile_username, ?string $date = null, ?string $start_date = null, ?string $end_date = null, ?TotalImpressionsPeriod $period = null, list<Platform> $platform = [], ?bool $breakdown = null, list<TotalImpressionsMetric> $metrics = [])
  * @method static PostAnalyticsResponse getPostAnalytics(string $request_id, ?Platform $platform = null)
  * @method static PostAnalyticsResponse getPostAnalyticsByPlatformId(string $platform_post_id, Platform $platform, string $user)
  * @method static CachedPostAnalyticsResponse getCachedPostAnalytics(string $user, ?Platform $platform = null, ?int $limit = null, ?string $cursor = null, ?string $since = null, ?string $until = null)
  * @method static PlatformMetricsResponse getPlatformMetrics()
- * @method static MediaResponse getMedia(Platform $platform, string $user, array<string, string> $query = [])
+ * @method static MediaResponse getMedia(Platform $platform, string $user, ?int $limit = null, ?string $cursor = null, ?string $page_urn = null)
  * @method static ScheduledPostsResponse listScheduled(?ScheduledPostsQueryData $query = null)
  * @method static CancelScheduledPostResponse cancelScheduled(string $job_id)
  * @method static ScheduledPostResponse editScheduled(string $job_id, ?string $scheduled_date = null, ?string $timezone = null, ?string $title = null, ?string $caption = null)
- * @method static QueueSettingsResponse getQueueSettings(string $profileUsername)
- * @method static QueueSettingsResponse updateQueueSettings(string $profileUsername, array<string, mixed> $settings = [])
- * @method static QueuePreviewResponse getQueuePreview(string $profileUsername, ?int $count = null)
- * @method static QueueSlotFullResponse markQueueSlotFull(string $profileUsername, string $slotDatetime)
- * @method static QueueSlotFullResponse unmarkQueueSlotFull(string $profileUsername, string $slotDatetime)
- * @method static QueueNextSlotResponse getNextAvailableSlot(string $profileUsername)
+ * @method static QueueSettingsResponse getQueueSettings(string $profile_username)
+ * @method static QueueSettingsResponse updateQueueSettings(string $profile_username, ?string $timezone = null, list<array{hour: int, minute: int}>|null $slots = null, list<int>|null $days_of_week = null, ?int $max_posts_per_slot = null, ?QueueSlotsMode $slots_mode = null, ?int $auto_slots_count = null, list<Platform>|null $auto_platforms = null, ?bool $refresh = null)
+ * @method static QueuePreviewResponse getQueuePreview(string $profile_username, ?int $count = null)
+ * @method static QueueSlotFullResponse markQueueSlotFull(string $profile_username, string $slot_datetime)
+ * @method static QueueSlotFullResponse unmarkQueueSlotFull(string $profile_username, string $slot_datetime)
+ * @method static QueueNextSlotResponse getNextAvailableSlot(string $profile_username)
  * @method static UserProfilesResponse listUsers()
  * @method static CreateUserResponse createUser(string $username, ?string $display_name = null)
  * @method static UserResponse getUser(string $username)
@@ -109,21 +112,21 @@ use Softgeng\UploadPost\UploadPostClient;
  * @method static DeleteCommentResponse deleteComment(DeleteCommentData $data)
  * @method static CommentActionResponse actOnComment(CommentActionData $data)
  * @method static FacebookPagesResponse getFacebookPages(?string $profile = null)
- * @method static FacebookPageSelectionResponse getFacebookPage(string $profileUsername)
- * @method static FacebookPagePinResponse selectFacebookPage(string $pageId, string $profileUsername)
- * @method static MessageResponse clearFacebookPage(string $profileUsername)
+ * @method static FacebookPageSelectionResponse getFacebookPage(string $profile_username)
+ * @method static FacebookPagePinResponse selectFacebookPage(string $facebook_page_id, string $profile_username)
+ * @method static MessageResponse clearFacebookPage(string $profile_username)
  * @method static LinkedInPagesResponse getLinkedInPages(?string $profile = null)
- * @method static LinkedInPageSelectionResponse getLinkedInPage(string $profileUsername)
- * @method static LinkedInPagePinResponse selectLinkedInPage(string $pageId, string $profileUsername)
- * @method static MessageResponse clearLinkedInPage(string $profileUsername)
- * @method static TikTokTrendingMusicResponse getTikTokTrendingMusic(string $user, ?string $genre = null, ?string $countryCode = null, ?TikTokMusicDateRange $dateRange = null)
- * @method static TikTokMusicSearchResponse searchTikTokMusic(string $user, ?string $q = null, ?string $genre = null, ?string $countryCode = null, ?TikTokMusicDateRange $dateRange = null, ?int $limit = null)
+ * @method static LinkedInPageSelectionResponse getLinkedInPage(string $profile_username)
+ * @method static LinkedInPagePinResponse selectLinkedInPage(string $linkedin_page_id, string $profile_username)
+ * @method static MessageResponse clearLinkedInPage(string $profile_username)
+ * @method static TikTokTrendingMusicResponse getTikTokTrendingMusic(string $user, ?string $genre = null, ?string $country_code = null, ?TikTokMusicDateRange $date_range = null)
+ * @method static TikTokMusicSearchResponse searchTikTokMusic(string $user, ?string $q = null, ?string $genre = null, ?string $country_code = null, ?TikTokMusicDateRange $date_range = null, ?int $limit = null)
  * @method static TikTokLocationsResponse getTikTokLocations(string $user, string $q)
  * @method static TikTokPublishingSettingsResponse getTikTokPublishingSettings(string $user)
  * @method static InstagramPublishingLimitResponse getInstagramPublishingLimit(string $user, ?bool $refresh = null)
  * @method static ThreadsPublishingLimitResponse getThreadsPublishingLimit(string $user, ?bool $refresh = null)
- * @method static AudienceResponse getAudience(string $user, ?string $startDate = null, ?string $endDate = null, ?BenchmarkCategory $benchmarkCategory = null, Platform $platform = Platform::TikTok)
- * @method static YouTubeThumbnailResponse setYouTubeThumbnail(string $user, string $videoId, string|object|null $thumbnail = null, ?string $thumbnailUrl = null)
+ * @method static AudienceResponse getAudience(string $user, ?string $start_date = null, ?string $end_date = null, ?BenchmarkCategory $benchmark_category = null, Platform $platform = Platform::TikTok)
+ * @method static YouTubeThumbnailResponse setYouTubeThumbnail(string $user, string $video_id, string|object|null $thumbnail = null, ?string $thumbnail_url = null)
  */
 final class UploadPost extends Facade
 {

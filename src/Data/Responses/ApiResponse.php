@@ -6,26 +6,10 @@ namespace Softgeng\UploadPost\Data\Responses;
 
 use Softgeng\UploadPost\Data\HistoryItemData;
 use Softgeng\UploadPost\Data\ResponseData;
-use Softgeng\UploadPost\Data\ResponseItem;
 use Softgeng\UploadPost\Data\ScheduledPostData;
 
 abstract readonly class ApiResponse extends ResponseData
 {
-    /**
-     * @return list<ResponseItem>
-     */
-    protected static function itemsFrom(mixed $value): array
-    {
-        if (! is_array($value)) {
-            return [];
-        }
-
-        return array_values(array_map(
-            static fn (mixed $item): ResponseItem => ResponseItem::fromArray(is_array($item) ? $item : ['value' => $item]),
-            $value,
-        ));
-    }
-
     /** @return list<HistoryItemData> */
     protected static function historyFrom(mixed $value): array
     {

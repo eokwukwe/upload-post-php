@@ -32,7 +32,10 @@ use Softgeng\UploadPost\Data\UploadVideoData;
 use Softgeng\UploadPost\Enums\BenchmarkCategory;
 use Softgeng\UploadPost\Enums\CommentAction;
 use Softgeng\UploadPost\Enums\Platform;
+use Softgeng\UploadPost\Enums\QueueSlotsMode;
 use Softgeng\UploadPost\Enums\TikTokMusicDateRange;
+use Softgeng\UploadPost\Enums\TotalImpressionsMetric;
+use Softgeng\UploadPost\Enums\TotalImpressionsPeriod;
 use Softgeng\UploadPost\Enums\WebhookEvent;
 use Softgeng\UploadPost\Enums\WeekStartDay;
 use Softgeng\UploadPost\Support\UploadPostConfig;
@@ -161,7 +164,7 @@ it('calls the current-platform helper endpoints', function (): void {
         ->and($client->getInstagramPublishingLimit('profile', true))->toBeInstanceOf(InstagramPublishingLimitResponse::class)
         ->and($client->getThreadsPublishingLimit('profile', true))->toBeInstanceOf(ThreadsPublishingLimitResponse::class)
         ->and($client->getAudience('profile', '2026-08-01', '2026-08-30', BenchmarkCategory::EducationAndTraining))->toBeInstanceOf(AudienceResponse::class)
-        ->and($client->setYouTubeThumbnail('profile', 'video-1', thumbnailUrl: 'https://example.com/thumb.jpg'))->toBeInstanceOf(YouTubeThumbnailResponse::class)
+        ->and($client->setYouTubeThumbnail('profile', 'video-1', thumbnail_url: 'https://example.com/thumb.jpg'))->toBeInstanceOf(YouTubeThumbnailResponse::class)
         ->and($client->setYouTubeThumbnail('profile', 'video-2', thumbnail: __FILE__))->toBeInstanceOf(YouTubeThumbnailResponse::class)
         ->and($client->getAudience('profile', ' ', ''))->toBeInstanceOf(AudienceResponse::class);
 
@@ -173,10 +176,10 @@ it('calls the current-platform helper endpoints', function (): void {
         && requestQuery((string) $request->url()) === ['user' => 'profile']);
     $http->assertSent(fn ($request): bool => $request->method() === 'GET'
         && str_contains((string) $request->url(), '/uploadposts/instagram/publishing_limit')
-        && requestQuery((string) $request->url()) === ['user' => 'profile', 'refresh' => '1']);
+        && requestQuery((string) $request->url()) === ['user' => 'profile', 'refresh' => 'true']);
     $http->assertSent(fn ($request): bool => $request->method() === 'GET'
         && str_contains((string) $request->url(), '/uploadposts/threads/publishing_limit')
-        && requestQuery((string) $request->url()) === ['user' => 'profile', 'refresh' => '1']);
+        && requestQuery((string) $request->url()) === ['user' => 'profile', 'refresh' => 'true']);
     $http->assertSent(fn ($request): bool => $request->method() === 'GET'
         && str_contains((string) $request->url(), '/uploadposts/audience')
         && requestQuery((string) $request->url()) === [
@@ -201,9 +204,9 @@ it('validates helper endpoint identifiers and exclusive inputs', function (): vo
     expect(fn (): mixed => $client->getTikTokPublishingSettings(' '))
         ->toThrow(InvalidArgumentException::class, 'user is required.')
         ->and(fn (): mixed => $client->setYouTubeThumbnail('profile', 'video-1'))
-        ->toThrow(InvalidArgumentException::class, 'Exactly one of thumbnail or thumbnailUrl is required.')
+        ->toThrow(InvalidArgumentException::class, 'Exactly one of thumbnail or thumbnail_url is required.')
         ->and(fn (): mixed => $client->setYouTubeThumbnail('profile', 'video-1', thumbnail: 'https://example.com/thumb.jpg'))
-        ->toThrow(InvalidArgumentException::class, 'thumbnail must be a local file input; use thumbnailUrl for URLs.');
+        ->toThrow(InvalidArgumentException::class, 'thumbnail must be a local file input; use thumbnail_url for URLs.');
 });
 
 it('reads cached post analytics with the documented query', function (): void {
@@ -287,12 +290,21 @@ it('calls status history analytics and media endpoints', function (): void {
         ->and($client->getJobStatus('job_123')->job_id)->toBe('job_123')
         ->and($client->getHistory(page: 2, limit: 50)->history[0]->raw)->toBe(['id' => 1])
         ->and($client->getAnalytics('profile', new AnalyticsQueryData(platforms: [Platform::Instagram], days: 30))->get('status'))->toBe('ok')
-        ->and($client->getTotalImpressions('profile', ['period' => 'last_week']))->toBeInstanceOf(TotalImpressionsResponse::class)
+        ->and($client->getTotalImpressions('profile', period: TotalImpressionsPeriod::LastWeek))->toBeInstanceOf(TotalImpressionsResponse::class)
+        ->and($client->getTotalImpressions(
+            'profile',
+            date: ' ',
+            start_date: '2026-01-01',
+            end_date: '2026-01-31',
+            platform: [Platform::YouTube, Platform::TikTok],
+            breakdown: false,
+            metrics: [TotalImpressionsMetric::Likes, TotalImpressionsMetric::ProfileViews],
+        ))->toBeInstanceOf(TotalImpressionsResponse::class)
         ->and($client->getPostAnalytics('req_123', Platform::YouTube))->toBeInstanceOf(PostAnalyticsResponse::class)
         ->and($client->getPostAnalyticsByPlatformId('post_123', Platform::Instagram, 'profile'))->toBeInstanceOf(PostAnalyticsResponse::class)
         ->and($client->getPlatformMetrics())->toBeInstanceOf(PlatformMetricsResponse::class)
-        ->and($client->getMedia(Platform::Instagram, 'profile', ['page_urn' => 'urn'])->media[0]->id)->toBe('1')
-        ->and($client->getMedia(Platform::Instagram, 'profile', ['platform' => 'attacker', 'user' => 'attacker'])->media[0]->id)->toBe('1');
+        ->and($client->getMedia(Platform::LinkedIn, 'profile', limit: 20, page_urn: 'urn:li:organization:12345')->media[0]->id)->toBe('1')
+        ->and($client->getMedia(Platform::Instagram, 'profile', cursor: 'next-page')->media[0]->id)->toBe('1');
 
     $client->getHistory(new HistoryQueryData(
         status: 'failed',
@@ -314,11 +326,26 @@ it('calls status history analytics and media endpoints', function (): void {
             && requestQuery((string) $request->url()) === ['platform_post_id' => 'post_123', 'platform' => 'instagram', 'user' => 'profile']
     );
     $http->assertSent(
-        fn ($request): bool => str_contains((string) $request->url(), '/uploadposts/media?platform=instagram')
+        fn ($request): bool => str_contains((string) $request->url(), '/uploadposts/total-impressions/profile?')
+            && requestQuery((string) $request->url()) === ['period' => 'last_week']
     );
     $http->assertSent(
-        fn ($request): bool => str_contains((string) $request->url(), '/uploadposts/media?platform=instagram&user=profile')
-            && ! str_contains((string) $request->url(), 'attacker')
+        fn ($request): bool => str_contains((string) $request->url(), '/uploadposts/total-impressions/profile?')
+            && requestQuery((string) $request->url()) === [
+                'start_date' => '2026-01-01',
+                'end_date' => '2026-01-31',
+                'platform' => 'youtube,tiktok',
+                'breakdown' => 'false',
+                'metrics' => 'likes,profileViews',
+            ]
+    );
+    $http->assertSent(
+        fn ($request): bool => str_contains((string) $request->url(), '/uploadposts/media?')
+            && requestQuery((string) $request->url()) === ['platform' => 'linkedin', 'user' => 'profile', 'limit' => '20', 'page_urn' => 'urn:li:organization:12345']
+    );
+    $http->assertSent(
+        fn ($request): bool => str_contains((string) $request->url(), '/uploadposts/media?')
+            && requestQuery((string) $request->url()) === ['platform' => 'instagram', 'user' => 'profile', 'cursor' => 'next-page']
     );
     $http->assertSent(
         fn ($request): bool => str_contains((string) $request->url(), '/uploadposts/history')
@@ -443,13 +470,20 @@ it('calls queue endpoints', function (): void {
     $client = uploadPostClientWithFake($http);
 
     expect($client->getQueueSettings('profile')->queue_settings?->timezone)->toBe('America/New_York')
-        ->and($client->updateQueueSettings('profile', [
-            'profile_username' => 'attacker',
-            'timezone' => 'Europe/Madrid',
-            'slots' => [['hour' => 8, 'minute' => 30]],
-            'days_of_week' => [0, 1, 2, 3, 4],
-            'max_posts_per_slot' => 2,
-        ])->success)->toBeTrue()
+        ->and($client->updateQueueSettings(
+            'profile',
+            timezone: 'Europe/Madrid',
+            slots: [['hour' => 8, 'minute' => 30]],
+            days_of_week: [0, 1, 2, 3, 4],
+            max_posts_per_slot: 2,
+        )->success)->toBeTrue()
+        ->and($client->updateQueueSettings(
+            'profile',
+            slots_mode: QueueSlotsMode::Auto,
+            auto_slots_count: 3,
+            auto_platforms: [Platform::Instagram, Platform::TikTok],
+            refresh: false,
+        )->success)->toBeTrue()
         ->and($client->getQueuePreview('profile', 5)->slots[0]->datetime_utc)->toBe('2026-01-01T14:00:00+00:00')
         ->and($client->getQueuePreview('profile', 5)->slots[0]->available)->toBeTrue()
         ->and($client->markQueueSlotFull('profile', '2026-01-01T14:00:00+00:00')->full_slots)->toBe(['2026-01-01T14:00:00+00:00'])
@@ -463,11 +497,24 @@ it('calls queue endpoints', function (): void {
     $http->assertSent(
         fn ($request): bool => $request->method() === 'POST'
             && str_ends_with((string) $request->url(), '/uploadposts/queue/settings')
-            && $request['profile_username'] === 'profile'
-            && $request['timezone'] === 'Europe/Madrid'
-            && $request['slots'] === [['hour' => 8, 'minute' => 30]]
-            && $request['days_of_week'] === [0, 1, 2, 3, 4]
-            && $request['max_posts_per_slot'] === 2
+            && $request->data() === [
+                'profile_username' => 'profile',
+                'timezone' => 'Europe/Madrid',
+                'slots' => [['hour' => 8, 'minute' => 30]],
+                'days_of_week' => [0, 1, 2, 3, 4],
+                'max_posts_per_slot' => 2,
+            ]
+    );
+    $http->assertSent(
+        fn ($request): bool => $request->method() === 'POST'
+            && str_ends_with((string) $request->url(), '/uploadposts/queue/settings')
+            && $request->data() === [
+                'profile_username' => 'profile',
+                'slots_mode' => 'auto',
+                'auto_slots_count' => 3,
+                'auto_platforms' => ['instagram', 'tiktok'],
+                'refresh' => false,
+            ]
     );
     $http->assertSent(
         fn ($request): bool => $request->method() === 'GET'
@@ -494,21 +541,16 @@ it('calls queue endpoints', function (): void {
 it('validates queue request types before sending', function (): void {
     $client = uploadPostClientWithFake(new HttpFactory);
 
-    expect(fn (): mixed => $client->updateQueueSettings('profile', [
-        'slots' => 'invalid',
-    ]))->toThrow(InvalidArgumentException::class, 'slots must be an array.')
-        ->and(fn (): mixed => $client->updateQueueSettings('profile', [
-            'slots' => [['hour' => '9', 'minute' => 0]],
-        ]))->toThrow(InvalidArgumentException::class, 'Each queue slot must contain an integer hour and minute.')
-        ->and(fn (): mixed => $client->updateQueueSettings('profile', [
-            'days_of_week' => ['monday'],
-        ]))->toThrow(InvalidArgumentException::class, 'days_of_week must be a list of integers.')
-        ->and(fn (): mixed => $client->updateQueueSettings('profile', [
-            'max_posts_per_slot' => '2',
-        ]))->toThrow(InvalidArgumentException::class, 'max_posts_per_slot must be an integer.')
-        ->and(fn (): mixed => $client->updateQueueSettings('profile', [
-            'timezone' => 1,
-        ]))->toThrow(InvalidArgumentException::class, 'timezone must be a string.');
+    expect(fn (): mixed => $client->updateQueueSettings('profile', slots: [['hour' => '9', 'minute' => 0]]))
+        ->toThrow(InvalidArgumentException::class, 'Each queue slot must contain an integer hour and minute.')
+        ->and(fn (): mixed => $client->updateQueueSettings('profile', days_of_week: ['monday']))
+        ->toThrow(InvalidArgumentException::class, 'days_of_week must be a list of integers.')
+        ->and(fn (): mixed => $client->updateQueueSettings('profile', auto_platforms: ['instagram']))
+        ->toThrow(InvalidArgumentException::class, 'auto_platforms must be a list of Platform values.')
+        ->and(fn (): mixed => $client->getTotalImpressions('profile', metrics: ['likes']))
+        ->toThrow(InvalidArgumentException::class, 'metrics must be a list of TotalImpressionsMetric values.')
+        ->and(fn (): mixed => $client->getTotalImpressions('profile', date: '15/02/2026'))
+        ->toThrow(InvalidArgumentException::class, 'date must be a YYYY-MM-DD date.');
 });
 
 it('validates scheduled edits and date filters before sending', function (): void {
@@ -524,7 +566,7 @@ it('validates scheduled edits and date filters before sending', function (): voi
         ->toThrow(InvalidArgumentException::class, 'start_date must be a YYYY-MM-DD date.')
         ->and(fn (): mixed => $client->getAudience('profile', '2026-08-01T10:00:00Z'))
         ->toThrow(InvalidArgumentException::class, 'start_date must be a YYYY-MM-DD date.')
-        ->and(fn (): mixed => $client->getAudience('profile', endDate: 'yesterday'))
+        ->and(fn (): mixed => $client->getAudience('profile', end_date: 'yesterday'))
         ->toThrow(InvalidArgumentException::class, 'end_date must be a YYYY-MM-DD date.')
         ->and(fn (): mixed => $client->getCachedPostAnalytics('profile', since: 'last week'))
         ->toThrow(InvalidArgumentException::class, 'since must be a YYYY-MM-DD date.')
@@ -540,9 +582,9 @@ it('validates platform resource identifiers before sending', function (): void {
     $client = uploadPostClientWithFake(new HttpFactory);
 
     expect(fn (): mixed => $client->selectFacebookPage('', 'profile'))
-        ->toThrow(InvalidArgumentException::class, 'pageId and profileUsername are required.')
+        ->toThrow(InvalidArgumentException::class, 'facebook_page_id and profile_username are required.')
         ->and(fn (): mixed => $client->selectLinkedInPage('', 'profile'))
-        ->toThrow(InvalidArgumentException::class, 'pageId and profileUsername are required.');
+        ->toThrow(InvalidArgumentException::class, 'linkedin_page_id and profile_username are required.');
 });
 
 it('calls platform-aware comment and platform resource endpoints', function (): void {

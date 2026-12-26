@@ -118,13 +118,13 @@ it('rejects blank identifiers before requesting read and schedule endpoints', fu
             fn (): StatusResponse => $client->getJobStatus(''),
             'job_id',
         ],
-        'profileUsername for analytics' => [
+        'profile_username for analytics' => [
             fn (): AnalyticsResponse => $client->getAnalytics(' ', new AnalyticsQueryData(platforms: [Platform::Instagram])),
-            'profileUsername',
+            'profile_username',
         ],
-        'profileUsername for total impressions' => [
+        'profile_username for total impressions' => [
             fn (): TotalImpressionsResponse => $client->getTotalImpressions(''),
-            'profileUsername',
+            'profile_username',
         ],
         'request_id for post analytics' => [
             fn (): PostAnalyticsResponse => $client->getPostAnalytics("\t"),
