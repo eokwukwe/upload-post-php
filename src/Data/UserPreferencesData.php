@@ -4,14 +4,14 @@ declare(strict_types=1);
 
 namespace Softgeng\UploadPost\Data;
 
-use Softgeng\UploadPost\Support\Arr;
+use Softgeng\UploadPost\Enums\WeekStartDay;
 
 final readonly class UserPreferencesData extends ResponseData
 {
     /** @param array<string, mixed> $raw */
     public function __construct(
         array $raw,
-        public ?int $week_start_day = null,
+        public ?WeekStartDay $weekStartDay = null,
     ) {
         parent::__construct($raw);
     }
@@ -19,9 +19,11 @@ final readonly class UserPreferencesData extends ResponseData
     /** @param array<string, mixed> $raw */
     public static function fromArray(array $raw): self
     {
+        $day = self::intOrNull($raw['weekStartDay'] ?? null);
+
         return new self(
             $raw,
-            self::intOrNull(Arr::get($raw, 'weekStartDay') ?? Arr::get($raw, 'week_start_day')),
+            weekStartDay: $day === null ? null : WeekStartDay::tryFrom($day),
         );
     }
 }

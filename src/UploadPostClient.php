@@ -24,6 +24,7 @@ use Softgeng\UploadPost\Data\Responses\CancelScheduledPostResponse;
 use Softgeng\UploadPost\Data\Responses\CommentActionResponse;
 use Softgeng\UploadPost\Data\Responses\CommentsResponse;
 use Softgeng\UploadPost\Data\Responses\CreateCommentResponse;
+use Softgeng\UploadPost\Data\Responses\CreateUserResponse;
 use Softgeng\UploadPost\Data\Responses\DeleteCommentResponse;
 use Softgeng\UploadPost\Data\Responses\FacebookPagePinResponse;
 use Softgeng\UploadPost\Data\Responses\FacebookPageSelectionResponse;
@@ -56,6 +57,7 @@ use Softgeng\UploadPost\Data\Responses\UploadResponse;
 use Softgeng\UploadPost\Data\Responses\UserPreferencesResponse;
 use Softgeng\UploadPost\Data\Responses\UserProfilesResponse;
 use Softgeng\UploadPost\Data\Responses\UserResponse;
+use Softgeng\UploadPost\Data\Responses\ValidateJwtResponse;
 use Softgeng\UploadPost\Data\Responses\YouTubeThumbnailResponse;
 use Softgeng\UploadPost\Data\ScheduledPostsQueryData;
 use Softgeng\UploadPost\Data\UploadDocumentData;
@@ -65,6 +67,7 @@ use Softgeng\UploadPost\Data\UploadVideoData;
 use Softgeng\UploadPost\Enums\BenchmarkCategory;
 use Softgeng\UploadPost\Enums\Platform;
 use Softgeng\UploadPost\Enums\TikTokMusicDateRange;
+use Softgeng\UploadPost\Enums\WeekStartDay;
 use Softgeng\UploadPost\Exceptions\UploadPostConnectionException;
 use Softgeng\UploadPost\Exceptions\UploadPostException;
 use Softgeng\UploadPost\Exceptions\UploadPostValidationException;
@@ -493,11 +496,17 @@ final readonly class UploadPostClient
         return UserResponse::fromArray($this->get('/uploadposts/users/'.rawurlencode($username)));
     }
 
-    public function createUser(string $username): UserResponse
+    /**
+     * @param  string|null  $display_name  Dashboard label; blank is omitted
+     */
+    public function createUser(string $username, ?string $display_name = null): CreateUserResponse
     {
         $this->requireNonBlank($username, 'username');
 
-        return UserResponse::fromArray($this->post('/uploadposts/users', ['username' => $username]));
+        return CreateUserResponse::fromArray($this->post('/uploadposts/users', $this->clean([
+            'username' => $username,
+            'display_name' => $display_name !== null && trim($display_name) !== '' ? $display_name : null,
+        ])));
     }
 
     public function deleteUser(string $username): MessageResponse
@@ -512,11 +521,11 @@ final readonly class UploadPostClient
         return JwtResponse::fromArray($this->post('/uploadposts/users/generate-jwt', $data->toArray()));
     }
 
-    public function validateJwt(string $jwt): UserResponse
+    public function validateJwt(string $jwt): ValidateJwtResponse
     {
         $this->requireNonBlank($jwt, 'jwt');
 
-        return UserResponse::fromArray(
+        return ValidateJwtResponse::fromArray(
             $this->send(
                 fn () => $this->http('Bearer '.$jwt, withRetry: true)->get('/uploadposts/users/validate-jwt')
             )
@@ -528,20 +537,11 @@ final readonly class UploadPostClient
         return UserPreferencesResponse::fromArray($this->get('/uploadposts/users/preferences'));
     }
 
-    /**
-     * @param  array<string,mixed>  $preferences
-     */
-    public function updateUserPreferences(array $preferences): UserPreferencesResponse
+    public function updateUserPreferences(WeekStartDay $weekStartDay): UserPreferencesResponse
     {
-        if (array_key_exists('weekStartDay', $preferences)) {
-            $weekStartDay = $preferences['weekStartDay'];
-
-            if (! is_int($weekStartDay) || ! in_array($weekStartDay, [0, 1], true)) {
-                throw new InvalidArgumentException('weekStartDay must be 0 (Sunday) or 1 (Monday).');
-            }
-        }
-
-        return UserPreferencesResponse::fromArray($this->post('/uploadposts/users/preferences', $preferences));
+        return UserPreferencesResponse::fromArray(
+            $this->post('/uploadposts/users/preferences', ['weekStartDay' => $weekStartDay->value])
+        );
     }
 
     public function getNotificationConfig(): NotificationConfigResponse

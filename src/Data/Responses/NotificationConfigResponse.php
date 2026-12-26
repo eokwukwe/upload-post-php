@@ -5,13 +5,10 @@ declare(strict_types=1);
 namespace Softgeng\UploadPost\Data\Responses;
 
 use Softgeng\UploadPost\Data\NotificationConfigResponseData;
-use Softgeng\UploadPost\Support\Arr;
 
 final readonly class NotificationConfigResponse extends ApiResponse
 {
-    /**
-     * @param  array<string, mixed>  $raw
-     */
+    /** @param array<string, mixed> $raw */
     public function __construct(
         array $raw,
         public ?bool $success = null,
@@ -20,19 +17,15 @@ final readonly class NotificationConfigResponse extends ApiResponse
         parent::__construct($raw);
     }
 
-    /**
-     * @param  array<string, mixed>  $raw
-     */
+    /** @param array<string, mixed> $raw */
     public static function fromArray(array $raw): self
     {
-        $notifications = Arr::get($raw, 'notifications');
+        $notifications = $raw['notifications'] ?? null;
 
         return new self(
             $raw,
-            self::boolOrNull(Arr::get($raw, 'success')),
-            is_array($notifications)
-                ? NotificationConfigResponseData::fromArray($notifications)
-                : null,
+            success: self::boolOrNull($raw['success'] ?? null),
+            notifications: is_array($notifications) ? NotificationConfigResponseData::fromArray($notifications) : null,
         );
     }
 }

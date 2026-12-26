@@ -34,6 +34,7 @@ use Softgeng\UploadPost\Enums\CommentAction;
 use Softgeng\UploadPost\Enums\Platform;
 use Softgeng\UploadPost\Enums\TikTokMusicDateRange;
 use Softgeng\UploadPost\Enums\WebhookEvent;
+use Softgeng\UploadPost\Enums\WeekStartDay;
 use Softgeng\UploadPost\Support\UploadPostConfig;
 use Softgeng\UploadPost\UploadPostClient;
 
@@ -98,10 +99,10 @@ function uploadPostClientWithFake(HttpFactory $http, array $payload = []): Uploa
                 'webhook_secret' => 'whsec_test',
                 'webhook_events' => ['upload_completed' => true],
             ],
-            'username' => 'profile',
+            'profiles' => [['username' => 'profile', 'display_name' => 'Acme Corp']],
             'profile' => ['username' => 'profile', 'platforms' => ['instagram']],
-            'jwt' => 'jwt_123',
-            'url' => 'https://connect.example.com',
+            'access_url' => 'https://app.upload-post.com/connect?token=jwt_123',
+            'duration' => '48h',
             ...$payload,
         ], 200),
     ]);
@@ -344,15 +345,18 @@ it('calls scheduling and user endpoints', function (): void {
         ))->scheduled_posts[0]->raw)->toBe(['id' => 1])
         ->and($client->cancelScheduled('job_123')->get('status'))->toBe('ok')
         ->and($client->editScheduled('job_123', $scheduledEditDate, 'UTC', 'Updated title', 'Updated caption')->get('status'))->toBe('ok')
-        ->and($client->listUsers()->profiles[0]->raw)->toBe(['id' => 1])
+        ->and($client->listUsers()->profiles[0]->display_name)->toBe('Acme Corp')
         ->and($client->getUser('profile')->profile?->username)->toBe('profile')
         ->and($client->getUser('profile')->profile?->raw['platforms'])->toBe(['instagram'])
-        ->and($client->createUser('profile')->username)->toBe('profile')
+        ->and($client->createUser('profile', 'Acme Corp')->profile?->username)->toBe('profile')
+        ->and($client->createUser('second', ' ')->success)->toBeTrue()
+        ->and($client->createUser('third', ' Acme ')->success)->toBeTrue()
         ->and($client->deleteUser('profile')->get('status'))->toBe('ok')
-        ->and($client->generateJwt(new GenerateJwtData(username: 'profile', platforms: [Platform::X]))->jwt)->toBe('jwt_123')
+        ->and($client->generateJwt(new GenerateJwtData(username: 'profile', platforms: [Platform::X]))->access_url)->toBe('https://app.upload-post.com/connect?token=jwt_123')
         ->and($client->validateJwt('jwt_123')->profile?->username)->toBe('profile')
-        ->and($client->getUserPreferences()->preferences?->week_start_day)->toBe(1)
-        ->and($client->updateUserPreferences(['timezone' => 'UTC'])->get('status'))->toBe('ok')
+        ->and($client->getUserPreferences()->preferences?->weekStartDay)->toBe(WeekStartDay::Monday)
+        ->and($client->updateUserPreferences(WeekStartDay::Sunday)->success)->toBeTrue()
+        ->and($client->getNotificationConfig()->notifications?->channels?->webhook)->toBeTrue()
         ->and($client->getNotificationConfig()->notifications?->webhook_url)->toBe('https://example.com/webhook')
         ->and($client->getNotificationConfig()->notifications?->webhook_secret)->toBe('whsec_test')
         ->and($client->configureNotifications(new NotificationConfigData(
@@ -385,6 +389,22 @@ it('calls scheduling and user endpoints', function (): void {
     );
     $http->assertSent(
         fn ($request): bool => $request->method() === 'POST' && str_ends_with((string) $request->url(), '/uploadposts/users/generate-jwt')
+    );
+    $http->assertSent(
+        fn ($request): bool => $request->method() === 'POST' && str_ends_with((string) $request->url(), '/uploadposts/users')
+            && $request->data() === ['username' => 'profile', 'display_name' => 'Acme Corp']
+    );
+    $http->assertSent(
+        fn ($request): bool => $request->method() === 'POST' && str_ends_with((string) $request->url(), '/uploadposts/users')
+            && $request->data() === ['username' => 'second']
+    );
+    $http->assertSent(
+        fn ($request): bool => $request->method() === 'POST' && str_ends_with((string) $request->url(), '/uploadposts/users')
+            && $request->data() === ['username' => 'third', 'display_name' => ' Acme ']
+    );
+    $http->assertSent(
+        fn ($request): bool => $request->method() === 'POST' && str_ends_with((string) $request->url(), '/uploadposts/users/preferences')
+            && $request->data() === ['weekStartDay' => 0]
     );
     $http->assertSent(
         fn ($request): bool => $request->method() === 'GET'
@@ -491,7 +511,7 @@ it('validates queue request types before sending', function (): void {
         ]))->toThrow(InvalidArgumentException::class, 'timezone must be a string.');
 });
 
-it('validates scheduled edits and user week start preferences before sending', function (): void {
+it('validates scheduled edits and date filters before sending', function (): void {
     $client = uploadPostClientWithFake(new HttpFactory);
 
     expect(fn (): mixed => $client->editScheduled('job_123'))
@@ -513,11 +533,7 @@ it('validates scheduled edits and user week start preferences before sending', f
         ->and(fn (): mixed => $client->editScheduled('job_123', ' 2026-01-01T00:00:00Z'))
         ->toThrow(InvalidArgumentException::class, 'scheduled_date must be a valid ISO 8601 date.')
         ->and(fn (): mixed => $client->editScheduled('job_123', '2026-01-01T00:00:00Z', 'Africa/Lagos'))
-        ->not->toThrow(InvalidArgumentException::class)
-        ->and(fn (): mixed => $client->updateUserPreferences(['weekStartDay' => 1]))
-        ->not->toThrow(InvalidArgumentException::class)
-        ->and(fn (): mixed => $client->updateUserPreferences(['weekStartDay' => 2]))
-        ->toThrow(InvalidArgumentException::class, 'weekStartDay must be 0 (Sunday) or 1 (Monday).');
+        ->not->toThrow(InvalidArgumentException::class);
 });
 
 it('validates platform resource identifiers before sending', function (): void {

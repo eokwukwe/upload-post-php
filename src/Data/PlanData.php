@@ -4,12 +4,19 @@ declare(strict_types=1);
 
 namespace Softgeng\UploadPost\Data;
 
+use Softgeng\UploadPost\Enums\AutoUpgradePlan;
+use Softgeng\UploadPost\Enums\PlanAddon;
+
 final readonly class PlanData extends ResponseData
 {
+    /**
+     * @param  array<string, mixed>  $raw
+     * @param  PlanAddon|null  $addon  Null when the step has no extra profiles add-on
+     */
     public function __construct(
         array $raw,
-        public ?string $plan = null,
-        public ?string $addon = null,
+        public ?AutoUpgradePlan $plan = null,
+        public ?PlanAddon $addon = null,
         public ?int $profiles_limit = null,
     ) {
         parent::__construct($raw);
@@ -20,9 +27,9 @@ final readonly class PlanData extends ResponseData
     {
         return new self(
             $raw,
-            self::stringOrNull($raw['plan'] ?? null),
-            self::stringOrNull($raw['addon'] ?? null),
-            self::intOrNull($raw['profiles_limit'] ?? null),
+            plan: AutoUpgradePlan::tryFrom(self::stringOrNull($raw['plan'] ?? null) ?? ''),
+            addon: PlanAddon::tryFrom(self::stringOrNull($raw['addon'] ?? null) ?? ''),
+            profiles_limit: self::intOrNull($raw['profiles_limit'] ?? null),
         );
     }
 }

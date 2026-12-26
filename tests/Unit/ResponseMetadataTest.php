@@ -3,14 +3,17 @@
 declare(strict_types=1);
 
 use Softgeng\UploadPost\Data\Responses\CancelScheduledPostResponse;
+use Softgeng\UploadPost\Data\Responses\CreateUserResponse;
 use Softgeng\UploadPost\Data\Responses\HistoryResponse;
 use Softgeng\UploadPost\Data\Responses\QueueSettingsResponse;
 use Softgeng\UploadPost\Data\Responses\ScheduledPostsResponse;
 use Softgeng\UploadPost\Data\Responses\StatusResponse;
 use Softgeng\UploadPost\Data\Responses\UploadResponse;
-use Softgeng\UploadPost\Data\Responses\UserResponse;
+use Softgeng\UploadPost\Data\Responses\ValidateJwtResponse;
 use Softgeng\UploadPost\Data\Responses\YouTubeThumbnailResponse;
+use Softgeng\UploadPost\Enums\AutoUpgradePlan;
 use Softgeng\UploadPost\Enums\HistoryMediaType;
+use Softgeng\UploadPost\Enums\PlanAddon;
 use Softgeng\UploadPost\Enums\ScheduledPostType;
 use Softgeng\UploadPost\Enums\UploadStatus;
 
@@ -141,7 +144,7 @@ test('profiles separate connected accounts, placeholders and plan changes', func
             'amount' => 4.5, 'currency' => 'usd', 'invoice_id' => 'invoice',
         ],
     ];
-    $user = UserResponse::fromArray($raw);
+    $user = CreateUserResponse::fromArray($raw);
     $accounts = $user->profile->social_accounts;
     $upgrade = $user->auto_upgrade;
 
@@ -154,11 +157,30 @@ test('profiles separate connected accounts, placeholders and plan changes', func
         ->and($accounts->instagram)->toBeNull()
         ->and($accounts->facebook)->toBeNull()
         ->and(iterator_to_array($accounts))->toBe(['tiktok' => $accounts->tiktok])
-        ->and($upgrade->from->plan)->toBe('Basic')
-        ->and($upgrade->from->addon)->toBe('big')
+        ->and($upgrade->from->plan)->toBe(AutoUpgradePlan::Basic)
+        ->and($upgrade->from->addon)->toBe(PlanAddon::Big)
+        ->and($upgrade->to->addon)->toBeNull()
         ->and($upgrade->to->profiles_limit)->toBe(25)
         ->and($upgrade->amount)->toBe(4.5)
         ->and($upgrade->currency)->toBe('usd')
         ->and($upgrade->invoice_id)->toBe('invoice')
         ->and($user->toArray())->toBe($raw);
+});
+
+test('validate-jwt profiles expose stored labels and client approval', function (): void {
+    $jwt = ValidateJwtResponse::fromArray(['success' => true, 'profile' => [
+        'username' => 'profile',
+        'social_accounts' => ['tiktok' => null, 'instagram' => ['handle' => 'brand']],
+        'ui_labels' => ['connect.connectButton' => 'Bağlan', 'bad' => 123, 0 => 'numeric key'],
+        'client_approval' => true,
+    ]]);
+
+    expect($jwt->success)->toBeTrue()
+        ->and($jwt->profile?->username)->toBe('profile')
+        ->and($jwt->profile?->social_accounts->instagram?->handle)->toBe('brand')
+        ->and($jwt->profile?->social_accounts->tiktok)->toBeNull()
+        ->and($jwt->profile?->ui_labels)->toBe(['connect.connectButton' => 'Bağlan'])
+        ->and($jwt->profile?->client_approval)->toBeTrue()
+        ->and(ValidateJwtResponse::fromArray(['profile' => 'invalid'])->profile)->toBeNull()
+        ->and(ValidateJwtResponse::fromArray(['profile' => []])->profile?->ui_labels)->toBe([]);
 });

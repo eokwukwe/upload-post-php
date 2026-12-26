@@ -66,6 +66,7 @@ use Softgeng\UploadPost\Data\YouTubeSubtitleData;
 use Softgeng\UploadPost\Data\YouTubeThumbnailData;
 use Softgeng\UploadPost\Enums\BenchmarkCategory;
 use Softgeng\UploadPost\Enums\CommentAction;
+use Softgeng\UploadPost\Enums\ConnectTheme;
 use Softgeng\UploadPost\Enums\FacebookMediaType;
 use Softgeng\UploadPost\Enums\FacebookUnpublishedContentType;
 use Softgeng\UploadPost\Enums\InstagramMediaType;
@@ -83,7 +84,9 @@ use Softgeng\UploadPost\Enums\ThreadsMediaType;
 use Softgeng\UploadPost\Enums\TikTokMusicDateRange;
 use Softgeng\UploadPost\Enums\TikTokPrivacyLevel;
 use Softgeng\UploadPost\Enums\UploadStatus;
+use Softgeng\UploadPost\Enums\UserPlan;
 use Softgeng\UploadPost\Enums\WebhookEvent;
+use Softgeng\UploadPost\Enums\WeekStartDay;
 use Softgeng\UploadPost\Enums\XReplySettings;
 use Softgeng\UploadPost\Enums\YouTubeLicense;
 use Softgeng\UploadPost\Support\MultipartPayload;
@@ -511,6 +514,44 @@ test('request DTOs can be created from arrays', function (): void {
             'comment_received' => true,
         ],
     ]);
+
+    $jwtSettings = [
+        'username' => 'profile',
+        'ui_labels' => [],
+        'connect_theme' => 'dark',
+        'client_approval' => false,
+        'preserve_settings' => true,
+        'revoke_previous_links' => true,
+    ];
+    $jwtExpected = [
+        'username' => 'profile',
+        'connect_theme' => 'dark',
+        'client_approval' => false,
+        'preserve_settings' => true,
+        'revoke_previous_links' => true,
+        'ui_labels' => [],
+    ];
+    expect(GenerateJwtData::fromArray($jwtSettings)->toArray())->toBe($jwtExpected)
+        ->and((new GenerateJwtData(
+            username: 'profile',
+            ui_labels: [],
+            connect_theme: ConnectTheme::Dark,
+            client_approval: false,
+            preserve_settings: true,
+            revoke_previous_links: true,
+        ))->toArray())->toBe($jwtExpected)
+        ->and(fn (): GenerateJwtData => GenerateJwtData::fromArray(['username' => 'profile', 'connect_theme' => 'sepia']))
+        ->toThrow(InvalidArgumentException::class, 'connect_theme')
+        ->and(fn (): GenerateJwtData => GenerateJwtData::fromArray(['username' => 'profile', 'revoke_previous_links' => []]))
+        ->toThrow(InvalidArgumentException::class, 'revoke_previous_links');
+
+    $telegramExpected = ['channels' => ['webhook' => false, 'telegram' => true], 'telegram_chat_id' => '123456789'];
+    expect(NotificationConfigData::fromArray(['webhook' => false, 'telegram' => true, 'telegram_chat_id' => '123456789'])->toArray())
+        ->toBe($telegramExpected)
+        ->and((new NotificationConfigData(webhook: false, telegram: true, telegram_chat_id: '123456789'))->toArray())
+        ->toBe($telegramExpected)
+        ->and(fn (): NotificationConfigData => NotificationConfigData::fromArray(['telegram_chat_id' => 123456789]))
+        ->toThrow(InvalidArgumentException::class, 'telegram_chat_id must be a string.');
 
     $video = UploadVideoData::fromArray([
         'video' => 'https://example.com/video.mp4',
@@ -1065,21 +1106,23 @@ test('generate jwt data maps platform enums and removes blank values', function 
 test('generate jwt data validates required profile and language values', function (): void {
     expect(fn (): GenerateJwtData => new GenerateJwtData(username: ' '))
         ->toThrow(InvalidArgumentException::class, 'username is required.')
-        ->and(fn (): GenerateJwtData => GenerateJwtData::fromArray(['username' => 'profile', 'language' => 'nl']))
-        ->toThrow(InvalidArgumentException::class, 'Invalid language.')
+        ->and(fn (): GenerateJwtData => GenerateJwtData::fromArray(['username' => 'profile', 'language' => 123]))
+        ->toThrow(InvalidArgumentException::class, 'language must be a string.')
         ->and(fn (): GenerateJwtData => GenerateJwtData::fromArray(['username' => 'profile', 'platforms' => ['pinterest']]))
         ->toThrow(InvalidArgumentException::class, 'Unsupported platforms: pinterest.');
 });
 
-test('generate jwt data serializes language enums', function (): void {
-    expect((new GenerateJwtData(username: 'profile', language: JwtLanguage::Turkish))->toArray())
-        ->toHaveKey('language', 'tr');
+test('generate jwt data sends documented and newer language codes', function (): void {
+    expect((new GenerateJwtData(username: 'profile', language: JwtLanguage::Turkish))->toArray())->toHaveKey('language', 'tr')
+        ->and(GenerateJwtData::fromArray(['username' => 'profile', 'language' => JwtLanguage::Japanese])->toArray())->toHaveKey('language', 'ja')
+        ->and(GenerateJwtData::fromArray(['username' => 'profile', 'language' => 'nl'])->toArray())->toHaveKey('language', 'nl')
+        ->and((new GenerateJwtData(username: 'profile', language: 'sw'))->toArray())->toHaveKey('language', 'sw')
+        ->and((new GenerateJwtData(username: 'profile', language: ' '))->toArray())->not->toHaveKey('language');
 });
 
 test('response DTOs expose typed fields and raw payloads', function (): void {
     $generic = GenericResponse::fromArray(['nested' => ['value' => 'ok']]);
-    $jwt = JwtResponse::fromArray(['token' => 'jwt-token', 'connect_url' => 'https://connect.example.com']);
-    $jwtFromApi = JwtResponse::fromArray(['success' => true, 'access_url' => 'https://connect.example.com/new', 'duration' => '36h']);
+    $jwtFromApi = JwtResponse::fromArray(['success' => true, 'access_url' => 'https://connect.example.com/new', 'duration' => '36h', 'settings_preserved' => true]);
     $listFromData = ListResponse::fromArray(['data' => [['id' => 1]]]);
     $listFromItems = ListResponse::fromArray(['items' => [['id' => 2]]]);
     $listFromRawList = ListResponse::fromArray([['id' => 3]]);
@@ -1265,17 +1308,17 @@ test('response DTOs expose typed fields and raw payloads', function (): void {
     ]);
     $users = UserProfilesResponse::fromArray(['success' => true, 'profiles' => [[
         'username' => 'profile',
-        'ui_labels' => ['connect.connectButton' => 'Connect'],
-        'facebook_page_id' => 'fb-page',
-        'facebook_page_name' => 'Facebook Page',
-        'linkedin_page_id' => 'li-page',
-        'linkedin_page_name' => 'LinkedIn Page',
-        'selected_page_id' => 'selected-page',
-        'selected_page_name' => 'Selected Page',
-    ]], 'limit' => '5', 'plan' => 'pro']);
+        'display_name' => 'Acme Corp',
+        'created_at' => '2025-04-02T17:44:33.229755',
+    ]], 'limit' => '5', 'plan' => 'basic']);
     $notifications = NotificationConfigResponse::fromArray([
         'success' => true,
-        'notifications' => ['webhook_url' => 'https://example.com/webhook'],
+        'notifications' => [
+            'channels' => ['webhook' => true, 'telegram' => false],
+            'webhook_url' => 'https://example.com/webhook',
+            'webhook_secret' => 'whsec_1',
+            'webhook_events' => ['upload_completed' => true, 'social_account_connected' => 'yes', 0 => true],
+        ],
     ]);
     $preferences = UserPreferencesResponse::fromArray([
         'success' => true,
@@ -1284,10 +1327,9 @@ test('response DTOs expose typed fields and raw payloads', function (): void {
 
     expect($generic->get('nested.value'))->toBe('ok')
         ->and($generic->toArray())->toBe(['nested' => ['value' => 'ok']])
-        ->and($jwt->jwt)->toBe('jwt-token')
-        ->and($jwt->url)->toBe('https://connect.example.com')
         ->and($jwtFromApi->success)->toBeTrue()
-        ->and($jwtFromApi->url)->toBe('https://connect.example.com/new')
+        ->and($jwtFromApi->access_url)->toBe('https://connect.example.com/new')
+        ->and($jwtFromApi->settings_preserved)->toBeTrue()
         ->and($jwtFromApi->duration)->toBe('36h')
         ->and($listFromData->items[0]->id)->toBe('1')
         ->and($listFromItems->items[0]->id)->toBe('2')
@@ -1354,7 +1396,6 @@ test('response DTOs expose typed fields and raw payloads', function (): void {
         ->and($impressions->total_impressions)->toBe(42)
         ->and($impressions->metrics?->impressions)->toBe(42)
         ->and($impressions->platforms_filter)->toBe(['instagram'])
-        ->and($user->username)->toBe('profile')
         ->and($user->success)->toBeTrue()
         ->and($user->profile?->username)->toBe('profile')
         ->and($history->history[0]->external_id)->toBe('cms-post-123')
@@ -1429,16 +1470,22 @@ test('response DTOs expose typed fields and raw payloads', function (): void {
         ->and($queueNextSlotEmpty->next_slot)->toBeNull()
         ->and($queueNextSlotEmpty->message)->toBe('No available slots found')
         ->and($users->profiles[0]->username)->toBe('profile')
-        ->and($users->profiles[0]->ui_labels)->toBe(['connect.connectButton' => 'Connect'])
-        ->and($users->profiles[0]->facebook_page_id)->toBe('fb-page')
-        ->and($users->profiles[0]->linkedin_page_name)->toBe('LinkedIn Page')
-        ->and($users->profiles[0]->selected_page_id)->toBe('selected-page')
-        ->and($users->profiles[0]->selected_page_name)->toBe('Selected Page')
+        ->and($users->profiles[0]->display_name)->toBe('Acme Corp')
+        ->and($users->profiles[0]->created_at)->toBe('2025-04-02T17:44:33.229755')
         ->and($users->limit)->toBe(5)
+        ->and($users->plan)->toBe(UserPlan::Basic)
+        ->and(UserProfilesResponse::fromArray(['plan' => 'pro'])->plan)->toBeNull()
         ->and($notifications->success)->toBeTrue()
         ->and($notifications->notifications?->webhook_url)->toBe('https://example.com/webhook')
+        ->and($notifications->notifications?->webhook_secret)->toBe('whsec_1')
+        ->and($notifications->notifications?->channels?->webhook)->toBeTrue()
+        ->and($notifications->notifications?->channels?->telegram)->toBeFalse()
+        ->and($notifications->notifications?->webhook_events)->toBe(['upload_completed' => true])
+        ->and(NotificationConfigResponse::fromArray(['notifications' => []])->notifications?->channels)->toBeNull()
         ->and($preferences->success)->toBeTrue()
-        ->and($preferences->preferences?->week_start_day)->toBe(1);
+        ->and($preferences->preferences?->weekStartDay)->toBe(WeekStartDay::Monday)
+        ->and(UserPreferencesResponse::fromArray(['preferences' => ['weekStartDay' => 5]])->preferences?->weekStartDay)->toBeNull()
+        ->and(UserPreferencesResponse::fromArray(['preferences' => []])->preferences?->weekStartDay)->toBeNull();
 });
 
 test('response collections expose endpoint-specific DTO fields and preserve unknown fields', function (): void {
@@ -1543,11 +1590,10 @@ test('response collections expose endpoint-specific DTO fields and preserve unkn
 });
 
 test('response DTOs convert empty values to null', function (): void {
-    expect(JwtResponse::fromArray(['jwt' => '', 'url' => ''])->jwt)->toBeNull()
-        ->and(JwtResponse::fromArray(['jwt' => '', 'url' => ''])->url)->toBeNull()
+    expect(JwtResponse::fromArray(['access_url' => '', 'duration' => ''])->access_url)->toBeNull()
         ->and(StatusResponse::fromArray(['status' => '', 'request_id' => '', 'job_id' => ''])->status)->toBeNull()
         ->and(UploadResponse::fromArray(['request_id' => '', 'job_id' => '', 'status' => '', 'message' => ''])->request_id)->toBeNull()
-        ->and(UserResponse::fromArray(['username' => ''])->username)->toBeNull();
+        ->and(UserResponse::fromArray(['profile' => ['username' => '', 'display_name' => '']])->profile?->display_name)->toBeNull();
 });
 
 test('page and message responses expose documented fields', function (): void {

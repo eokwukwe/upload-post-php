@@ -6,6 +6,7 @@ namespace Softgeng\UploadPost\Data;
 
 use InvalidArgumentException;
 use Softgeng\UploadPost\Data\Concerns\InteractsWithData;
+use Softgeng\UploadPost\Enums\ConnectTheme;
 use Softgeng\UploadPost\Enums\JwtLanguage;
 use Softgeng\UploadPost\Enums\Platform;
 
@@ -15,7 +16,11 @@ final readonly class GenerateJwtData
 
     /**
      * @param  list<Platform>  $platforms
-     * @param  array<array-key, mixed>|null  $ui_labels
+     * @param  JwtLanguage|string|null  $language  Any code is sent, so languages added later work without an SDK release; blank is omitted
+     * @param  array<array-key, mixed>|null  $ui_labels  An empty array clears the stored labels
+     * @param  bool|null  $client_approval  Lets the end client approve or reject pending posts from the connect page
+     * @param  bool|null  $preserve_settings  Mints the link without changing the profile's saved settings
+     * @param  bool|null  $revoke_previous_links  Invalidates every link generated before for this profile
      */
     public function __construct(
         public string $username,
@@ -27,8 +32,12 @@ final readonly class GenerateJwtData
         public ?bool $readonly_calendar = null,
         public ?string $connect_title = null,
         public ?string $connect_description = null,
-        public ?JwtLanguage $language = null,
+        public JwtLanguage|string|null $language = null,
         public ?array $ui_labels = null,
+        public ?ConnectTheme $connect_theme = null,
+        public ?bool $client_approval = null,
+        public ?bool $preserve_settings = null,
+        public ?bool $revoke_previous_links = null,
     ) {
         if (trim($this->username) === '') {
             throw new InvalidArgumentException('username is required.');
@@ -60,8 +69,12 @@ final readonly class GenerateJwtData
             readonly_calendar: self::requestBool($data['readonly_calendar'] ?? null, 'readonly_calendar'),
             connect_title: self::requestString($data['connect_title'] ?? null, 'connect_title'),
             connect_description: self::requestString($data['connect_description'] ?? null, 'connect_description'),
-            language: self::requestEnum($data['language'] ?? null, 'language', JwtLanguage::class),
+            language: self::requestString(self::enumValue($data['language'] ?? null), 'language'),
             ui_labels: self::uiLabelsFrom($data['ui_labels'] ?? null),
+            connect_theme: self::requestEnum($data['connect_theme'] ?? null, 'connect_theme', ConnectTheme::class),
+            client_approval: self::requestBool($data['client_approval'] ?? null, 'client_approval'),
+            preserve_settings: self::requestBool($data['preserve_settings'] ?? null, 'preserve_settings'),
+            revoke_previous_links: self::requestBool($data['revoke_previous_links'] ?? null, 'revoke_previous_links'),
         );
     }
 
@@ -71,6 +84,7 @@ final readonly class GenerateJwtData
     public function toArray(): array
     {
         $platforms = self::platformsToValues($this->platforms);
+        $language = $this->language instanceof JwtLanguage ? $this->language->value : $this->language;
 
         $result = array_filter([
             'username' => $this->username,
@@ -82,7 +96,11 @@ final readonly class GenerateJwtData
             'readonly_calendar' => $this->readonly_calendar,
             'connect_title' => $this->connect_title,
             'connect_description' => $this->connect_description,
-            'language' => $this->language?->value,
+            'language' => $language !== null && trim($language) !== '' ? $language : null,
+            'connect_theme' => $this->connect_theme?->value,
+            'client_approval' => $this->client_approval,
+            'preserve_settings' => $this->preserve_settings,
+            'revoke_previous_links' => $this->revoke_previous_links,
         ], static fn (string|array|bool|null $v): bool => $v !== null && $v !== '');
 
         if ($this->ui_labels !== null) {

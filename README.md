@@ -328,8 +328,8 @@ The client also supports:
 - `getTikTokPublishingSettings()`, `getInstagramPublishingLimit()`, `getThreadsPublishingLimit()`, and `getAudience()` for current-platform publishing and audience limits
 - `listScheduled()` (use `ScheduledPostsQueryData` for profile, date-range, limit, and offset filters), `editScheduled()`, and `cancelScheduled()`
 - `getQueueSettings()`, `updateQueueSettings()`, `getQueuePreview()`, `markQueueSlotFull()`, `unmarkQueueSlotFull()`, and `getNextAvailableSlot()`
-- `listUsers()`, `getUser()`, `createUser()`, `deleteUser()`, `generateJwt()`, and `validateJwt()`
-- `getUserPreferences()`, `updateUserPreferences()`, `getNotificationConfig()`, `deleteNotificationConfig()`, `configureNotifications()`, and `configureWebhook()`
+- `listUsers()`, `getUser()`, `createUser()` (with an optional `display_name`), `deleteUser()`, `generateJwt()`, and `validateJwt()`
+- `getUserPreferences()`, `updateUserPreferences(WeekStartDay::Monday)`, `getNotificationConfig()`, `deleteNotificationConfig()`, `configureNotifications()`, and `configureWebhook()`
 - `getPostComments()`, `createComment()`, `deleteComment()`, and `actOnComment()`
 - Page helpers for Facebook and LinkedIn
 - YouTube thumbnail updates
@@ -409,9 +409,11 @@ $response = $client->configureNotifications(new NotificationConfigData(
 ));
 ```
 
+Telegram alerts use the same call: pass `telegram: true` and `telegram_chat_id`.
+
 ## Response Objects
 
-Client methods return typed response DTOs instead of plain arrays. The DTO properties use the same snake_case field names returned by the Upload-Post API, and the original payload is still available when you need it:
+Client methods return typed response DTOs instead of plain arrays. The DTO properties use the exact field names returned by the Upload-Post API, and the original payload is still available when you need it:
 
 ```php
 $response = $client->uploadVideo($data);
@@ -493,11 +495,13 @@ Current response types:
 | `deleteUser()`, `clearFacebookPage()`, `clearLinkedInPage()` | `MessageResponse` | `success`, `message` |
 | `selectFacebookPage()` | `FacebookPagePinResponse` | `success`, `facebook_page_id`, `facebook_page_name` |
 | `selectLinkedInPage()` | `LinkedInPagePinResponse` | `success`, `linkedin_page_id`, `linkedin_page_name` |
-| `listUsers()` | `UserProfilesResponse` | `success`, `profiles`, `limit`, `plan` |
-| `getUser()`, `createUser()`, `validateJwt()` | `UserResponse` | `success`, `username`, `profile`, `auto_upgrade` (when creation changed the plan) |
-| `generateJwt()` | `JwtResponse` | `success`, `jwt`, `url`, `access_url`, `duration` |
-| `configureNotifications()`, `configureWebhook()`, `getNotificationConfig()`, `deleteNotificationConfig()` | `NotificationConfigResponse` | `success`, `notifications` |
-| `getUserPreferences()`, `updateUserPreferences()` | `UserPreferencesResponse` | `success`, `preferences.week_start_day` |
+| `listUsers()` | `UserProfilesResponse` | `success`, `profiles` (`username`, `display_name`, `created_at`, `social_accounts`), `limit`, `plan` (`UserPlan`) |
+| `getUser()` | `UserResponse` | `success`, `profile` |
+| `createUser()` | `CreateUserResponse` | `success`, `profile`, `auto_upgrade` (when creation moved the plan up; `from` and `to` use `AutoUpgradePlan` and `PlanAddon`) |
+| `validateJwt()` | `ValidateJwtResponse` | `success`, `profile` (`username`, `social_accounts`, `ui_labels`, `client_approval`) |
+| `generateJwt()` | `JwtResponse` | `success`, `access_url`, `duration`, `settings_preserved` |
+| `configureNotifications()`, `configureWebhook()`, `getNotificationConfig()`, `deleteNotificationConfig()` | `NotificationConfigResponse` | `success`, `notifications` (`channels`, `webhook_url`, `webhook_secret`, `webhook_events`) |
+| `getUserPreferences()`, `updateUserPreferences()` | `UserPreferencesResponse` | `success`, `preferences->weekStartDay` (`WeekStartDay`) |
 | `getPostComments()` | `CommentsResponse` | `success`, `comments`, `pagination`, `partial`, `warning`, X `source`, `from_snapshot`, `as_of`, `notice`, `live_limit_reason` |
 | `getFacebookPages()` | `FacebookPagesResponse` | `success`, `pages` (`FacebookPageData`), `page_pin_required` |
 | `getFacebookPage()` | `FacebookPageSelectionResponse` | `success`, `pages`, `selected_page_id`, `selected_page_name` |
@@ -593,10 +597,10 @@ Fake response keys can be full URLs, endpoint paths like `/upload_text`, endpoin
 
 ## Design Notes
 
-- Request DTOs use Upload-Post API snake_case keys directly.
-- Response DTOs also expose snake_case properties matching API responses.
+- Request DTOs use the Upload-Post API field names directly.
+- Response DTOs expose properties named exactly like the API response fields, such as `weekStartDay` and `vanityName`.
 - Enums are used for platform and known option values.
-- `GenerateJwtData::$language` accepts `JwtLanguage` values (or the equivalent supported strings).
+- `GenerateJwtData::$language` takes a `JwtLanguage` case or any other language code as a string, so languages Upload-Post adds later work without an SDK release. `$connect_theme` takes `ConnectTheme` values. It also takes `client_approval`, `preserve_settings` and `revoke_previous_links`.
 - Core SDK uses the standalone Illuminate HTTP client (`illuminate/http`) for retries, timeouts, testing fakes, JSON helpers, and multipart requests.
 - Automatic transport retries apply to read requests and uploads with an idempotency key; JSON mutations are sent once so callers can decide how to reconcile and retry ambiguous outcomes.
 - It works in plain PHP without a Laravel application; Laravel support is optional and lives in the service provider/facade.

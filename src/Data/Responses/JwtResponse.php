@@ -4,38 +4,33 @@ declare(strict_types=1);
 
 namespace Softgeng\UploadPost\Data\Responses;
 
-use Softgeng\UploadPost\Support\Arr;
-
 final readonly class JwtResponse extends ApiResponse
 {
     /**
-     * @param  array<string,mixed>  $raw
+     * @param  array<string, mixed>  $raw
+     * @param  string|null  $access_url  The connect-page link to send the user to
+     * @param  string|null  $duration  How long the link stays valid, such as "48h"
+     * @param  bool|null  $settings_preserved  True when the request used preserve_settings
      */
     public function __construct(
         array $raw,
-        public ?string $jwt = null,
-        public ?string $url = null,
         public ?bool $success = null,
         public ?string $access_url = null,
         public ?string $duration = null,
+        public ?bool $settings_preserved = null,
     ) {
         parent::__construct($raw);
     }
 
-    /**
-     * @param  array<string,mixed>  $raw
-     */
+    /** @param array<string, mixed> $raw */
     public static function fromArray(array $raw): self
     {
-        $accessUrl = self::stringOrNull(Arr::get($raw, 'access_url'));
-
         return new self(
             $raw,
-            self::stringOrNull(Arr::get($raw, 'jwt') ?? Arr::get($raw, 'token')),
-            self::stringOrNull(Arr::get($raw, 'url') ?? Arr::get($raw, 'connect_url') ?? $accessUrl),
-            self::boolOrNull(Arr::get($raw, 'success')),
-            $accessUrl,
-            self::stringOrNull(Arr::get($raw, 'duration')),
+            success: self::boolOrNull($raw['success'] ?? null),
+            access_url: self::stringOrNull($raw['access_url'] ?? null),
+            duration: self::stringOrNull($raw['duration'] ?? null),
+            settings_preserved: self::boolOrNull($raw['settings_preserved'] ?? null),
         );
     }
 }

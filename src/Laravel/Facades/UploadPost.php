@@ -20,6 +20,7 @@ use Softgeng\UploadPost\Data\Responses\CancelScheduledPostResponse;
 use Softgeng\UploadPost\Data\Responses\CommentActionResponse;
 use Softgeng\UploadPost\Data\Responses\CommentsResponse;
 use Softgeng\UploadPost\Data\Responses\CreateCommentResponse;
+use Softgeng\UploadPost\Data\Responses\CreateUserResponse;
 use Softgeng\UploadPost\Data\Responses\DeleteCommentResponse;
 use Softgeng\UploadPost\Data\Responses\FacebookPagePinResponse;
 use Softgeng\UploadPost\Data\Responses\FacebookPageSelectionResponse;
@@ -52,6 +53,7 @@ use Softgeng\UploadPost\Data\Responses\UploadResponse;
 use Softgeng\UploadPost\Data\Responses\UserPreferencesResponse;
 use Softgeng\UploadPost\Data\Responses\UserProfilesResponse;
 use Softgeng\UploadPost\Data\Responses\UserResponse;
+use Softgeng\UploadPost\Data\Responses\ValidateJwtResponse;
 use Softgeng\UploadPost\Data\Responses\YouTubeThumbnailResponse;
 use Softgeng\UploadPost\Data\ScheduledPostsQueryData;
 use Softgeng\UploadPost\Data\UploadDocumentData;
@@ -61,6 +63,7 @@ use Softgeng\UploadPost\Data\UploadVideoData;
 use Softgeng\UploadPost\Enums\BenchmarkCategory;
 use Softgeng\UploadPost\Enums\Platform;
 use Softgeng\UploadPost\Enums\TikTokMusicDateRange;
+use Softgeng\UploadPost\Enums\WeekStartDay;
 use Softgeng\UploadPost\Support\UploadPostConfig;
 use Softgeng\UploadPost\Testing\UploadPostFake;
 use Softgeng\UploadPost\UploadPostClient;
@@ -90,13 +93,13 @@ use Softgeng\UploadPost\UploadPostClient;
  * @method static QueueSlotFullResponse unmarkQueueSlotFull(string $profileUsername, string $slotDatetime)
  * @method static QueueNextSlotResponse getNextAvailableSlot(string $profileUsername)
  * @method static UserProfilesResponse listUsers()
- * @method static UserResponse createUser(string $username)
+ * @method static CreateUserResponse createUser(string $username, ?string $display_name = null)
  * @method static UserResponse getUser(string $username)
  * @method static MessageResponse deleteUser(string $username)
  * @method static JwtResponse generateJwt(GenerateJwtData $data)
- * @method static UserResponse validateJwt(string $jwt)
+ * @method static ValidateJwtResponse validateJwt(string $jwt)
  * @method static UserPreferencesResponse getUserPreferences()
- * @method static UserPreferencesResponse updateUserPreferences(array<string, mixed> $preferences)
+ * @method static UserPreferencesResponse updateUserPreferences(WeekStartDay $weekStartDay)
  * @method static NotificationConfigResponse getNotificationConfig()
  * @method static NotificationConfigResponse deleteNotificationConfig()
  * @method static NotificationConfigResponse configureNotifications(NotificationConfigData $data)

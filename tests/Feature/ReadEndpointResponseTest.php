@@ -15,7 +15,7 @@ use Softgeng\UploadPost\Data\Responses\TikTokLocationsResponse;
 use Softgeng\UploadPost\Data\Responses\TikTokMusicSearchResponse;
 use Softgeng\UploadPost\Data\Responses\TikTokTrendingMusicResponse;
 use Softgeng\UploadPost\Data\Responses\TotalImpressionsResponse;
-use Softgeng\UploadPost\Data\Responses\UserResponse;
+use Softgeng\UploadPost\Data\Responses\ValidateJwtResponse;
 use Softgeng\UploadPost\Enums\Platform;
 use Softgeng\UploadPost\Exceptions\UploadPostValidationException;
 use Softgeng\UploadPost\Support\UploadPostConfig;
@@ -152,7 +152,7 @@ it('rejects blank identifiers before requesting read and schedule endpoints', fu
             'job_id',
         ],
         'jwt' => [
-            fn (): UserResponse => $client->validateJwt("\n"),
+            fn (): ValidateJwtResponse => $client->validateJwt("\n"),
             'jwt',
         ],
     ];

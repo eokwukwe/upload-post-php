@@ -8,7 +8,6 @@ use Softgeng\UploadPost\Data\HistoryItemData;
 use Softgeng\UploadPost\Data\ResponseData;
 use Softgeng\UploadPost\Data\ResponseItem;
 use Softgeng\UploadPost\Data\ScheduledPostData;
-use Softgeng\UploadPost\Data\UserProfileData;
 
 abstract readonly class ApiResponse extends ResponseData
 {
@@ -37,11 +36,5 @@ abstract readonly class ApiResponse extends ResponseData
     protected static function scheduledPostsFrom(mixed $value): array
     {
         return self::listOf($value, static fn (array $item): ScheduledPostData => ScheduledPostData::fromArray($item));
-    }
-
-    /** @return list<UserProfileData> */
-    protected static function userProfilesFrom(mixed $value): array
-    {
-        return self::listOf($value, static fn (array $item): UserProfileData => UserProfileData::fromArray($item));
     }
 }
