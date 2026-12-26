@@ -328,7 +328,7 @@ The client also supports:
 - `getTikTokPublishingSettings()`, `getInstagramPublishingLimit()`, `getThreadsPublishingLimit()`, and `getAudience()` for current-platform publishing and audience limits
 - `listScheduled()` (use `ScheduledPostsQueryData` for profile, date-range, limit, and offset filters), `editScheduled()`, and `cancelScheduled()`
 - `getQueueSettings()`, `updateQueueSettings()` (fixed `slots`, or `slots_mode: QueueSlotsMode::Auto` with `auto_slots_count` and `auto_platforms`), `getQueuePreview()`, `markQueueSlotFull()`, `unmarkQueueSlotFull()`, and `getNextAvailableSlot()`
-- `listUsers()`, `getUser()`, `createUser()` (with an optional `display_name`), `deleteUser()`, `generateJwt()`, and `validateJwt()`
+- `listUsers()`, `getUser()`, `createUser()` (with an optional `display_name`), `deleteUser()`, `renameUser()` (sets or removes `display_name`), `disconnectSocialAccount()` (unlinks one platform), `generateJwt()`, and `validateJwt()`
 - `getUserPreferences()`, `updateUserPreferences(WeekStartDay::Monday)`, `getNotificationConfig()`, `deleteNotificationConfig()`, `configureNotifications()`, and `configureWebhook()`
 - `getPostComments()`, `createComment()`, `deleteComment()`, and `actOnComment()`
 - Page helpers for Facebook and LinkedIn
@@ -492,11 +492,11 @@ Current response types:
 | `createComment()` | `CreateCommentResponse` | `success`, `id`, `message`, `platform`, `result`, `warnings` |
 | `deleteComment()` | `DeleteCommentResponse` | `success`, `message`, `platform`, `deleted_id` |
 | `actOnComment()` | `CommentActionResponse` | `success`, `platform`, `action` (`CommentAction`), `comment_id` |
-| `deleteUser()`, `clearFacebookPage()`, `clearLinkedInPage()` | `MessageResponse` | `success`, `message` |
+| `deleteUser()`, `disconnectSocialAccount()`, `clearFacebookPage()`, `clearLinkedInPage()` | `MessageResponse` | `success`, `message` |
 | `selectFacebookPage()` | `FacebookPagePinResponse` | `success`, `facebook_page_id`, `facebook_page_name` |
 | `selectLinkedInPage()` | `LinkedInPagePinResponse` | `success`, `linkedin_page_id`, `linkedin_page_name` |
 | `listUsers()` | `UserProfilesResponse` | `success`, `profiles` (`username`, `display_name`, `created_at`, `social_accounts`), `limit`, `plan` (`UserPlan`) |
-| `getUser()` | `UserResponse` | `success`, `profile` |
+| `getUser()`, `renameUser()` | `UserResponse` | `success`, `profile` |
 | `createUser()` | `CreateUserResponse` | `success`, `profile`, `auto_upgrade` (when creation moved the plan up; `from` and `to` use `AutoUpgradePlan` and `PlanAddon`) |
 | `validateJwt()` | `ValidateJwtResponse` | `success`, `profile` (`username`, `social_accounts`, `ui_labels`, `client_approval`) |
 | `generateJwt()` | `JwtResponse` | `success`, `access_url`, `duration`, `settings_preserved` |

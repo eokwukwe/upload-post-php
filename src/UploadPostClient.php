@@ -568,6 +568,33 @@ final readonly class UploadPostClient
         return MessageResponse::fromArray($this->delete('/uploadposts/users', ['username' => $username]));
     }
 
+    /**
+     * Changes the profile's dashboard label; the username never changes.
+     *
+     * @param  string|null  $display_name  Null or an empty string removes the label
+     */
+    public function renameUser(string $username, ?string $display_name): UserResponse
+    {
+        $this->requireNonBlank($username, 'username');
+
+        return UserResponse::fromArray(
+            $this->patch('/uploadposts/users/'.rawurlencode($username), ['display_name' => $display_name])
+        );
+    }
+
+    /**
+     * Unlinks one social account from a profile; the profile and its other accounts stay.
+     */
+    public function disconnectSocialAccount(string $profile_username, Platform $social_platform): MessageResponse
+    {
+        $this->requireNonBlank($profile_username, 'profile_username');
+
+        return MessageResponse::fromArray($this->delete('/uploadposts/users/social', [
+            'profile_username' => $profile_username,
+            'social_platform' => $social_platform->value,
+        ]));
+    }
+
     public function generateJwt(GenerateJwtData $data): JwtResponse
     {
         return JwtResponse::fromArray($this->post('/uploadposts/users/generate-jwt', $data->toArray()));

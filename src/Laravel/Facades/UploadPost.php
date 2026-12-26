@@ -99,6 +99,8 @@ use Softgeng\UploadPost\UploadPostClient;
  * @method static CreateUserResponse createUser(string $username, ?string $display_name = null)
  * @method static UserResponse getUser(string $username)
  * @method static MessageResponse deleteUser(string $username)
+ * @method static UserResponse renameUser(string $username, ?string $display_name)
+ * @method static MessageResponse disconnectSocialAccount(string $profile_username, Platform $social_platform)
  * @method static JwtResponse generateJwt(GenerateJwtData $data)
  * @method static ValidateJwtResponse validateJwt(string $jwt)
  * @method static UserPreferencesResponse getUserPreferences()

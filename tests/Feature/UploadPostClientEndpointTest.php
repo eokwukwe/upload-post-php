@@ -203,6 +203,10 @@ it('validates helper endpoint identifiers and exclusive inputs', function (): vo
 
     expect(fn (): mixed => $client->getTikTokPublishingSettings(' '))
         ->toThrow(InvalidArgumentException::class, 'user is required.')
+        ->and(fn (): mixed => $client->renameUser(' ', 'Acme'))
+        ->toThrow(InvalidArgumentException::class, 'username is required.')
+        ->and(fn (): mixed => $client->disconnectSocialAccount('', Platform::X))
+        ->toThrow(InvalidArgumentException::class, 'profile_username is required.')
         ->and(fn (): mixed => $client->setYouTubeThumbnail('profile', 'video-1'))
         ->toThrow(InvalidArgumentException::class, 'Exactly one of thumbnail or thumbnail_url is required.')
         ->and(fn (): mixed => $client->setYouTubeThumbnail('profile', 'video-1', thumbnail: 'https://example.com/thumb.jpg'))
@@ -379,6 +383,9 @@ it('calls scheduling and user endpoints', function (): void {
         ->and($client->createUser('second', ' ')->success)->toBeTrue()
         ->and($client->createUser('third', ' Acme ')->success)->toBeTrue()
         ->and($client->deleteUser('profile')->get('status'))->toBe('ok')
+        ->and($client->renameUser('profile', 'Acme Corp')->profile?->username)->toBe('profile')
+        ->and($client->renameUser('profile', null)->success)->toBeTrue()
+        ->and($client->disconnectSocialAccount('profile', Platform::Instagram)->message)->toBe('done')
         ->and($client->generateJwt(new GenerateJwtData(username: 'profile', platforms: [Platform::X]))->access_url)->toBe('https://app.upload-post.com/connect?token=jwt_123')
         ->and($client->validateJwt('jwt_123')->profile?->username)->toBe('profile')
         ->and($client->getUserPreferences()->preferences?->weekStartDay)->toBe(WeekStartDay::Monday)
@@ -428,6 +435,18 @@ it('calls scheduling and user endpoints', function (): void {
     $http->assertSent(
         fn ($request): bool => $request->method() === 'POST' && str_ends_with((string) $request->url(), '/uploadposts/users')
             && $request->data() === ['username' => 'third', 'display_name' => ' Acme ']
+    );
+    $http->assertSent(
+        fn ($request): bool => $request->method() === 'PATCH' && str_ends_with((string) $request->url(), '/uploadposts/users/profile')
+            && $request->data() === ['display_name' => 'Acme Corp']
+    );
+    $http->assertSent(
+        fn ($request): bool => $request->method() === 'PATCH' && str_ends_with((string) $request->url(), '/uploadposts/users/profile')
+            && $request->data() === ['display_name' => null]
+    );
+    $http->assertSent(
+        fn ($request): bool => $request->method() === 'DELETE' && str_ends_with((string) $request->url(), '/uploadposts/users/social')
+            && $request->data() === ['profile_username' => 'profile', 'social_platform' => 'instagram']
     );
     $http->assertSent(
         fn ($request): bool => $request->method() === 'POST' && str_ends_with((string) $request->url(), '/uploadposts/users/preferences')
