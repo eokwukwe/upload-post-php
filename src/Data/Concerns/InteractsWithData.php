@@ -5,14 +5,12 @@ declare(strict_types=1);
 namespace Softgeng\UploadPost\Data\Concerns;
 
 use BackedEnum;
-use DateTimeImmutable;
 use DateTimeInterface;
-use DateTimeZone;
-use Exception;
 use InvalidArgumentException;
 use Softgeng\UploadPost\Data\CommonUploadData;
 use Softgeng\UploadPost\Data\PlatformOptions;
 use Softgeng\UploadPost\Enums\Platform;
+use Softgeng\UploadPost\Support\Iso8601;
 use Softgeng\UploadPost\Support\Media;
 
 trait InteractsWithData
@@ -87,15 +85,30 @@ trait InteractsWithData
     }
 
     /**
-     * @param  list<Platform|string>  $platforms
+     * @param  list<Platform>  $platforms
      * @return list<string>
      */
     protected static function platformsToValues(array $platforms): array
     {
-        return array_map(
-            static fn (Platform|string $p): string => trim($p instanceof Platform ? $p->value : $p),
-            $platforms,
-        );
+        return array_map(static fn (Platform $platform): string => $platform->value, $platforms);
+    }
+
+    /**
+     * PHP cannot type list items, so constructors check them.
+     *
+     * @param  array<array-key, mixed>  $platforms
+     */
+    protected static function requirePlatforms(array $platforms, string $field): void
+    {
+        if (! array_is_list($platforms)) {
+            throw new InvalidArgumentException("{$field} must be a list.");
+        }
+
+        foreach ($platforms as $platform) {
+            if (! $platform instanceof Platform) {
+                throw new InvalidArgumentException("{$field} must contain Platform values.");
+            }
+        }
     }
 
     protected static function date(DateTimeInterface|string|null $date): ?string
@@ -107,46 +120,11 @@ trait InteractsWithData
         return $date instanceof DateTimeInterface ? $date->format(DateTimeInterface::ATOM) : $date;
     }
 
-    protected static function validateScheduledDate(
-        DateTimeInterface|string|null $date,
-        ?string $timezone = null,
-        bool $enforceMaximumHorizon = true,
-    ): void {
-        if ($date === null || (is_string($date) && trim($date) === '')) {
-            return;
-        }
-
-        try {
-            if ($date instanceof DateTimeInterface) {
-                $scheduled = DateTimeImmutable::createFromInterface($date);
-            } else {
-                if (! self::isIso8601Date($date)) {
-                    throw new InvalidArgumentException('scheduled_date must be a valid ISO 8601 date.');
-                }
-
-                $zone = $timezone !== null && trim($timezone) !== ''
-                    ? new DateTimeZone($timezone)
-                    : new DateTimeZone('UTC');
-                $scheduled = new DateTimeImmutable($date, $zone);
-            }
-        } catch (Exception $e) {
-            throw new InvalidArgumentException('scheduled_date must be a valid ISO 8601 date.', $e->getCode(), previous: $e);
-        }
-
-        $now = new DateTimeImmutable('now');
-
-        if ($scheduled <= $now) {
-            throw new InvalidArgumentException('scheduled_date must be in the future.');
-        }
-
-        if ($enforceMaximumHorizon && $scheduled > $now->modify('+365 days')) {
-            throw new InvalidArgumentException('scheduled_date cannot be more than 365 days in the future.');
-        }
-    }
-
-    protected static function isIso8601Date(string $value): bool
+    protected static function validateScheduledDate(DateTimeInterface|string|null $date): void
     {
-        return preg_match('/^\d{4}-\d{2}-\d{2}(?:[Tt ]\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?:[Zz]|[+-]\d{2}:?\d{2})?)?$/D', trim($value)) === 1;
+        if (is_string($date) && trim($date) !== '' && ! Iso8601::isDate($date)) {
+            throw new InvalidArgumentException('scheduled_date must be a valid ISO 8601 date.');
+        }
     }
 
     /**
@@ -174,23 +152,22 @@ trait InteractsWithData
     }
 
     /**
-     * @return list<Platform|string>
+     * @return list<Platform>
      */
-    protected static function platformListFrom(mixed $value): array
+    protected static function platformListFrom(mixed $value, string $field): array
     {
-        $platforms = [];
-
-        foreach (self::listFrom($value) as $platform) {
-            if ($platform instanceof Platform || is_string($platform)) {
-                $platforms[] = $platform;
-            } elseif (is_scalar($platform)) {
-                $platforms[] = (string) $platform;
-            } else {
-                throw new InvalidArgumentException('platforms must contain platform names or Platform values.');
-            }
+        if (is_array($value) && ! array_is_list($value)) {
+            throw new InvalidArgumentException("{$field} must be a list.");
         }
 
-        return $platforms;
+        return array_map(static fn (mixed $platform): Platform => self::platformFrom($platform, $field), self::listFrom($value));
+    }
+
+    protected static function platformFrom(mixed $value, string $field): Platform
+    {
+        return $value instanceof Platform ? $value
+            : (is_string($value) ? Platform::tryFrom($value) : null)
+            ?? throw new InvalidArgumentException("Unsupported {$field}: ".(is_string($value) ? $value : get_debug_type($value)).'.');
     }
 
     /**

@@ -12,6 +12,7 @@ use Softgeng\UploadPost\Enums\FacebookMediaType;
 use Softgeng\UploadPost\Enums\FacebookUnpublishedContentType;
 use Softgeng\UploadPost\Enums\FacebookVideoState;
 use Softgeng\UploadPost\Enums\UploadType;
+use Softgeng\UploadPost\Support\Iso8601;
 use Softgeng\UploadPost\Support\Media;
 use Softgeng\UploadPost\Support\MultipartPayload;
 
@@ -53,13 +54,9 @@ final readonly class FacebookOptions
         public ?string $facebook_backdated_time = null,
         public ?FacebookBackdatedTimeGranularity $facebook_backdated_time_granularity = null,
     ) {
-        if ($facebook_sponsor_id !== null && ! ctype_digit($facebook_sponsor_id)) {
-            throw new InvalidArgumentException('facebook_sponsor_id must be numeric.');
-        }
         if ($facebook_backdated_time !== null) {
-            $timestamp = ctype_digit($facebook_backdated_time) ? (int) $facebook_backdated_time : strtotime($facebook_backdated_time);
-            if ((! ctype_digit($facebook_backdated_time) && (! self::isIso8601Date($facebook_backdated_time) || date_parse($facebook_backdated_time)['warning_count'])) || $timestamp === false || $timestamp >= time()) {
-                throw new InvalidArgumentException('facebook_backdated_time must be a past Unix timestamp or ISO 8601 date.');
+            if (! ctype_digit($facebook_backdated_time) && ! Iso8601::isDate($facebook_backdated_time)) {
+                throw new InvalidArgumentException('facebook_backdated_time must be a Unix timestamp or ISO 8601 date.');
             }
         } elseif ($facebook_backdated_time_granularity instanceof FacebookBackdatedTimeGranularity) {
             throw new InvalidArgumentException('facebook_backdated_time_granularity requires facebook_backdated_time.');
@@ -161,14 +158,6 @@ final readonly class FacebookOptions
             $file->validate('facebook_thumbnail');
             if ($file->isUrl() || $this->facebook_media_type === FacebookMediaType::Stories) {
                 throw new InvalidArgumentException('facebook_thumbnail requires a local file for VIDEO or REELS.');
-            }
-            $path = $file->value;
-            if (is_object($path) && method_exists($path, 'getRealPath')) {
-                $path = $path->getRealPath();
-            }
-            $image = is_string($path) && filesize($path) <= 10 * 1024 * 1024 ? @getimagesize($path) : false;
-            if ($image === false || ! in_array($image[2], [IMAGETYPE_JPEG, IMAGETYPE_PNG], true)) {
-                throw new InvalidArgumentException('facebook_thumbnail must be a JPG or PNG up to 10 MB.');
             }
         }
     }

@@ -16,8 +16,12 @@ use Softgeng\UploadPost\Data\NotificationConfigData;
 use Softgeng\UploadPost\Data\Responses\ActionResponse;
 use Softgeng\UploadPost\Data\Responses\AnalyticsResponse;
 use Softgeng\UploadPost\Data\Responses\AudienceResponse;
+use Softgeng\UploadPost\Data\Responses\CachedPostAnalyticsResponse;
 use Softgeng\UploadPost\Data\Responses\CancelScheduledPostResponse;
+use Softgeng\UploadPost\Data\Responses\CommentActionResponse;
 use Softgeng\UploadPost\Data\Responses\CommentsResponse;
+use Softgeng\UploadPost\Data\Responses\CreateCommentResponse;
+use Softgeng\UploadPost\Data\Responses\DeleteCommentResponse;
 use Softgeng\UploadPost\Data\Responses\FacebookPagesResponse;
 use Softgeng\UploadPost\Data\Responses\HistoryResponse;
 use Softgeng\UploadPost\Data\Responses\InstagramPublishingLimitResponse;
@@ -49,6 +53,8 @@ use Softgeng\UploadPost\Data\UploadDocumentData;
 use Softgeng\UploadPost\Data\UploadPhotosData;
 use Softgeng\UploadPost\Data\UploadTextData;
 use Softgeng\UploadPost\Data\UploadVideoData;
+use Softgeng\UploadPost\Enums\BenchmarkCategory;
+use Softgeng\UploadPost\Enums\Platform;
 use Softgeng\UploadPost\Support\UploadPostConfig;
 use Softgeng\UploadPost\Testing\UploadPostFake;
 use Softgeng\UploadPost\UploadPostClient;
@@ -63,10 +69,11 @@ use Softgeng\UploadPost\UploadPostClient;
  * @method static HistoryResponse getHistory(int|HistoryQueryData $page = 1, int $limit = 10)
  * @method static AnalyticsResponse getAnalytics(string $profileUsername, ?AnalyticsQueryData $query = null)
  * @method static TotalImpressionsResponse getTotalImpressions(string $profileUsername, array<string, mixed> $query = [])
- * @method static PostAnalyticsResponse getPostAnalytics(string $request_id, ?string $platform = null)
- * @method static PostAnalyticsResponse getPostAnalyticsByPlatformId(string $platform_post_id, string $platform, string $user)
+ * @method static PostAnalyticsResponse getPostAnalytics(string $request_id, ?Platform $platform = null)
+ * @method static PostAnalyticsResponse getPostAnalyticsByPlatformId(string $platform_post_id, Platform $platform, string $user)
+ * @method static CachedPostAnalyticsResponse getCachedPostAnalytics(string $user, ?Platform $platform = null, ?int $limit = null, ?string $cursor = null, ?string $since = null, ?string $until = null)
  * @method static PlatformMetricsResponse getPlatformMetrics()
- * @method static MediaResponse getMedia(string $platform, string $user, array<string, string> $query = [])
+ * @method static MediaResponse getMedia(Platform $platform, string $user, array<string, string> $query = [])
  * @method static ScheduledPostsResponse listScheduled(?ScheduledPostsQueryData $query = null)
  * @method static CancelScheduledPostResponse cancelScheduled(string $job_id)
  * @method static ScheduledPostResponse editScheduled(string $job_id, ?string $scheduled_date = null, ?string $timezone = null, ?string $title = null, ?string $caption = null)
@@ -89,9 +96,9 @@ use Softgeng\UploadPost\UploadPostClient;
  * @method static NotificationConfigResponse configureNotifications(NotificationConfigData $data)
  * @method static NotificationConfigResponse configureWebhook(string $webhook_url, array<int|string, mixed> $webhook_events = [])
  * @method static CommentsResponse getPostComments(CommentQueryData $data)
- * @method static ActionResponse createComment(CreateCommentData $data)
- * @method static ActionResponse deleteComment(DeleteCommentData $data)
- * @method static ActionResponse actOnComment(CommentActionData $data)
+ * @method static CreateCommentResponse createComment(CreateCommentData $data)
+ * @method static DeleteCommentResponse deleteComment(DeleteCommentData $data)
+ * @method static CommentActionResponse actOnComment(CommentActionData $data)
  * @method static FacebookPagesResponse getFacebookPages(?string $profile = null)
  * @method static FacebookPagesResponse getFacebookPage(string $profileUsername)
  * @method static ActionResponse selectFacebookPage(string $pageId, string $profileUsername)
@@ -106,7 +113,7 @@ use Softgeng\UploadPost\UploadPostClient;
  * @method static TikTokPublishingSettingsResponse getTikTokPublishingSettings(string $profile)
  * @method static InstagramPublishingLimitResponse getInstagramPublishingLimit(string $profile, ?bool $refresh = null)
  * @method static ThreadsPublishingLimitResponse getThreadsPublishingLimit(string $user, ?bool $refresh = null)
- * @method static AudienceResponse getAudience(string $user, ?string $startDate = null, ?string $endDate = null, ?string $benchmarkCategory = null, string $platform = 'tiktok')
+ * @method static AudienceResponse getAudience(string $user, ?string $startDate = null, ?string $endDate = null, ?BenchmarkCategory $benchmarkCategory = null, Platform $platform = Platform::TikTok)
  * @method static YouTubeThumbnailResponse setYouTubeThumbnail(string $user, string $videoId, string|object|null $thumbnail = null, ?string $thumbnailUrl = null)
  */
 final class UploadPost extends Facade

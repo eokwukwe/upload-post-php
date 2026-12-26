@@ -4,9 +4,6 @@ declare(strict_types=1);
 
 namespace Softgeng\UploadPost;
 
-use DateTimeImmutable;
-use DateTimeZone;
-use Exception;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\Factory as HttpFactory;
 use Illuminate\Http\Client\PendingRequest;
@@ -23,8 +20,12 @@ use Softgeng\UploadPost\Data\NotificationConfigData;
 use Softgeng\UploadPost\Data\Responses\ActionResponse;
 use Softgeng\UploadPost\Data\Responses\AnalyticsResponse;
 use Softgeng\UploadPost\Data\Responses\AudienceResponse;
+use Softgeng\UploadPost\Data\Responses\CachedPostAnalyticsResponse;
 use Softgeng\UploadPost\Data\Responses\CancelScheduledPostResponse;
+use Softgeng\UploadPost\Data\Responses\CommentActionResponse;
 use Softgeng\UploadPost\Data\Responses\CommentsResponse;
+use Softgeng\UploadPost\Data\Responses\CreateCommentResponse;
+use Softgeng\UploadPost\Data\Responses\DeleteCommentResponse;
 use Softgeng\UploadPost\Data\Responses\FacebookPagesResponse;
 use Softgeng\UploadPost\Data\Responses\HistoryResponse;
 use Softgeng\UploadPost\Data\Responses\InstagramPublishingLimitResponse;
@@ -56,9 +57,12 @@ use Softgeng\UploadPost\Data\UploadDocumentData;
 use Softgeng\UploadPost\Data\UploadPhotosData;
 use Softgeng\UploadPost\Data\UploadTextData;
 use Softgeng\UploadPost\Data\UploadVideoData;
+use Softgeng\UploadPost\Enums\BenchmarkCategory;
+use Softgeng\UploadPost\Enums\Platform;
 use Softgeng\UploadPost\Exceptions\UploadPostConnectionException;
 use Softgeng\UploadPost\Exceptions\UploadPostException;
 use Softgeng\UploadPost\Exceptions\UploadPostValidationException;
+use Softgeng\UploadPost\Support\Iso8601;
 use Softgeng\UploadPost\Support\Media;
 use Softgeng\UploadPost\Support\MultipartPayload;
 use Softgeng\UploadPost\Support\UploadPostConfig;
@@ -186,32 +190,55 @@ final readonly class UploadPostClient
         );
     }
 
-    public function getPostAnalytics(string $request_id, ?string $platform = null): PostAnalyticsResponse
+    public function getPostAnalytics(string $request_id, ?Platform $platform = null): PostAnalyticsResponse
     {
         $this->requireNonBlank($request_id, 'request_id');
 
         return PostAnalyticsResponse::fromArray(
             $this->get(
                 '/uploadposts/post-analytics/'.rawurlencode($request_id),
-                $this->clean(['platform' => $platform]),
+                $this->clean(['platform' => $platform?->value]),
             )
         );
     }
 
     public function getPostAnalyticsByPlatformId(
         string $platform_post_id,
-        string $platform,
+        Platform $platform,
         string $user
     ): PostAnalyticsResponse {
         $this->requireNonBlank($platform_post_id, 'platform_post_id');
-        $this->requireNonBlank($platform, 'platform');
         $this->requireNonBlank($user, 'user');
 
         return PostAnalyticsResponse::fromArray(
             $this->get(
                 '/uploadposts/post-analytics',
-                ['platform_post_id' => $platform_post_id, 'platform' => $platform, 'user' => $user]
+                ['platform_post_id' => $platform_post_id, 'platform' => $platform->value, 'user' => $user]
             )
+        );
+    }
+
+    public function getCachedPostAnalytics(
+        string $user,
+        ?Platform $platform = null,
+        ?int $limit = null,
+        ?string $cursor = null,
+        ?string $since = null,
+        ?string $until = null,
+    ): CachedPostAnalyticsResponse {
+        $this->requireNonBlank($user, 'user');
+        $since = $this->optionalDay($since, 'since');
+        $until = $this->optionalDay($until, 'until');
+
+        return CachedPostAnalyticsResponse::fromArray(
+            $this->get('/uploadposts/post-analytics/cached', $this->clean([
+                'user' => $user,
+                'platform' => $platform?->value,
+                'limit' => $limit,
+                'cursor' => $cursor,
+                'since' => $since,
+                'until' => $until,
+            ]))
         );
     }
 
@@ -223,13 +250,12 @@ final readonly class UploadPostClient
     /**
      * @param  array<string,string>  $query
      */
-    public function getMedia(string $platform, string $user, array $query = []): MediaResponse
+    public function getMedia(Platform $platform, string $user, array $query = []): MediaResponse
     {
-        $this->requireNonBlank($platform, 'platform');
         $this->requireNonBlank($user, 'user');
 
         return MediaResponse::fromArray(
-            $this->get('/uploadposts/media', [...$query, 'platform' => $platform, 'user' => $user])
+            $this->get('/uploadposts/media', [...$query, 'platform' => $platform->value, 'user' => $user])
         );
     }
 
@@ -259,14 +285,6 @@ final readonly class UploadPostClient
     ): TikTokMusicResponse {
         $this->requireNonBlank($profile, 'profile');
 
-        if ($q !== null && trim($q) !== '' && mb_strlen($q) > 80) {
-            throw new InvalidArgumentException('q must be 80 characters or fewer.');
-        }
-
-        if ($limit !== null && ($limit < 1 || $limit > 100)) {
-            throw new InvalidArgumentException('limit must be between 1 and 100.');
-        }
-
         return TikTokMusicResponse::fromArray($this->get('/uploadposts/tiktok/music/search', $this->clean([
             'profile' => $profile,
             'q' => $q,
@@ -281,10 +299,6 @@ final readonly class UploadPostClient
     {
         $this->requireNonBlank($profile, 'profile');
         $this->requireNonBlank($q, 'q');
-
-        if (mb_strlen($q) > 100) {
-            throw new InvalidArgumentException('q must be 100 characters or fewer.');
-        }
 
         return TikTokLocationsResponse::fromArray($this->get('/uploadposts/tiktok/locations', [
             'profile' => $profile,
@@ -329,22 +343,20 @@ final readonly class UploadPostClient
         string $user,
         ?string $startDate = null,
         ?string $endDate = null,
-        ?string $benchmarkCategory = null,
-        string $platform = 'tiktok',
+        ?BenchmarkCategory $benchmarkCategory = null,
+        Platform $platform = Platform::TikTok,
     ): AudienceResponse {
         $this->requireNonBlank($user, 'user');
-        $this->requireNonBlank($platform, 'platform');
-        $startDate = $startDate === null ? null : trim($startDate);
-        $endDate = $endDate === null ? null : trim($endDate);
-        $this->validateAudienceDates($startDate, $endDate);
+        $startDate = $this->optionalDay($startDate, 'start_date');
+        $endDate = $this->optionalDay($endDate, 'end_date');
 
         return AudienceResponse::fromArray(
             $this->get('/uploadposts/audience', $this->clean([
-                'platform' => $platform,
+                'platform' => $platform->value,
                 'user' => $user,
                 'start_date' => $startDate,
                 'end_date' => $endDate,
-                'benchmark_category' => $benchmarkCategory,
+                'benchmark_category' => $benchmarkCategory?->value,
             ]))
         );
     }
@@ -376,7 +388,7 @@ final readonly class UploadPostClient
             throw new InvalidArgumentException('At least one scheduled post field is required.');
         }
 
-        $this->validateScheduledEdit($scheduled_date, $timezone);
+        $this->validateIsoDate($scheduled_date, 'scheduled_date');
 
         return ScheduledPostResponse::fromArray(
             $this->patch(
@@ -419,10 +431,6 @@ final readonly class UploadPostClient
     public function getQueuePreview(string $profileUsername, ?int $count = null): QueuePreviewResponse
     {
         $this->requireNonBlank($profileUsername, 'profileUsername');
-
-        if ($count !== null && ($count < 1 || $count > 50)) {
-            throw new InvalidArgumentException('count must be between 1 and 50.');
-        }
 
         return QueuePreviewResponse::fromArray(
             $this->get(
@@ -562,19 +570,30 @@ final readonly class UploadPostClient
         return CommentsResponse::fromArray($this->get('/uploadposts/comments', $data->toQuery()));
     }
 
-    public function createComment(CreateCommentData $data): ActionResponse
+    public function createComment(CreateCommentData $data): CreateCommentResponse
     {
-        return ActionResponse::fromArray($this->post('/uploadposts/comments/create', $data->toArray()));
+        if ($data->image === null) {
+            return CreateCommentResponse::fromArray($this->post('/uploadposts/comments/create', $data->toArray()));
+        }
+
+        $image = Media::from($data->image);
+        $image->validate('image');
+        $payload = new MultipartPayload;
+        foreach ($data->toArray() as $name => $value) {
+            $payload->field($name, $value);
+        }
+
+        return CreateCommentResponse::fromArray($this->multipart('/uploadposts/comments/create', $payload->media('image', $image)->all()));
     }
 
-    public function deleteComment(DeleteCommentData $data): ActionResponse
+    public function deleteComment(DeleteCommentData $data): DeleteCommentResponse
     {
-        return ActionResponse::fromArray($this->delete('/uploadposts/comments/delete', $data->toArray()));
+        return DeleteCommentResponse::fromArray($this->delete('/uploadposts/comments/delete', $data->toArray()));
     }
 
-    public function actOnComment(CommentActionData $data): ActionResponse
+    public function actOnComment(CommentActionData $data): CommentActionResponse
     {
-        return ActionResponse::fromArray($this->post('/uploadposts/comments/action', $data->toArray()));
+        return CommentActionResponse::fromArray($this->post('/uploadposts/comments/action', $data->toArray()));
     }
 
     public function getFacebookPages(?string $profile = null): FacebookPagesResponse
@@ -670,10 +689,6 @@ final readonly class UploadPostClient
 
         if (is_string($thumbnail) && preg_match('/^https?:\/\//i', trim($thumbnail)) === 1) {
             throw new InvalidArgumentException('thumbnail must be a local file input; use thumbnailUrl for URLs.');
-        }
-
-        if ($thumbnailUrl !== null && preg_match('/^https?:\/\//i', trim($thumbnailUrl)) !== 1) {
-            throw new InvalidArgumentException('thumbnailUrl must be an absolute HTTP(S) URL.');
         }
 
         if ($thumbnail !== null) {
@@ -827,108 +842,53 @@ final readonly class UploadPostClient
         }
     }
 
-    private function validateAudienceDates(?string $startDate, ?string $endDate): void
+    private function validateIsoDate(?string $value, string $field): void
     {
-        foreach (['startDate' => $startDate, 'endDate' => $endDate] as $field => $value) {
-            if ($value === null || trim($value) === '') {
-                continue;
-            }
-
-            $date = trim($value);
-            $parsed = DateTimeImmutable::createFromFormat('!Y-m-d', $date);
-            $errors = DateTimeImmutable::getLastErrors();
-
-            if ($parsed === false
-                || ($errors !== false && ($errors['warning_count'] > 0 || $errors['error_count'] > 0))
-                || $parsed->format('Y-m-d') !== $date
-            ) {
-                throw new InvalidArgumentException("{$field} must be a valid ISO 8601 date.");
-            }
+        if ($value !== null && ! Iso8601::isDate($value)) {
+            throw new InvalidArgumentException("{$field} must be a valid ISO 8601 date.");
         }
     }
 
-    private function validateScheduledEdit(?string $scheduled_date, ?string $timezone): void
+    /** Optional date filters: a blank value is left out so Upload-Post applies its default. */
+    private function optionalDay(?string $value, string $field): ?string
     {
-        if ($timezone !== null && ! in_array($timezone, DateTimeZone::listIdentifiers(), true)) {
-            throw new InvalidArgumentException('timezone must be a valid IANA timezone.');
+        if ($value === null || trim($value) === '') {
+            return null;
         }
 
-        if ($scheduled_date === null) {
-            return;
+        if (! Iso8601::isDay($value)) {
+            throw new InvalidArgumentException("{$field} must be a YYYY-MM-DD date.");
         }
 
-        $scheduledDate = trim($scheduled_date);
-
-        if (preg_match('/^\d{4}-\d{2}-\d{2}(?:[Tt ]\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?:[Zz]|[+-]\d{2}:?\d{2})?)?$/D', $scheduledDate) !== 1) {
-            throw new InvalidArgumentException('scheduled_date must be a valid ISO 8601 date.');
-        }
-
-        try {
-            $zone = $timezone !== null ? new DateTimeZone($timezone) : new DateTimeZone('UTC');
-            $scheduled = new DateTimeImmutable($scheduledDate, $zone);
-        } catch (Exception $e) {
-            throw new InvalidArgumentException('scheduled_date must be a valid ISO 8601 date.', $e->getCode(), previous: $e);
-        }
-
-        $now = new DateTimeImmutable('now', new DateTimeZone('UTC'));
-
-        if ($scheduled <= $now) {
-            throw new InvalidArgumentException('scheduled_date must be in the future.');
-        }
-
-        if ($scheduled > $now->modify('+365 days')) {
-            throw new InvalidArgumentException('scheduled_date cannot be more than 365 days in the future.');
-        }
+        return $value;
     }
 
     /** @param array<string, mixed> $settings */
     private function validateQueueSettings(array $settings): void
     {
-        if (array_key_exists('timezone', $settings)) {
-            $timezone = $settings['timezone'];
-
-            if (! is_string($timezone) || ! in_array($timezone, DateTimeZone::listIdentifiers(), true)) {
-                throw new InvalidArgumentException('timezone must be a valid IANA timezone.');
-            }
+        if (array_key_exists('timezone', $settings) && ! is_string($settings['timezone'])) {
+            throw new InvalidArgumentException('timezone must be a string.');
         }
 
         if (array_key_exists('slots', $settings)) {
-            if (! is_array($settings['slots']) || count($settings['slots']) > 24) {
-                throw new InvalidArgumentException('slots must contain at most 24 entries.');
+            if (! is_array($settings['slots'])) {
+                throw new InvalidArgumentException('slots must be an array.');
             }
 
             foreach ($settings['slots'] as $slot) {
-                if (! is_array($slot)) {
-                    throw new InvalidArgumentException('Each queue slot must contain an hour from 0 to 23 and a minute from 0 to 59.');
-                }
-
-                $hour = $slot['hour'] ?? null;
-                $minute = $slot['minute'] ?? null;
-
-                if (! is_int($hour) || ! is_int($minute) || $hour < 0 || $hour > 23 || $minute < 0 || $minute > 59) {
-                    throw new InvalidArgumentException('Each queue slot must contain an hour from 0 to 23 and a minute from 0 to 59.');
+                if (! is_array($slot) || ! is_int($slot['hour'] ?? null) || ! is_int($slot['minute'] ?? null)) {
+                    throw new InvalidArgumentException('Each queue slot must contain an integer hour and minute.');
                 }
             }
         }
 
-        if (array_key_exists('days_of_week', $settings)) {
-            if (! is_array($settings['days_of_week'])) {
-                throw new InvalidArgumentException('days_of_week must be an array.');
-            }
-
-            foreach ($settings['days_of_week'] as $day) {
-                if (! is_int($day) || $day < 0 || $day > 6) {
-                    throw new InvalidArgumentException('days_of_week values must be between 0 and 6.');
-                }
-            }
+        if (array_key_exists('days_of_week', $settings)
+            && (! is_array($settings['days_of_week']) || array_filter($settings['days_of_week'], static fn (mixed $day): bool => ! is_int($day)) !== [])) {
+            throw new InvalidArgumentException('days_of_week must be a list of integers.');
         }
 
-        if (array_key_exists('max_posts_per_slot', $settings)) {
-            $maxPostsPerSlot = $settings['max_posts_per_slot'];
-
-            if (! is_int($maxPostsPerSlot) || $maxPostsPerSlot < 1 || $maxPostsPerSlot > 100) {
-                throw new InvalidArgumentException('max_posts_per_slot must be between 1 and 100.');
-            }
+        if (array_key_exists('max_posts_per_slot', $settings) && ! is_int($settings['max_posts_per_slot'])) {
+            throw new InvalidArgumentException('max_posts_per_slot must be an integer.');
         }
     }
 

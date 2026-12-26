@@ -4,9 +4,7 @@ declare(strict_types=1);
 
 namespace Softgeng\UploadPost\Data\Responses;
 
-use Softgeng\UploadPost\Data\CommentData;
 use Softgeng\UploadPost\Data\HistoryItemData;
-use Softgeng\UploadPost\Data\MediaData;
 use Softgeng\UploadPost\Data\QueueSlotData;
 use Softgeng\UploadPost\Data\ResourceData;
 use Softgeng\UploadPost\Data\ResponseData;
@@ -29,18 +27,6 @@ abstract readonly class ApiResponse extends ResponseData
             static fn (mixed $item): ResponseItem => ResponseItem::fromArray(is_array($item) ? $item : ['value' => $item]),
             $value,
         ));
-    }
-
-    /** @return list<CommentData> */
-    protected static function commentsFrom(mixed $value): array
-    {
-        return self::listOf($value, static fn (array $item): CommentData => CommentData::fromArray($item));
-    }
-
-    /** @return list<MediaData> */
-    protected static function mediaFrom(mixed $value): array
-    {
-        return self::listOf($value, static fn (array $item): MediaData => MediaData::fromArray($item));
     }
 
     /** @return list<HistoryItemData> */

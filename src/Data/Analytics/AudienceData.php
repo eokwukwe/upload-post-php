@@ -8,15 +8,18 @@ use Softgeng\UploadPost\Data\ResponseData;
 
 final readonly class AudienceData extends ResponseData
 {
+    /**
+     * @param  array<string, mixed>  $raw
+     * @param  list<CountryShareData>  $countries
+     * @param  list<CityShareData>  $cities
+     * @param  list<AgeShareData>  $ages
+     * @param  list<GenderShareData>  $genders
+     */
     public function __construct(
         array $raw,
-        /** @var array<int|string, mixed> */
         public array $countries = [],
-        /** @var array<int|string, mixed> */
         public array $cities = [],
-        /** @var array<int|string, mixed> */
         public array $ages = [],
-        /** @var array<int|string, mixed> */
         public array $genders = [],
     ) {
         parent::__construct($raw);
@@ -27,10 +30,10 @@ final readonly class AudienceData extends ResponseData
     {
         return new self(
             $raw,
-            self::arrayOrEmpty($raw['countries'] ?? null),
-            self::arrayOrEmpty($raw['cities'] ?? null),
-            self::arrayOrEmpty($raw['ages'] ?? null),
-            self::arrayOrEmpty($raw['genders'] ?? null),
+            self::listOf($raw['countries'] ?? null, static fn (array $item): CountryShareData => CountryShareData::fromArray($item)),
+            self::listOf($raw['cities'] ?? null, static fn (array $item): CityShareData => CityShareData::fromArray($item)),
+            self::listOf($raw['ages'] ?? null, static fn (array $item): AgeShareData => AgeShareData::fromArray($item)),
+            self::listOf($raw['genders'] ?? null, static fn (array $item): GenderShareData => GenderShareData::fromArray($item)),
         );
     }
 }

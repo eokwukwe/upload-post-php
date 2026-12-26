@@ -198,20 +198,6 @@ final readonly class LinkedInOptions
             throw new InvalidArgumentException('linkedin_poll_options is required when linkedin_poll_question is set.');
         }
 
-        if (mb_strlen(trim((string) $this->linkedin_poll_question)) > 140) {
-            throw new InvalidArgumentException('linkedin_poll_question must be 140 characters or fewer.');
-        }
-
-        if (count($this->linkedin_poll_options) < 2 || count($this->linkedin_poll_options) > 4) {
-            throw new InvalidArgumentException('linkedin_poll_options must contain between 2 and 4 options.');
-        }
-
-        foreach ($this->linkedin_poll_options as $option) {
-            if (mb_strlen($option) > 30) {
-                throw new InvalidArgumentException('Each LinkedIn poll option must be 30 characters or fewer.');
-            }
-        }
-
         if ($this->hasText($this->linkedin_link_url) || $this->hasText($linkUrl)) {
             throw new InvalidArgumentException('LinkedIn polls cannot be combined with link previews.');
         }

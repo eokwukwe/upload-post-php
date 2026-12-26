@@ -26,11 +26,11 @@ final readonly class YouTubeSubtitleData
         if (($file === null) === ($url === null)) {
             throw new InvalidArgumentException('Provide exactly one YouTube subtitle file or url.');
         }
-        if ($url !== null && (! self::mediaIsUrl($url) || ! filter_var($url, FILTER_VALIDATE_URL))) {
-            throw new InvalidArgumentException('YouTube subtitle url must be an HTTP(S) URL.');
-        }
         if (is_string($this->file) && trim($this->file) === '') {
             throw new InvalidArgumentException('file is required for YouTube subtitles.');
+        }
+        if (is_string($this->url) && trim($this->url) === '') {
+            throw new InvalidArgumentException('url is required for YouTube subtitles.');
         }
 
         if (self::mediaIsUrl($this->file)) {

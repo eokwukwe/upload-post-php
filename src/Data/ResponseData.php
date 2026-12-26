@@ -94,6 +94,33 @@ abstract readonly class ResponseData
     }
 
     /**
+     * Keeps the string-keyed string values of a map, such as metric labels.
+     *
+     * @return array<string, string>
+     */
+    protected static function stringMap(mixed $value): array
+    {
+        $map = [];
+        foreach (self::arrayOrEmpty($value) as $key => $item) {
+            if (is_string($key) && is_string($item)) {
+                $map[$key] = $item;
+            }
+        }
+
+        return $map;
+    }
+
+    /**
+     * Keeps the numeric values of a map, such as a segment to count breakdown.
+     *
+     * @return array<array-key, int>
+     */
+    protected static function intMap(mixed $value): array
+    {
+        return array_map(intval(...), array_filter(self::arrayOrEmpty($value), is_numeric(...)));
+    }
+
+    /**
      * @return array<int|string, mixed>
      */
     protected static function arrayOrEmpty(mixed $value): array

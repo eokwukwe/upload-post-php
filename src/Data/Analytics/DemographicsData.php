@@ -6,17 +6,21 @@ namespace Softgeng\UploadPost\Data\Analytics;
 
 use Softgeng\UploadPost\Data\ResponseData;
 
+/** Each property maps a segment, such as `25-34`, `F` or `ES`, to its follower count. */
 final readonly class DemographicsData extends ResponseData
 {
+    /**
+     * @param  array<string, mixed>  $raw
+     * @param  array<array-key, int>  $age
+     * @param  array<array-key, int>  $gender
+     * @param  array<array-key, int>  $country
+     * @param  array<array-key, int>  $city
+     */
     public function __construct(
         array $raw,
-        /** @var array<int|string, mixed> */
         public array $age = [],
-        /** @var array<int|string, mixed> */
         public array $gender = [],
-        /** @var array<int|string, mixed> */
         public array $country = [],
-        /** @var array<int|string, mixed> */
         public array $city = [],
     ) {
         parent::__construct($raw);
@@ -27,10 +31,10 @@ final readonly class DemographicsData extends ResponseData
     {
         return new self(
             $raw,
-            self::arrayOrEmpty($raw['age'] ?? null),
-            self::arrayOrEmpty($raw['gender'] ?? null),
-            self::arrayOrEmpty($raw['country'] ?? null),
-            self::arrayOrEmpty($raw['city'] ?? null),
+            self::intMap($raw['age'] ?? null),
+            self::intMap($raw['gender'] ?? null),
+            self::intMap($raw['country'] ?? null),
+            self::intMap($raw['city'] ?? null),
         );
     }
 }

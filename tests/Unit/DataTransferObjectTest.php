@@ -60,6 +60,8 @@ use Softgeng\UploadPost\Data\UploadTextData;
 use Softgeng\UploadPost\Data\UploadVideoData;
 use Softgeng\UploadPost\Data\YouTubeSubtitleData;
 use Softgeng\UploadPost\Data\YouTubeThumbnailData;
+use Softgeng\UploadPost\Enums\BenchmarkCategory;
+use Softgeng\UploadPost\Enums\CommentAction;
 use Softgeng\UploadPost\Enums\FacebookMediaType;
 use Softgeng\UploadPost\Enums\FacebookUnpublishedContentType;
 use Softgeng\UploadPost\Enums\InstagramMediaType;
@@ -67,8 +69,12 @@ use Softgeng\UploadPost\Enums\InstagramShareMode;
 use Softgeng\UploadPost\Enums\JwtLanguage;
 use Softgeng\UploadPost\Enums\LinkedInPollDuration;
 use Softgeng\UploadPost\Enums\LinkedInVisibility;
+use Softgeng\UploadPost\Enums\LiveLimitReason;
+use Softgeng\UploadPost\Enums\MediaType;
 use Softgeng\UploadPost\Enums\Platform;
+use Softgeng\UploadPost\Enums\PostSource;
 use Softgeng\UploadPost\Enums\ScheduledPostType;
+use Softgeng\UploadPost\Enums\ThreadsMediaType;
 use Softgeng\UploadPost\Enums\UploadStatus;
 use Softgeng\UploadPost\Enums\WebhookEvent;
 use Softgeng\UploadPost\Enums\XReplySettings;
@@ -77,7 +83,7 @@ use Softgeng\UploadPost\Support\MultipartPayload;
 
 test('analytics query data maps platform enums and optional query values', function (): void {
     $query = (new AnalyticsQueryData(
-        platforms: [Platform::Instagram, 'youtube'],
+        platforms: [Platform::Instagram, Platform::YouTube],
         page_id: 'page-123',
         page_urn: 'urn:li:page:123',
     ))->toQuery();
@@ -89,21 +95,18 @@ test('analytics query data maps platform enums and optional query values', funct
     ]);
 });
 
-test('analytics query data validates and serializes the Facebook days filter', function (): void {
+test('analytics query data serializes the Facebook days filter', function (): void {
     $query = new AnalyticsQueryData(platforms: [Platform::Facebook], days: 30);
 
     expect($query->toArray()['days'])->toBe(30)
         ->and($query->toQuery()['days'])->toBe('30')
-        ->and(AnalyticsQueryData::fromArray(['platforms' => ['facebook'], 'days' => '7'])->days)->toBe(7)
-        ->and(fn (): AnalyticsQueryData => new AnalyticsQueryData(days: 0))
-        ->toThrow(InvalidArgumentException::class)
-        ->and(fn (): AnalyticsQueryData => new AnalyticsQueryData(days: 366))
-        ->toThrow(InvalidArgumentException::class);
+        ->and(AnalyticsQueryData::fromArray(['platforms' => ['facebook'], 'days' => '7'])->days)->toBe(7);
 });
 
-test('analytics query data drops empty optional values', function (): void {
+test('analytics query data drops empty values and rejects string platforms', function (): void {
     expect((new AnalyticsQueryData)->toQuery())->toBe([])
-        ->and((new AnalyticsQueryData(platforms: ['', '   ']))->toQuery())->toBe([]);
+        ->and(fn (): AnalyticsQueryData => new AnalyticsQueryData(platforms: ['instagram']))
+        ->toThrow(InvalidArgumentException::class, 'platforms must contain Platform values.');
 });
 
 test('history and scheduled query data serialize documented filters', function (): void {
@@ -165,27 +168,26 @@ test('history and scheduled query data normalize arrays and reject invalid pagin
         'limit' => '10',
         'offset' => '5',
     ])->and((new ScheduledPostsQueryData)->toQuery())->toBe([])
-        ->and(fn (): HistoryQueryData => new HistoryQueryData(page: 0))
-        ->toThrow(InvalidArgumentException::class, 'page must be at least 1.')
-        ->and(fn (): HistoryQueryData => new HistoryQueryData(limit: 0))
-        ->toThrow(InvalidArgumentException::class, 'limit must be at least 1.')
         ->and(fn (): HistoryQueryData => new HistoryQueryData(limit: 5))
         ->toThrow(InvalidArgumentException::class, 'limit must be one of 10, 20, 50, or 100.')
-        ->and(fn (): ScheduledPostsQueryData => new ScheduledPostsQueryData(limit: 0))
-        ->toThrow(InvalidArgumentException::class, 'limit must be at least 1.')
-        ->and(fn (): ScheduledPostsQueryData => new ScheduledPostsQueryData(offset: -1))
-        ->toThrow(InvalidArgumentException::class, 'offset cannot be negative.')
         ->and(fn (): HistoryQueryData => new HistoryQueryData(start: '2026-01-01'))
         ->toThrow(InvalidArgumentException::class, 'start and end must be provided together.')
-        ->and(fn (): HistoryQueryData => new HistoryQueryData(start: '2026-01-01', end: '2026-04-01'))
-        ->toThrow(InvalidArgumentException::class, 'cannot exceed 2 months.');
+        ->and(fn (): HistoryQueryData => new HistoryQueryData(start: 'yesterday', end: '2026-01-31'))
+        ->toThrow(InvalidArgumentException::class, 'start and end must be valid ISO 8601 dates.')
+        ->and(fn (): HistoryQueryData => new HistoryQueryData(start: '2026-01-01', end: 'whenever'))
+        ->toThrow(InvalidArgumentException::class, 'start and end must be valid ISO 8601 dates.')
+        ->and(fn (): HistoryQueryData => HistoryQueryData::fromArray(['platform' => 'pinterest']))
+        ->toThrow(InvalidArgumentException::class, 'Unsupported platform: pinterest.')
+        ->and((new HistoryQueryData(start: '   ', end: ''))->toQuery())->toBe(['page' => '1', 'limit' => '10'])
+        ->and(fn (): AnalyticsQueryData => AnalyticsQueryData::fromArray(['platforms' => ['a' => 'x']]))
+        ->toThrow(InvalidArgumentException::class, 'platforms must be a list.');
 });
 
 it('rejects malformed filters and switches instead of dropping or truncating them', function (): void {
     expect(fn (): AnalyticsQueryData => AnalyticsQueryData::fromArray(['days' => '3.9']))->toThrow(InvalidArgumentException::class, 'days')
         ->and(fn (): ScheduledPostsQueryData => ScheduledPostsQueryData::fromArray(['profile_username' => []]))->toThrow(InvalidArgumentException::class, 'profile_username')
         ->and(fn (): ScheduledPostsQueryData => ScheduledPostsQueryData::fromArray(['offset' => '2.8']))->toThrow(InvalidArgumentException::class, 'offset')
-        ->and(fn (): CommentActionData => CommentActionData::fromArray(['ban_author' => 'typo']))->toThrow(InvalidArgumentException::class, 'ban_author')
+        ->and(fn (): CommentActionData => CommentActionData::fromArray(['action' => 'hide', 'ban_author' => 'typo']))->toThrow(InvalidArgumentException::class, 'ban_author')
         ->and(fn (): NotificationConfigData => NotificationConfigData::fromArray(['webhook' => 'typo']))->toThrow(InvalidArgumentException::class, 'webhook');
 });
 
@@ -206,19 +208,6 @@ it('rejects invalid upload inputs instead of dropping or truncating them', funct
         ->and(fn (): FacebookOptions => FacebookOptions::fromArray(['facebook_child_attachments' => ['bad']]))->toThrow(InvalidArgumentException::class, 'facebook_child_attachments')
         ->and(fn (): InstagramOptions => InstagramOptions::fromArray(['cover_image' => []]))->toThrow(InvalidArgumentException::class, 'cover_image')
         ->and(HistoryQueryData::fromArray(['page' => '5'])->page)->toBe(5);
-});
-
-it('interprets offsetless schedules in UTC by default', function (): void {
-    $original = date_default_timezone_get();
-    try {
-        date_default_timezone_set('Africa/Lagos');
-        $date = gmdate('Y-m-d\TH:i:s', time() + 1800);
-        $data = ['user' => 'john', 'platform' => ['x'], 'scheduled_date' => $date];
-        expect(CommonUploadData::fromArray($data)->scheduled_date)->toBe($date)
-            ->and(fn (): CommonUploadData => CommonUploadData::fromArray($data + ['timezone' => 'Africa/Lagos']))->toThrow(InvalidArgumentException::class, 'future');
-    } finally {
-        date_default_timezone_set($original);
-    }
 });
 
 test('comment request DTOs serialize documented platform-aware payloads', function (): void {
@@ -279,7 +268,7 @@ test('comment request DTOs serialize documented platform-aware payloads', functi
         ])
         ->and((new CommentActionData(
             user: 'profile',
-            action: 'hide',
+            action: CommentAction::Hide,
             platform: Platform::YouTube,
             comment_id: 'comment_123',
             post_id: 'video_123',
@@ -297,26 +286,26 @@ test('comment request DTOs serialize documented platform-aware payloads', functi
 test('comment request DTOs cover supported platform variants and array factories', function (): void {
     expect((new CommentActionData(
         user: 'profile',
-        action: 'enable_comments',
+        action: CommentAction::EnableComments,
         platform: Platform::Instagram,
         post_id: 'post_123',
     ))->toArray()['post_id'])->toBe('post_123')
         ->and((new CommentActionData(
             user: 'profile',
-            action: 'edit',
+            action: CommentAction::Edit,
             platform: Platform::Facebook,
             comment_id: 'comment_123',
             message: 'Updated comment',
         ))->toArray()['message'])->toBe('Updated comment')
         ->and((new CommentActionData(
             user: 'profile',
-            action: 'approve',
+            action: CommentAction::Approve,
             platform: Platform::Threads,
             comment_id: 'comment_123',
         ))->toArray()['action'])->toBe('approve')
         ->and((new CommentActionData(
             user: 'profile',
-            action: 'like',
+            action: CommentAction::Like,
             platform: Platform::TikTok,
             comment_id: 'comment_123',
         ))->toArray()['action'])->toBe('like')
@@ -377,17 +366,30 @@ test('comment request DTOs cover supported platform variants and array factories
 });
 
 test('comment request DTOs enforce endpoint target and platform rules', function (): void {
-    expect(fn (): CommentQueryData => new CommentQueryData(user: 'profile', platform: 'telegram', post_id: '123'))
-        ->toThrow(InvalidArgumentException::class, 'telegram is not supported for listing comments.');
+    expect(fn (): CommentQueryData => CommentQueryData::fromArray(['user' => 'profile', 'platform' => 'telegram', 'post_id' => '123']))
+        ->toThrow(InvalidArgumentException::class, 'Unsupported platform: telegram.');
+
+    expect((new CreateCommentData(user: 'profile', message: 'Thanks', platform: Platform::Instagram, post_id: '178'))->toArray())
+        ->toBe(['platform' => 'instagram', 'user' => 'profile', 'message' => 'Thanks', 'post_id' => '178'])
+        ->and(CreateCommentData::fromArray(['user' => 'profile', 'platform' => 'tiktok', 'post_id' => 'v1', 'image_url' => 'https://example.com/a.png'])->toArray())
+        ->toBe(['platform' => 'tiktok', 'user' => 'profile', 'post_id' => 'v1', 'image_url' => 'https://example.com/a.png'])
+        ->and(CreateCommentData::fromArray(['user' => 'profile', 'message' => 'Hi', 'platform' => 'linkedin', 'post_id' => 'urn:li:share:1', 'target_linkedin_page_id' => 'personal'])->toArray())
+        ->toHaveKey('target_linkedin_page_id', 'personal')
+        ->and(fn (): CreateCommentData => new CreateCommentData(user: 'profile', platform: Platform::TikTok, post_id: 'v1'))
+        ->toThrow(InvalidArgumentException::class, 'message is required.')
+        ->and(fn (): CreateCommentData => new CreateCommentData(user: 'profile', platform: Platform::Instagram, post_id: '1', image_url: 'https://example.com/a.png'))
+        ->toThrow(InvalidArgumentException::class, 'message is required.')
+        ->and(fn (): CreateCommentData => new CreateCommentData(user: 'profile', message: 'Hi', platform: Platform::Facebook, post_id: '1', image_url: 'https://example.com/a.png'))
+        ->toThrow(InvalidArgumentException::class, 'image_url and image are only supported for TikTok comments.')
+        ->and(fn (): CreateCommentData => new CreateCommentData(user: 'profile', message: 'Hi', platform: Platform::Facebook, post_id: '1', target_linkedin_page_id: '  '))
+        ->toThrow(InvalidArgumentException::class, 'target_linkedin_page_id is only supported for LinkedIn comments.')
+        ->and(fn (): CreateCommentData => new CreateCommentData(user: 'profile', platform: Platform::TikTok, post_id: 'v1', image: 'https://example.com/a.png'))
+        ->toThrow(InvalidArgumentException::class, 'image must be a local file input; use image_url for URLs.')
+        ->and(fn (): CreateCommentData => new CreateCommentData(user: 'profile', message: 'Hi', platform: Platform::X, post_id: '1', target_linkedin_page_id: '123'))
+        ->toThrow(InvalidArgumentException::class, 'target_linkedin_page_id is only supported for LinkedIn comments.');
 
     expect(fn (): CommentQueryData => new CommentQueryData(user: 'profile'))
         ->toThrow(InvalidArgumentException::class, 'Exactly one of comment_id, post_id, or post_url is required.')
-        ->and(fn (): CreateCommentData => new CreateCommentData(
-            user: 'profile',
-            message: 'Thanks',
-            platform: Platform::Instagram,
-            post_id: 'post_123',
-        ))->toThrow(InvalidArgumentException::class, 'comment_id is required.')
         ->and(fn (): CreateCommentData => new CreateCommentData(
             user: 'profile',
             message: 'Thanks',
@@ -401,13 +403,13 @@ test('comment request DTOs enforce endpoint target and platform rules', function
         ))->toThrow(InvalidArgumentException::class, 'post_id is required.')
         ->and(fn (): CommentActionData => new CommentActionData(
             user: 'profile',
-            action: 'edit',
+            action: CommentAction::Edit,
             platform: Platform::Facebook,
             comment_id: 'comment_123',
         ))->toThrow(InvalidArgumentException::class, 'message is required.')
         ->and(fn (): CommentActionData => new CommentActionData(
             user: 'profile',
-            action: 'hide',
+            action: CommentAction::Hide,
             platform: Platform::YouTube,
             comment_id: 'comment_123',
             post_id: 'video_123',
@@ -435,19 +437,34 @@ test('comment request DTOs enforce endpoint target and platform rules', function
         ))->toThrow(InvalidArgumentException::class, 'attachment_url and attachment_share_url are only supported for Facebook comments.')
         ->and(fn (): CommentActionData => new CommentActionData(
             user: 'profile',
-            action: 'like',
+            action: CommentAction::Like,
             platform: Platform::Instagram,
             comment_id: 'comment_123',
         ))->toThrow(InvalidArgumentException::class, 'like is not supported for instagram comments.')
         ->and(fn (): CommentActionData => new CommentActionData(
             user: 'profile',
-            action: 'hide',
+            action: CommentAction::Hide,
             platform: Platform::Facebook,
             comment_id: 'comment_123',
             ban_author: true,
         ))->toThrow(InvalidArgumentException::class, 'ban_author is only supported for YouTube hide actions.');
 });
 
+test('comment requests allow X likes and Threads reply deletes', function (): void {
+    expect((new CommentActionData(user: 'profile', action: CommentAction::Like, platform: Platform::X, comment_id: '186'))->toArray())->toBe([
+        'platform' => 'x',
+        'user' => 'profile',
+        'action' => 'like',
+        'comment_id' => '186',
+    ])->and((new DeleteCommentData(user: 'profile', comment_id: '179', platform: Platform::Threads))->toArray())->toBe([
+        'platform' => 'threads',
+        'user' => 'profile',
+        'comment_id' => '179',
+    ])->and(fn (): CommentActionData => new CommentActionData(user: 'profile', action: CommentAction::Hide, platform: Platform::X, comment_id: '186'))
+        ->toThrow(InvalidArgumentException::class, 'hide is not supported for x comments.')
+        ->and(fn (): CommentActionData => new CommentActionData(user: 'profile', action: CommentAction::Like, platform: Platform::LinkedIn, comment_id: '1'))
+        ->toThrow(InvalidArgumentException::class, 'linkedin is not supported for moderating comments.');
+});
 test('request DTOs can be created from arrays', function (): void {
     expect(AnalyticsQueryData::fromArray([
         'platforms' => [Platform::Instagram, 'youtube'],
@@ -523,7 +540,7 @@ test('request DTOs can be created from arrays', function (): void {
 
     expect(UploadPhotosData::fromArray([
         'photos' => ['https://example.com/photo.jpg'],
-        'common' => new CommonUploadData(user: 'profile', platform: ['instagram']),
+        'common' => new CommonUploadData(user: 'profile', platform: [Platform::Instagram]),
         'options' => new PlatformOptions(instagram: new InstagramOptions(media_type: InstagramMediaType::Image)),
     ])->options->instagram?->media_type)->toBe(InstagramMediaType::Image);
 
@@ -767,10 +784,11 @@ test('current-platform helper responses expose documented fields', function (): 
 
     expect($audience->platform)->toBe('tiktok')
         ->and($audience->range?->start_date)->toBe('2026-08-01')
-        ->and($audience->audience?->countries)->toBe([['country' => 'GB']])
-        ->and($audience->profile_actions)->toBe(['email_clicks' => null, 'phone_number_clicks' => 0, 'extra' => false])
+        ->and($audience->audience?->countries[0]->country)->toBe('GB')
+        ->and($audience->profile_actions?->email_clicks)->toBeNull()
+        ->and($audience->profile_actions?->phone_number_clicks)->toBe(0)
         ->and($audience->activity_by_hour[0]->hour)->toBe('9')
-        ->and($audience->benchmark_categories)->toBe(['EDUCATION_AND_TRAINING']);
+        ->and($audience->benchmark_categories)->toBe([BenchmarkCategory::EducationAndTraining]);
 
     $thumbnail = YouTubeThumbnailResponse::fromArray([
         'video_id' => 'video-1',
@@ -887,12 +905,14 @@ test('documented common upload fields and platforms round trip through arrays', 
 
 test('request DTO array factories cover defensive branches', function (): void {
     expect(AnalyticsQueryData::fromArray([
-        'platforms' => [123],
+        'platforms' => 'youtube',
         'page_urn' => 'urn:li:page:123',
     ])->toArray())->toBe([
-        'platforms' => ['123'],
+        'platforms' => ['youtube'],
         'page_urn' => 'urn:li:page:123',
-    ])->and(AnalyticsQueryData::fromArray(['platforms' => ''])->toArray())->toBe([]);
+    ])->and(AnalyticsQueryData::fromArray(['platforms' => ''])->toArray())->toBe([])
+        ->and(fn (): AnalyticsQueryData => AnalyticsQueryData::fromArray(['platforms' => [123]]))
+        ->toThrow(InvalidArgumentException::class, 'Unsupported platforms: int.');
 
     expect((new PlatformOptions)->toArray())->toBe([]);
 
@@ -952,13 +972,13 @@ test('request DTO array factories cover defensive branches', function (): void {
         document: 'https://example.com/document.pdf',
         user: '',
         title: 'Document',
-        platform: ['linkedin'],
+        platform: [Platform::LinkedIn],
     ))->toThrow(InvalidArgumentException::class, 'user is required.')
         ->and(fn (): UploadDocumentData => new UploadDocumentData(
             document: 'https://example.com/document.pdf',
             user: 'profile',
             title: '',
-            platform: ['linkedin'],
+            platform: [Platform::LinkedIn],
         ))->toThrow(InvalidArgumentException::class, 'title is required.');
 
 });
@@ -972,11 +992,6 @@ test('request DTOs cover date, label, and history error branches', function (): 
         scheduled_date: $scheduled,
         timezone: 'Africa/Lagos',
     ))->timezone)->toBe('Africa/Lagos')
-        ->and(fn (): CommonUploadData => new CommonUploadData(
-            user: 'profile',
-            platform: [Platform::X],
-            scheduled_date: (new DateTimeImmutable('+366 days', new DateTimeZone('UTC')))->format(DateTimeInterface::ATOM),
-        ))->toThrow(InvalidArgumentException::class, 'scheduled_date cannot be more than 365 days in the future.')
         ->and(CommonUploadData::fromArray([
             'user' => 'profile',
             'platform' => ['x'],
@@ -985,19 +1000,12 @@ test('request DTOs cover date, label, and history error branches', function (): 
 
     expect(fn (): GenerateJwtData => new GenerateJwtData(
         username: 'profile',
-        ui_labels: array_fill_keys(
-            array_map(static fn (int $index): string => "label_{$index}", range(1, 101)),
-            'Label',
-        ),
-    ))->toThrow(InvalidArgumentException::class, 'ui_labels cannot contain more than 100 entries.')
-        ->and(fn (): GenerateJwtData => new GenerateJwtData(
-            username: 'profile',
-            ui_labels: [123 => 'Label'],
-        ))->toThrow(InvalidArgumentException::class, 'ui_labels keys may only contain letters, numbers, dots, and underscores.')
+        ui_labels: [123 => 'Label'],
+    ))->toThrow(InvalidArgumentException::class, 'ui_labels must map string keys to string values.')
         ->and(fn (): GenerateJwtData => new GenerateJwtData(
             username: 'profile',
             ui_labels: ['title' => 123],
-        ))->toThrow(InvalidArgumentException::class, 'ui_labels values must be strings of 300 characters or fewer.')
+        ))->toThrow(InvalidArgumentException::class, 'ui_labels must map string keys to string values.')
         ->and(fn (): GenerateJwtData => GenerateJwtData::fromArray([
             'username' => 'profile',
             'ui_labels' => 'invalid',
@@ -1005,24 +1013,15 @@ test('request DTOs cover date, label, and history error branches', function (): 
         ->and(fn (): GenerateJwtData => GenerateJwtData::fromArray([
             'username' => 'profile',
             'ui_labels' => ['title' => 123],
-        ]))->toThrow(InvalidArgumentException::class, 'ui_labels values must be strings')
+        ]))->toThrow(InvalidArgumentException::class, 'ui_labels must map string keys to string values.')
         ->and(fn (): GenerateJwtData => GenerateJwtData::fromArray([
             'username' => 'profile',
             'readonly_calendar' => 'typo',
         ]))->toThrow(InvalidArgumentException::class, 'readonly_calendar');
 
-    expect(fn (): HistoryQueryData => new HistoryQueryData(
-        start: 'invalid',
-        end: 'invalid',
-    ))->toThrow(InvalidArgumentException::class, 'start and end must be valid dates.')
-        ->and(fn (): HistoryQueryData => new HistoryQueryData(
-            start: '2026-01-01T25:00:00Z',
-            end: '2026-01-02T00:00:00Z',
-        ))->toThrow(InvalidArgumentException::class, 'start and end must be valid dates.')
-        ->and(fn (): HistoryQueryData => new HistoryQueryData(
-            start: '2026-02-01',
-            end: '2026-01-01',
-        ))->toThrow(InvalidArgumentException::class, 'start must be before or equal to end.');
+    // Upload-Post judges the dates themselves, so the SDK sends them unchanged.
+    expect(array_intersect_key((new HistoryQueryData(start: '2026-02-01', end: '2026-01-01'))->toQuery(), ['start' => 0, 'end' => 0]))
+        ->toBe(['start' => '2026-02-01', 'end' => '2026-01-01']);
 });
 
 test('generate jwt data maps platform enums and removes blank values', function (): void {
@@ -1031,12 +1030,12 @@ test('generate jwt data maps platform enums and removes blank values', function 
         redirect_url: 'https://example.com/callback',
         logo_image: '',
         redirect_button_text: 'Return',
-        platforms: [Platform::TikTok, 'x'],
+        platforms: [Platform::TikTok, Platform::X],
         show_calendar: true,
         readonly_calendar: false,
         connect_title: 'Connect accounts',
         connect_description: 'Choose platforms',
-        language: 'en',
+        language: JwtLanguage::English,
     ))->toArray();
 
     expect($data)->toBe([
@@ -1055,14 +1054,10 @@ test('generate jwt data maps platform enums and removes blank values', function 
 test('generate jwt data validates required profile and language values', function (): void {
     expect(fn (): GenerateJwtData => new GenerateJwtData(username: ' '))
         ->toThrow(InvalidArgumentException::class, 'username is required.')
-        ->and(fn (): GenerateJwtData => new GenerateJwtData(username: 'profile', language: 'nl'))
-        ->toThrow(InvalidArgumentException::class, 'language must be one of: en, es, de, fr, pt, pl, tr.')
-        ->and(fn (): GenerateJwtData => new GenerateJwtData(username: 'profile', redirect_url: 'ftp://example.com/callback'))
-        ->toThrow(InvalidArgumentException::class, 'redirect_url must be an absolute HTTP(S) URL.')
-        ->and(fn (): GenerateJwtData => new GenerateJwtData(username: 'profile', redirect_url: 'not-a-url'))
-        ->toThrow(InvalidArgumentException::class, 'redirect_url must be an absolute HTTP(S) URL.')
-        ->and(fn (): GenerateJwtData => new GenerateJwtData(username: 'profile', redirect_url: str_repeat('a', 2001)))
-        ->toThrow(InvalidArgumentException::class, 'redirect_url must be 2000 characters or fewer.');
+        ->and(fn (): GenerateJwtData => GenerateJwtData::fromArray(['username' => 'profile', 'language' => 'nl']))
+        ->toThrow(InvalidArgumentException::class, 'Invalid language.')
+        ->and(fn (): GenerateJwtData => GenerateJwtData::fromArray(['username' => 'profile', 'platforms' => ['pinterest']]))
+        ->toThrow(InvalidArgumentException::class, 'Unsupported platforms: pinterest.');
 });
 
 test('generate jwt data serializes language enums', function (): void {
@@ -1297,15 +1292,15 @@ test('response DTOs expose typed fields and raw payloads', function (): void {
         ->and($status->results[0]->fallback_to_inbox)->toBeTrue()
         ->and($postAnalytics->success)->toBeTrue()
         ->and($postAnalytics->post?->request_id)->toBe('request-123')
-        ->and($postAnalytics->post?->source)->toBe('api_uploaded')
+        ->and($postAnalytics->post?->source)->toBe(PostSource::ApiUploaded)
         ->and($postAnalytics->platforms->youtube->post_url)->toBe('https://youtube.com/watch?v=video-123')
-        ->and($postAnalytics->platforms->youtube->post_metrics['views'])->toBe(42)
+        ->and($postAnalytics->platforms->youtube->post_metrics?->views)->toBe(42)
         ->and($postAnalytics->platforms->youtube->available_metrics)->toBe(['views'])
         ->and($postAnalytics->platforms->youtube->metric_labels)->toBe(['views' => 'Video Views'])
         ->and($postAnalytics->platforms->youtube->primary_impressions_field)->toBe('views')
-        ->and($platformMetrics->platforms->youtube->primary_impressions_field)->toBe('impressions')
-        ->and($platformMetrics->platforms->youtube->available_metrics)->toBe(['followers', 'views'])
-        ->and($platformMetrics->platforms->youtube->metric_labels)->toBe(['views' => 'Video Views'])
+        ->and($platformMetrics->youtube->primary_impressions_field)->toBe('impressions')
+        ->and($platformMetrics->youtube->available_metrics)->toBe(['followers', 'views'])
+        ->and($platformMetrics->youtube->metric_labels)->toBe(['views' => 'Video Views'])
         ->and($status->last_update)->toBe('2026-01-01T00:00:00Z')
         ->and($upload->request_id)->toBe('123')
         ->and($upload->job_id)->toBe('456')
@@ -1335,7 +1330,7 @@ test('response DTOs expose typed fields and raw payloads', function (): void {
         ->and($upload->results->linkedin->first_comment_posted)->toBeTrue()
         ->and($upload->results->linkedin->warnings)->toBe(['notice'])
         ->and($impressions->total_impressions)->toBe(42)
-        ->and($impressions->metrics)->toBe(['impressions' => 42])
+        ->and($impressions->metrics?->impressions)->toBe(42)
         ->and($impressions->platforms_filter)->toBe(['instagram'])
         ->and($user->username)->toBe('profile')
         ->and($user->success)->toBeTrue()
@@ -1414,13 +1409,22 @@ test('response DTOs expose typed fields and raw payloads', function (): void {
 });
 
 test('response collections expose endpoint-specific DTO fields and preserve unknown fields', function (): void {
-    $comments = CommentsResponse::fromArray(['partial' => true, 'comments' => [[
+    $comments = CommentsResponse::fromArray(['partial' => true, 'source' => 'mentions', 'comments' => [[
         'id' => 'comment-1',
         'text' => 'Great post!',
         'timestamp' => '2026-01-01T12:00:00+00:00',
         'user' => ['id' => 'user-1', 'username' => 'commenter'],
         'provider_metadata' => ['future_field' => true],
-    ]], 'pagination' => ['next_cursor' => 'cursor-1', 'has_next' => true]]);
+    ], [
+        'id' => 'reply-1',
+        'username' => 'threads_user',
+        'parent_id' => 'comment-1',
+        'hidden' => false,
+        'is_owner' => true,
+        'like_count' => '0',
+        'comment_urn' => 'urn:li:comment:(urn:li:activity:1,2)',
+        'from' => ['id' => 'page-1'],
+    ]], 'pagination' => ['next_cursor' => 'cursor-1', 'has_next' => true], 'warning' => 'Reconnect Threads to read every reply.', 'from_snapshot' => true, 'as_of' => '2026-11-30T18:42:10Z', 'notice' => 'Stored X data', 'live_limit_reason' => 'unpaid']);
     $media = MediaResponse::fromArray(['media' => [[
         'id' => 'media-1',
         'caption' => 'A caption',
@@ -1429,7 +1433,19 @@ test('response collections expose endpoint-specific DTO fields and preserve unkn
         'permalink' => 'https://example.com/post',
         'timestamp' => '2026-01-01T12:00:00+00:00',
         'thumbnail_url' => 'https://example.com/thumb.jpg',
-    ]], 'pagination' => ['next_cursor' => 'cursor-2', 'has_more' => true, 'limit' => 50]]);
+    ], [
+        'id' => 'carousel-1',
+        'media_type' => 'CAROUSEL_ALBUM',
+        'media_url' => null,
+        'children' => [
+            ['id' => 'child-1', 'media_type' => 'VIDEO', 'media_url' => 'https://example.com/item.mp4', 'thumbnail_url' => 'https://example.com/item.jpg', 'timestamp' => '2025-06-13T09:00:00+0000'],
+            'invalid',
+        ],
+    ], [
+        'id' => 'unknown-type',
+        'media_type' => 'REEL',
+        'threads' => ['media_type' => 'TEXT_POST', 'is_quote_post' => false, 'topic_tag' => 'php', 'quoted_post' => ['id' => '9'], 'poll_attachment' => ['total_votes' => 3]],
+    ]], 'pagination' => ['next_cursor' => 'cursor-2', 'has_more' => true, 'limit' => 50], 'from_snapshot' => false, 'live_limit_reason' => 'other']);
     $history = HistoryResponse::fromArray(['history' => [[
         'profile_username' => 'profile',
         'platform' => 'instagram',
@@ -1452,14 +1468,39 @@ test('response collections expose endpoint-specific DTO fields and preserve unkn
         'social_accounts' => 'invalid',
     ]]]);
 
-    expect($comments->comments[0]->username)->toBe('commenter')
-        ->and($comments->comments[0]->user_id)->toBe('user-1')
+    expect($comments->comments[0]->user?->username)->toBe('commenter')
+        ->and($comments->comments[0]->user?->id)->toBe('user-1')
+        ->and($comments->comments[0]->username)->toBeNull()
         ->and($comments->comments[0]->raw['provider_metadata'])->toBe(['future_field' => true])
         ->and($comments->pagination?->has_next)->toBeTrue()
+        ->and($comments->pagination?->next_cursor)->toBe('cursor-1')
         ->and($comments->partial)->toBeTrue()
-        ->and($media->media[0]->media_type)->toBe('IMAGE')
+        ->and($comments->source)->toBe('mentions')
+        ->and($comments->warning)->toBe('Reconnect Threads to read every reply.')
+        ->and([$comments->from_snapshot, $comments->as_of, $comments->notice])->toBe([true, '2026-11-30T18:42:10Z', 'Stored X data'])
+        ->and($comments->live_limit_reason)->toBe(LiveLimitReason::Unpaid)
+        ->and($comments->comments[1]->user)->toBeNull()
+        ->and($comments->comments[1]->username)->toBe('threads_user')
+        ->and([$comments->comments[1]->parent_id, $comments->comments[1]->hidden, $comments->comments[1]->is_owner, $comments->comments[1]->like_count])->toBe(['comment-1', false, true, 0])
+        ->and($comments->comments[1]->comment_urn)->toBe('urn:li:comment:(urn:li:activity:1,2)')
+        ->and($comments->comments[1]->from)->toBe(['id' => 'page-1'])
+        ->and($comments->comments[1]->parent)->toBe([])
+        ->and($media->media[0]->media_type)->toBe(MediaType::Image)
         ->and($media->media[0]->permalink)->toBe('https://example.com/post')
         ->and($media->pagination?->limit)->toBe(50)
+        ->and($media->pagination?->has_more)->toBeTrue()
+        ->and($media->pagination?->next_cursor)->toBe('cursor-2')
+        ->and($media->from_snapshot)->toBeFalse()
+        ->and($media->live_limit_reason)->toBeNull()
+        ->and($media->media[0]->children)->toBe([])
+        ->and($media->media[1]->media_type)->toBe(MediaType::CarouselAlbum)
+        ->and($media->media[1]->media_url)->toBeNull()
+        ->and($media->media[1]->children)->toHaveCount(1)
+        ->and($media->media[1]->children[0]->media_type)->toBe(MediaType::Video)
+        ->and($media->media[1]->threads)->toBeNull()
+        ->and([$media->media[2]->threads?->media_type, $media->media[2]->threads?->is_quote_post, $media->media[2]->threads?->topic_tag, $media->media[2]->threads?->quoted_post, $media->media[2]->threads?->poll_attachment])->toBe([ThreadsMediaType::TextPost, false, 'php', ['id' => '9'], ['total_votes' => 3]])
+        ->and([$media->media[1]->children[0]->id, $media->media[1]->children[0]->media_url, $media->media[1]->children[0]->thumbnail_url, $media->media[1]->children[0]->timestamp])->toBe(['child-1', 'https://example.com/item.mp4', 'https://example.com/item.jpg', '2025-06-13T09:00:00+0000'])
+        ->and($media->media[2]->media_type)->toBeNull()
         ->and($history->history[0]->platform_post_id)->toBe('post-1')
         ->and($history->history[0]->request_id)->toBe('req-1')
         ->and($history->history[0]->dashboard)->toBeTrue()
@@ -1603,26 +1644,23 @@ test('common upload data validates required fields and dates', function (): void
         ->toThrow(InvalidArgumentException::class, 'user is required.')
         ->and(fn (): CommonUploadData => new CommonUploadData(user: 'profile', platform: []))
         ->toThrow(InvalidArgumentException::class, 'At least one platform is required.')
-        ->and(fn (): CommonUploadData => new CommonUploadData(user: 'profile', platform: ['']))
-        ->toThrow(InvalidArgumentException::class, 'Platform values cannot be blank.');
+        ->and(fn (): CommonUploadData => new CommonUploadData(user: 'profile', platform: ['x']))
+        ->toThrow(InvalidArgumentException::class, 'platform must contain Platform values.')
+        ->and(fn (): CommonUploadData => new CommonUploadData(user: 'profile', platform: ['a' => Platform::X]))
+        ->toThrow(InvalidArgumentException::class, 'platform must be a list.');
 
     expect(fn (): CommonUploadData => new CommonUploadData(
         user: 'profile',
         platform: [Platform::X],
-        scheduled_date: '2020-01-01T00:00:00Z',
-    ))->toThrow(InvalidArgumentException::class, 'scheduled_date must be in the future.')
-        ->and(fn (): CommonUploadData => new CommonUploadData(
-            user: 'profile',
-            platform: [Platform::X],
-            scheduled_date: 'invalid-date',
-        ))->toThrow(InvalidArgumentException::class, 'scheduled_date must be a valid ISO 8601 date.')
+        scheduled_date: 'invalid-date',
+    ))->toThrow(InvalidArgumentException::class, 'scheduled_date must be a valid ISO 8601 date.')
         ->and(fn (): UploadDocumentData => new UploadDocumentData(
             document: __FILE__,
             user: 'profile',
             title: 'Document',
-            platform: ['linkedin'],
-            scheduled_date: '2020-01-01T00:00:00Z',
-        ))->toThrow(InvalidArgumentException::class, 'scheduled_date must be in the future.');
+            platform: [Platform::LinkedIn],
+            scheduled_date: 'invalid-date',
+        ))->toThrow(InvalidArgumentException::class, 'scheduled_date must be a valid ISO 8601 date.');
 
     $scheduledDate = new DateTimeImmutable('+30 days', new DateTimeZone('UTC'));
     $scheduledPayload = new MultipartPayload;
@@ -1655,7 +1693,7 @@ test('upload DTOs reject invalid media inputs during construction', function ():
             document: new stdClass,
             user: 'profile',
             title: 'Document',
-            platform: ['linkedin'],
+            platform: [Platform::LinkedIn],
         ))->toThrow(InvalidArgumentException::class, 'Invalid media for document.');
 });
 
@@ -1664,17 +1702,20 @@ test('document uploads include LinkedIn options in multipart payloads', function
         document: 'https://example.com/document.pdf',
         user: 'profile',
         title: 'Document',
-        platform: ['linkedin'],
+        platform: [Platform::LinkedIn],
         options: new PlatformOptions(linkedin: new LinkedInOptions(visibility: LinkedInVisibility::Public)),
     ))->toMultipart();
 
     expect(array_column($payload->all(), 'contents', 'name')['visibility'])->toBe('PUBLIC');
 });
 
-test('platform strings are normalized before serialization', function (): void {
-    $data = new CommonUploadData(user: 'profile', platform: [' instagram ', Platform::TikTok]);
-
-    expect($data->toArray()['platform'])->toBe(['instagram', 'tiktok']);
+test('array factories convert exact platform names and reject others', function (): void {
+    expect(CommonUploadData::fromArray(['user' => 'profile', 'platform' => ['instagram', Platform::TikTok]])->platform)
+        ->toBe([Platform::Instagram, Platform::TikTok])
+        ->and(fn (): CommonUploadData => CommonUploadData::fromArray(['user' => 'profile', 'platform' => [' instagram ']]))
+        ->toThrow(InvalidArgumentException::class, 'Unsupported platform:  instagram .')
+        ->and(fn (): CommonUploadData => CommonUploadData::fromArray(['user' => 'profile', 'platform' => [5]]))
+        ->toThrow(InvalidArgumentException::class, 'Unsupported platform: int.');
 });
 
 test('upload data validates documented platform requirements', function (): void {
@@ -1794,7 +1835,7 @@ test('upload data validates documented conditional constraints', function (): vo
             document: 'https://example.com/document.pdf',
             user: 'profile',
             title: 'Document',
-            platform: ['linkedin'],
+            platform: [Platform::LinkedIn],
             options: PlatformOptions::fromArray(['linkedin' => ['visibility' => 'INVALID']]),
         ))->toThrow(
             InvalidArgumentException::class,
@@ -1824,20 +1865,8 @@ test('upload data validates documented conditional constraints', function (): vo
         ))->toThrow(InvalidArgumentException::class, 'x_article_body, x_article_content_state, x_article_draft, and x_article_cover_media require x_article_title.')
         ->and(fn (): UploadTextData => new UploadTextData(
             common: new CommonUploadData(user: 'profile', platform: [Platform::X], title: 'Post'),
-            options: new PlatformOptions(x: new XOptions(x_article_title: str_repeat('a', 101))),
-        ))->toThrow(InvalidArgumentException::class, 'x_article_title must be 100 characters or fewer.')
-        ->and(fn (): UploadTextData => new UploadTextData(
-            common: new CommonUploadData(user: 'profile', platform: [Platform::X], title: 'Post'),
-            options: new PlatformOptions(x: new XOptions(poll_options: ['yes'])),
-        ))->toThrow(InvalidArgumentException::class, 'poll_options must contain between 2 and 4 options.')
-        ->and(fn (): UploadTextData => new UploadTextData(
-            common: new CommonUploadData(user: 'profile', platform: [Platform::X], title: 'Post'),
-            options: new PlatformOptions(x: new XOptions(poll_options: [str_repeat('a', 26), 'no'])),
-        ))->toThrow(InvalidArgumentException::class, 'Each X poll option must be 25 characters or fewer.')
-        ->and(fn (): UploadTextData => new UploadTextData(
-            common: new CommonUploadData(user: 'profile', platform: [Platform::X], title: 'Post'),
-            options: new PlatformOptions(x: new XOptions(poll_duration: 4)),
-        ))->toThrow(InvalidArgumentException::class, 'poll_duration must be between 5 and 10080 minutes.')
+            options: new PlatformOptions(x: new XOptions(poll_duration: 'soon')),
+        ))->toThrow(InvalidArgumentException::class, 'poll_duration must be an integer.')
         ->and(fn (): UploadTextData => new UploadTextData(
             common: new CommonUploadData(user: 'profile', platform: [Platform::X], title: 'Post'),
             options: new PlatformOptions(x: new XOptions(poll_reply_settings: XReplySettings::Following)),
@@ -1846,11 +1875,6 @@ test('upload data validates documented conditional constraints', function (): vo
             common: new CommonUploadData(user: 'profile', platform: [Platform::X], title: 'Post'),
             options: new PlatformOptions(x: new XOptions(exclude_reply_user_ids: ['user-1'])),
         ))->toThrow(InvalidArgumentException::class, 'exclude_reply_user_ids requires reply_to_id.')
-        ->and(fn (): UploadVideoData => new UploadVideoData(
-            video: 'https://example.com/video.mp4',
-            common: new CommonUploadData(user: 'profile', platform: [Platform::X], title: 'Post'),
-            options: new PlatformOptions(x: new XOptions(tagged_user_ids: array_fill(0, 11, 'user'))),
-        ))->toThrow(InvalidArgumentException::class, 'tagged_user_ids cannot contain more than 10 users.')
         ->and(fn (): UploadTextData => new UploadTextData(
             common: new CommonUploadData(user: 'profile', platform: [Platform::LinkedIn], title: 'Post'),
             options: new PlatformOptions(linkedin: new LinkedInOptions(linkedin_poll_options: ['Yes'])),
@@ -1859,15 +1883,6 @@ test('upload data validates documented conditional constraints', function (): vo
             common: new CommonUploadData(user: 'profile', platform: [Platform::LinkedIn], title: 'Post'),
             options: new PlatformOptions(linkedin: new LinkedInOptions(linkedin_poll_question: 'Question?')),
         ))->toThrow(InvalidArgumentException::class, 'linkedin_poll_options is required when linkedin_poll_question is set.')
-        ->and(fn (): UploadTextData => new UploadTextData(
-            common: new CommonUploadData(user: 'profile', platform: [Platform::LinkedIn], title: 'Post'),
-            options: new PlatformOptions(
-                linkedin: new LinkedInOptions(
-                    linkedin_poll_question: 'Question?',
-                    linkedin_poll_options: ['Yes'],
-                ),
-            ),
-        ))->toThrow(InvalidArgumentException::class, 'linkedin_poll_options must contain between 2 and 4 options.')
         ->and(fn (): UploadTextData => new UploadTextData(
             common: new CommonUploadData(user: 'profile', platform: [Platform::LinkedIn], title: 'Post'),
             options: new PlatformOptions(
@@ -1884,20 +1899,8 @@ test('upload data validates documented conditional constraints', function (): vo
         ))->toThrow(InvalidArgumentException::class, 'facebook_call_to_action requires facebook_link_url or link_url.')
         ->and(fn (): UploadTextData => new UploadTextData(
             common: new CommonUploadData(user: 'profile', platform: [Platform::Threads], title: 'Post'),
-            options: new PlatformOptions(threads: new ThreadsOptions(threads_topic_tag: 'bad.tag')),
-        ))->toThrow(InvalidArgumentException::class, 'threads_topic_tag must be 50 characters or fewer and cannot contain periods or ampersands.')
-        ->and(fn (): UploadTextData => new UploadTextData(
-            common: new CommonUploadData(user: 'profile', platform: [Platform::Threads], title: 'Post'),
             options: new PlatformOptions(threads: new ThreadsOptions(threads_reply_control: 'moderators_only')),
         ))->toThrow(InvalidArgumentException::class, 'Invalid threads_reply_control value.')
-        ->and(fn (): UploadTextData => new UploadTextData(
-            common: new CommonUploadData(user: 'profile', platform: [Platform::Threads], title: 'Post'),
-            options: new PlatformOptions(threads: new ThreadsOptions(threads_poll_options: ['Yes'])),
-        ))->toThrow(InvalidArgumentException::class, 'threads_poll_options must contain between 2 and 4 options.')
-        ->and(fn (): UploadTextData => new UploadTextData(
-            common: new CommonUploadData(user: 'profile', platform: [Platform::Threads], title: 'Post'),
-            options: new PlatformOptions(threads: new ThreadsOptions(threads_link_attachment: 'ftp://example.com')),
-        ))->toThrow(InvalidArgumentException::class, 'threads_link_attachment must be an HTTP(S) URL.')
         ->and(fn (): UploadVideoData => new UploadVideoData(
             video: 'https://example.com/video.mp4',
             common: new CommonUploadData(user: 'profile', platform: [Platform::TikTok], title: 'Post'),
@@ -1909,34 +1912,10 @@ test('platform option validators cover Threads and LinkedIn poll edge cases', fu
     expect(LinkedInOptions::fromArray(['linkedin_poll_duration' => 3])->linkedin_poll_duration)->toBe(3)
         ->and(LinkedInOptions::fromArray(['linkedin_poll_duration' => ' '])->linkedin_poll_duration)->toBeNull();
 
-    $threads = new CommonUploadData(user: 'profile', platform: [Platform::Threads], title: 'Post');
-
     expect((new UploadTextData(
-        common: $threads,
+        common: new CommonUploadData(user: 'profile', platform: [Platform::Threads], title: 'Post'),
         options: new PlatformOptions(threads: new ThreadsOptions(threads_poll_options: ['Yes', 'No'])),
-    ))->toArray()['options']['threads']['threads_poll_options'])->toBe(['Yes', 'No'])
-        ->and(fn (): UploadTextData => new UploadTextData(
-            common: $threads,
-            options: new PlatformOptions(threads: new ThreadsOptions(threads_poll_options: [' ', 'No'])),
-        ))->toThrow(InvalidArgumentException::class, 'Each Threads poll option must be between 1 and 25 characters.')
-        ->and(fn (): UploadTextData => new UploadTextData(
-            common: new CommonUploadData(user: 'profile', platform: [Platform::LinkedIn], title: 'Post'),
-            options: new PlatformOptions(
-                linkedin: new LinkedInOptions(
-                    linkedin_poll_question: str_repeat('q', 141),
-                    linkedin_poll_options: ['Yes', 'No'],
-                ),
-            ),
-        ))->toThrow(InvalidArgumentException::class, 'linkedin_poll_question must be 140 characters or fewer.')
-        ->and(fn (): UploadTextData => new UploadTextData(
-            common: new CommonUploadData(user: 'profile', platform: [Platform::LinkedIn], title: 'Post'),
-            options: new PlatformOptions(
-                linkedin: new LinkedInOptions(
-                    linkedin_poll_question: 'Question?',
-                    linkedin_poll_options: [str_repeat('o', 31), 'No'],
-                ),
-            ),
-        ))->toThrow(InvalidArgumentException::class, 'Each LinkedIn poll option must be 30 characters or fewer.');
+    ))->toArray()['options']['threads']['threads_poll_options'])->toBe(['Yes', 'No']);
 });
 
 test('LinkedIn poll durations preserve named and numeric API values', function (): void {

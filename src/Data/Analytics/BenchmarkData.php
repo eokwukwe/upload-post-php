@@ -5,12 +5,13 @@ declare(strict_types=1);
 namespace Softgeng\UploadPost\Data\Analytics;
 
 use Softgeng\UploadPost\Data\ResponseData;
+use Softgeng\UploadPost\Enums\BenchmarkCategory;
 
 final readonly class BenchmarkData extends ResponseData
 {
     public function __construct(
         array $raw,
-        public ?string $category = null,
+        public ?BenchmarkCategory $category = null,
         public ?float $average_comments = null,
         public ?float $average_engagement_rate = null,
         public ?float $average_follower_count = null,
@@ -28,7 +29,7 @@ final readonly class BenchmarkData extends ResponseData
     {
         return new self(
             $raw,
-            self::stringOrNull($raw['category'] ?? null),
+            BenchmarkCategory::tryFrom(self::stringOrNull($raw['category'] ?? null) ?? ''),
             self::floatOrNull($raw['average_comments'] ?? null),
             self::floatOrNull($raw['average_engagement_rate'] ?? null),
             self::floatOrNull($raw['average_follower_count'] ?? null),

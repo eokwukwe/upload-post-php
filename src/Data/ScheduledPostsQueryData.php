@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace Softgeng\UploadPost\Data;
 
-use InvalidArgumentException;
 use Softgeng\UploadPost\Data\Concerns\InteractsWithData;
 
 final readonly class ScheduledPostsQueryData
@@ -17,15 +16,7 @@ final readonly class ScheduledPostsQueryData
         public ?string $to = null,
         public ?int $limit = null,
         public int $offset = 0,
-    ) {
-        if ($this->limit !== null && $this->limit < 1) {
-            throw new InvalidArgumentException('limit must be at least 1.');
-        }
-
-        if ($this->offset < 0) {
-            throw new InvalidArgumentException('offset cannot be negative.');
-        }
-    }
+    ) {}
 
     /** @param array<string, mixed> $data */
     public static function fromArray(array $data): self

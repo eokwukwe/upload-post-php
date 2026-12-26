@@ -6,7 +6,7 @@ use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\Factory as HttpFactory;
 use Softgeng\UploadPost\Data\CommonUploadData;
 use Softgeng\UploadPost\Data\CreateCommentData;
-use Softgeng\UploadPost\Data\Responses\ActionResponse;
+use Softgeng\UploadPost\Data\Responses\CreateCommentResponse;
 use Softgeng\UploadPost\Data\Responses\UploadResponse;
 use Softgeng\UploadPost\Data\UploadDocumentData;
 use Softgeng\UploadPost\Data\UploadPhotosData;
@@ -87,7 +87,7 @@ it('sends idempotency keys with the documented upload types', function (): void 
         document: 'https://example.com/document.pdf',
         user: 'profile',
         title: 'Document',
-        platform: ['linkedin'],
+        platform: [Platform::LinkedIn],
     ));
 
     foreach ($http->recorded() as [$request]) {
@@ -153,10 +153,10 @@ it('does not retry JSON mutations but retries read requests', function (): void 
 
     $client = new UploadPostClient(new UploadPostConfig(apiKey: 'test'), $http);
 
-    expect(fn (): ActionResponse => $client->createComment(new CreateCommentData(
+    expect(fn (): CreateCommentResponse => $client->createComment(new CreateCommentData(
         user: 'profile',
         message: 'Hello',
-        platform: 'facebook',
+        platform: Platform::Facebook,
         post_id: 'post_123',
     )))->toThrow(UploadPostException::class)
         ->and($client->getStatus('req_123')->status)->toBe(UploadStatus::Completed)

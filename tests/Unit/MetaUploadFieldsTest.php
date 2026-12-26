@@ -12,6 +12,7 @@ use Softgeng\UploadPost\Enums\FacebookBackdatedTimeGranularity;
 use Softgeng\UploadPost\Enums\FacebookLongReel;
 use Softgeng\UploadPost\Enums\FacebookMediaType;
 use Softgeng\UploadPost\Enums\InstagramMediaType;
+use Softgeng\UploadPost\Enums\Platform;
 use Softgeng\UploadPost\Enums\UploadType;
 use Softgeng\UploadPost\Support\MultipartPayload;
 
@@ -93,14 +94,12 @@ it('recognizes a single video by its file object name before the file exists', f
 it('rejects invalid Facebook video options', function (array $data, string $field): void {
     expect(fn () => FacebookOptions::fromArray($data)->validateForVideo())->toThrow(InvalidArgumentException::class, $field);
 })->with([
-    [['facebook_sponsor_id' => 'brand'], 'facebook_sponsor_id must be numeric'],
     [['facebook_backdated_time_granularity' => 'day'], 'facebook_backdated_time_granularity requires'],
     [['facebook_sponsor_id' => []], 'Invalid facebook_sponsor_id'],
     [['facebook_thumbnail' => false], 'Invalid facebook_thumbnail'],
     [['facebook_sponsor_id' => '12'], 'facebook_sponsor_id requires Facebook VIDEO'],
     [['facebook_media_type' => 'REELS', 'facebook_secret' => true], 'facebook_secret requires Facebook VIDEO'],
     [['facebook_media_type' => 'VIDEO', 'facebook_long_reel' => 'trim'], 'facebook_long_reel requires'],
-    [['facebook_thumbnail' => new SplFileInfo(__FILE__)], 'facebook_thumbnail must be a JPG or PNG'],
 ]);
 
 it('rejects sponsorship on Facebook photo Stories', function (): void {
@@ -122,7 +121,7 @@ it('sends facebook_secret only on Facebook VIDEO uploads', function (): void {
 it('limits Instagram photo Stories to one photo', function (): void {
     $story = new UploadPhotosData(
         photos: ['https://example.com/one.jpg'],
-        common: new CommonUploadData(user: 'profile', platform: ['instagram']),
+        common: new CommonUploadData(user: 'profile', platform: [Platform::Instagram]),
         options: new PlatformOptions(instagram: new InstagramOptions(media_type: InstagramMediaType::Stories)),
     );
 
@@ -137,23 +136,28 @@ it('limits Instagram photo Stories to one photo', function (): void {
 it('rejects invalid Instagram photo options', function (array $data, string $field): void {
     expect(fn () => InstagramOptions::fromArray($data)->validateForPhotos())->toThrow(InvalidArgumentException::class, $field);
 })->with([
-    [['instagram_poll' => ['yes', ' ']], 'instagram_poll options'],
+    [['instagram_poll' => ['yes', 1]], 'instagram_poll options must be strings'],
     [['instagram_poll_extended' => true], 'instagram_poll_extended'],
-    [['instagram_sponsor_ids' => [12], 'instagram_paid_partnership' => false], 'instagram_sponsor_ids requires'],
-    [['instagram_sponsor_ids' => ['brand']], 'instagram_sponsor_ids must be numeric'],
+    [['instagram_sponsor_ids' => [12], 'instagram_paid_partnership' => false], 'instagram_sponsor_ids conflicts with instagram_paid_partnership=false'],
+    [['instagram_sponsor_ids' => ['a' => '12']], 'instagram_sponsor_ids must be a list'],
+    [['instagram_sponsor_ids' => [[]]], 'instagram_sponsor_ids must contain strings or integers'],
+    [['instagram_audio_id' => 1.5], 'Invalid instagram_audio_id'],
     [['media_type' => 'STORIES', 'instagram_comment_prompt' => true], 'unavailable on Stories'],
     [['media_type' => 'STORIES', 'instagram_audio_id' => 12], 'only available for Reels'],
     [['instagram_audio_volume' => '1.5'], 'instagram_audio_volume must be an integer'],
     [['instagram_poll' => true], 'Invalid instagram_poll'],
+    [['instagram_poll' => [], 'instagram_poll_extended' => true], 'instagram_poll must be a list or an object'],
+    [['instagram_poll' => ['option_c' => 'a', 'option_d' => 'b']], 'instagram_poll must be a list or an object'],
     [['instagram_description' => []], 'instagram_description must be a string'],
     [['instagram_audio_id' => 12], 'instagram_audio_id requires UploadVideoData'],
 ]);
 
 it('rejects invalid caption, disclosure, audio and date combinations', function (): void {
     expect(fn (): InstagramOptions => new InstagramOptions(instagram_poll: ['a', 'b'], instagram_comment_prompt: true))->toThrow(InvalidArgumentException::class, 'instagram_comment_prompt')
-        ->and(fn (): InstagramOptions => InstagramOptions::fromArray(['instagram_poll' => '["one"]']))->toThrow(InvalidArgumentException::class, 'instagram_poll')
-        ->and(fn (): InstagramOptions => new InstagramOptions(instagram_sponsor_ids: '12,12'))->toThrow(InvalidArgumentException::class, 'instagram_sponsor_ids')
-        ->and(fn (): InstagramOptions => new InstagramOptions(instagram_audio_id: '12', instagram_video_volume: 0))->toThrow(InvalidArgumentException::class, 'instagram_video_volume')
-        ->and(fn (): FacebookOptions => new FacebookOptions(facebook_backdated_time: '2020-02-31'))->toThrow(InvalidArgumentException::class, 'facebook_backdated_time')
+        ->and(fn (): InstagramOptions => InstagramOptions::fromArray(['instagram_poll' => '{"bad":"x"}']))->toThrow(InvalidArgumentException::class, 'instagram_poll must be a list')
+        ->and(fn (): InstagramOptions => new InstagramOptions(instagram_sponsor_ids: '{"a":1}'))->not->toThrow(InvalidArgumentException::class)
+        ->and(fn (): InstagramOptions => new InstagramOptions(instagram_sponsor_ids: '[{}]'))->toThrow(InvalidArgumentException::class, 'instagram_sponsor_ids must contain')
+        ->and(fn (): InstagramOptions => new InstagramOptions(instagram_video_volume: 50))->toThrow(InvalidArgumentException::class, 'instagram_video_volume requires instagram_audio_id.')
+        ->and(fn (): FacebookOptions => new FacebookOptions(facebook_backdated_time: 'yesterday'))->toThrow(InvalidArgumentException::class, 'facebook_backdated_time must be a Unix timestamp or ISO 8601 date.')
         ->and(fn () => (new FacebookOptions(facebook_thumbnail: 'https://example.com/a.jpg'))->validateForVideo())->toThrow(InvalidArgumentException::class, 'facebook_thumbnail');
 });

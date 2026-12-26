@@ -4,11 +4,12 @@ declare(strict_types=1);
 
 use Illuminate\Http\Client\Factory as HttpFactory;
 use Softgeng\UploadPost\Data\AnalyticsQueryData;
-use Softgeng\UploadPost\Data\Responses\ActionResponse;
 use Softgeng\UploadPost\Data\Responses\AnalyticsResponse;
+use Softgeng\UploadPost\Data\Responses\CancelScheduledPostResponse;
 use Softgeng\UploadPost\Data\Responses\HistoryResponse;
 use Softgeng\UploadPost\Data\Responses\MediaResponse;
 use Softgeng\UploadPost\Data\Responses\PostAnalyticsResponse;
+use Softgeng\UploadPost\Data\Responses\ScheduledPostResponse;
 use Softgeng\UploadPost\Data\Responses\StatusResponse;
 use Softgeng\UploadPost\Data\Responses\TikTokLocationsResponse;
 use Softgeng\UploadPost\Data\Responses\TikTokMusicResponse;
@@ -40,8 +41,8 @@ it('preserves top-level platform analytics as typed response data', function ():
     ));
 
     expect($response)->toBeInstanceOf(AnalyticsResponse::class)
-        ->and($response->data->instagram?->followers)->toBe(47)
-        ->and($response->data->youtube?->views)->toBe(3400)
+        ->and($response->instagram?->followers)->toBe(47)
+        ->and($response->youtube?->views)->toBe(3400)
         ->and($response->toArray())->toBe(['instagram' => ['followers' => 47, 'reach' => 1250], 'youtube' => ['followers' => 120, 'views' => 3400]]);
 });
 
@@ -52,10 +53,6 @@ it('requires at least one platform before requesting analytics', function (): vo
     expect(fn (): AnalyticsResponse => $client->getAnalytics('profile'))
         ->toThrow(InvalidArgumentException::class, 'At least one analytics platform is required.')
         ->and(fn (): AnalyticsResponse => $client->getAnalytics('profile', new AnalyticsQueryData))
-        ->toThrow(InvalidArgumentException::class, 'At least one analytics platform is required.')
-        ->and(fn (): AnalyticsResponse => $client->getAnalytics('profile', new AnalyticsQueryData(platforms: [''])))
-        ->toThrow(InvalidArgumentException::class, 'At least one analytics platform is required.')
-        ->and(fn (): AnalyticsResponse => $client->getAnalytics('profile', new AnalyticsQueryData(platforms: ['   '])))
         ->toThrow(InvalidArgumentException::class, 'At least one analytics platform is required.');
 
     $http->assertNothingSent();
@@ -100,14 +97,8 @@ it('validates TikTok music and location query inputs', function (): void {
 
     expect(fn (): TikTokMusicResponse => $client->getTikTokTrendingMusic(' '))
         ->toThrow(InvalidArgumentException::class, 'profile is required.')
-        ->and(fn (): TikTokMusicResponse => $client->searchTikTokMusic('profile', str_repeat('x', 81)))
-        ->toThrow(InvalidArgumentException::class, 'q must be 80 characters or fewer.')
-        ->and(fn (): TikTokMusicResponse => $client->searchTikTokMusic('profile', limit: 101))
-        ->toThrow(InvalidArgumentException::class, 'limit must be between 1 and 100.')
         ->and(fn (): TikTokLocationsResponse => $client->getTikTokLocations('profile', ' '))
-        ->toThrow(InvalidArgumentException::class, 'q is required.')
-        ->and(fn (): TikTokLocationsResponse => $client->getTikTokLocations('profile', str_repeat('x', 101)))
-        ->toThrow(InvalidArgumentException::class, 'q must be 100 characters or fewer.');
+        ->toThrow(InvalidArgumentException::class, 'q is required.');
 
     $http->assertNothingSent();
 });
@@ -139,31 +130,24 @@ it('rejects blank identifiers before requesting read and schedule endpoints', fu
             'request_id',
         ],
         'platform_post_id for post analytics' => [
-            fn (): PostAnalyticsResponse => $client->getPostAnalyticsByPlatformId('', 'instagram', 'profile'),
+            fn (): PostAnalyticsResponse => $client->getPostAnalyticsByPlatformId('', Platform::Instagram, 'profile'),
             'platform_post_id',
         ],
-        'platform for post analytics' => [
-            fn (): PostAnalyticsResponse => $client->getPostAnalyticsByPlatformId('post', ' ', 'profile'),
-            'platform',
-        ],
         'user for post analytics' => [
-            fn (): PostAnalyticsResponse => $client->getPostAnalyticsByPlatformId('post', 'instagram', ''),
+            fn (): PostAnalyticsResponse => $client->getPostAnalyticsByPlatformId('post', Platform::Instagram, ''),
             'user',
         ],
-        'platform for media' => [
-            fn (): MediaResponse => $client->getMedia('', 'profile'),
-            'platform',
-        ],
+
         'user for media' => [
-            fn (): MediaResponse => $client->getMedia('instagram', ' '),
+            fn (): MediaResponse => $client->getMedia(Platform::Instagram, ' '),
             'user',
         ],
         'job_id for cancellation' => [
-            fn (): ActionResponse => $client->cancelScheduled(''),
+            fn (): CancelScheduledPostResponse => $client->cancelScheduled(''),
             'job_id',
         ],
         'job_id for editing' => [
-            fn (): ActionResponse => $client->editScheduled(' ', title: 'Updated'),
+            fn (): ScheduledPostResponse => $client->editScheduled(' ', title: 'Updated'),
             'job_id',
         ],
         'jwt' => [

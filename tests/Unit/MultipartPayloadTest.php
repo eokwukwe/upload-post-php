@@ -125,7 +125,7 @@ test('upload document sends selected linkedin multipart fields', function (): vo
         document: 'https://example.com/deck.pdf',
         user: 'profile',
         title: 'Document',
-        platform: ['linkedin'],
+        platform: [Platform::LinkedIn],
         options: new PlatformOptions(
             linkedin: new LinkedInOptions(visibility: LinkedInVisibility::Public, linkedin_first_comment: 'LinkedIn first comment'),
         ),
@@ -152,7 +152,7 @@ test('linkedin thumbnails are limited to video uploads', function (): void {
         document: __FILE__,
         user: 'profile',
         title: 'Document',
-        platform: ['linkedin'],
+        platform: [Platform::LinkedIn],
     ))->toMultipart()->all();
 
     expect(array_column($photoParts, 'name'))->not->toContain('thumbnail', 'thumbnail_url')
@@ -659,7 +659,7 @@ test('blank schedules are omitted for immediate publishing', function (): void {
 });
 
 test('destinations are required but platform overrides are optional', function (): void {
-    $common = new CommonUploadData(user: 'profile', platform: ['youtube', 'x'], title: 'Video');
+    $common = new CommonUploadData(user: 'profile', platform: [Platform::YouTube, Platform::X], title: 'Video');
     $video = new UploadVideoData(video: __FILE__, common: $common);
     expect(collect($video->toMultipart()->all())->where('name', 'platform[]')->pluck('contents')->all())->toBe(['youtube', 'x'])
         ->and(fn (): UploadVideoData => new UploadVideoData(video: __FILE__, common: $common, options: new PlatformOptions(tiktok: new TikTokOptions(disable_comment: false))))
@@ -681,7 +681,7 @@ test('invalid option groups never silently drop settings', function (array $opti
 test('X accepts thumbnail files and Facebook requires VIDEO for thumbnail URLs', function (): void {
     $video = UploadVideoData::fromArray(['video' => __FILE__, 'user' => 'profile', 'platform' => ['x'], 'thumbnail' => __FILE__]);
     expect(array_column($video->toMultipart()->all(), 'filename', 'name')['thumbnail'])->toBe(basename(__FILE__));
-    $common = new CommonUploadData(user: 'profile', platform: ['facebook'], thumbnail_url: 'https://example.com/thumb.jpg');
+    $common = new CommonUploadData(user: 'profile', platform: [Platform::Facebook], thumbnail_url: 'https://example.com/thumb.jpg');
     $request = fn (FacebookMediaType $type): UploadVideoData => new UploadVideoData(video: __FILE__, common: $common, options: new PlatformOptions(facebook: new FacebookOptions(facebook_media_type: $type)));
     expect(fn (): UploadVideoData => $request(FacebookMediaType::Reels))->toThrow(InvalidArgumentException::class, 'thumbnail_url')
         ->and(array_column($request(FacebookMediaType::Video)->toMultipart()->all(), 'contents', 'name')['thumbnail_url'])->toBe($common->thumbnail_url);
@@ -807,7 +807,7 @@ test('linkedin document uploads support scheduling', function (): void {
         document: __FILE__,
         user: 'profile',
         title: 'Deck',
-        platform: ['linkedin'],
+        platform: [Platform::LinkedIn],
         scheduled_date: $scheduledDate,
         timezone: 'Africa/Lagos',
     ))->toMultipart()->all();

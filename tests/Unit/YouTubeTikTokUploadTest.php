@@ -70,14 +70,14 @@ test('YouTube rejects malformed translations and subtitle sources', function ():
         ->and(fn (): YouTubeOptions => new YouTubeOptions(youtube_subtitles: ['invalid']))->toThrow(InvalidArgumentException::class, 'youtube_subtitles')
         ->and(fn (): YouTubeOptions => YouTubeOptions::fromArray(['youtube_subtitles' => 'invalid']))->toThrow(InvalidArgumentException::class, 'youtube_subtitles')
         ->and(fn (): YouTubeSubtitleData => YouTubeSubtitleData::fromArray(['language' => 'en', 'name' => []]))->toThrow(InvalidArgumentException::class, 'name')
-        ->and(fn (): YouTubeSubtitleData => YouTubeSubtitleData::fromArray(['language' => 'en', 'file' => []]))->toThrow(InvalidArgumentException::class, 'file');
+        ->and(fn (): YouTubeSubtitleData => YouTubeSubtitleData::fromArray(['language' => 'en', 'file' => []]))->toThrow(InvalidArgumentException::class, 'file')
+        ->and(fn (): YouTubeSubtitleData => new YouTubeSubtitleData('en', url: ' '))->toThrow(InvalidArgumentException::class, 'url is required for YouTube subtitles.')
+        ->and(fn (): YouTubeOptions => new YouTubeOptions(defaultLanguage: 'en', youtube_localizations: ['Español' => ['title' => str_repeat('é', 101), 'description' => str_repeat('é', 3000)]]))->not->toThrow(InvalidArgumentException::class);
 });
 
 test('invalid YouTube and TikTok upload combinations are rejected', function (): void {
-    expect(fn (): YouTubeOptions => new YouTubeOptions(youtube_brand_partner: '@brand'))->toThrow(InvalidArgumentException::class, 'youtube_brand_partner')
-        ->and(fn (): YouTubeOptions => YouTubeOptions::fromArray(['youtube_localizations' => '{"es":{"title":"Hola"}}']))->toThrow(InvalidArgumentException::class, 'defaultLanguage')
+    expect(fn (): YouTubeOptions => YouTubeOptions::fromArray(['youtube_localizations' => '{"es":{"title":"Hola"}}']))->toThrow(InvalidArgumentException::class, 'defaultLanguage')
         ->and(fn (): YouTubeSubtitleData => new YouTubeSubtitleData('en', __FILE__, url: 'https://example.org/en.srt'))->toThrow(InvalidArgumentException::class, 'exactly one')
-        ->and(fn (): YouTubeSubtitleData => YouTubeSubtitleData::fromArray(['language' => 'en', 'url' => 'ftp://example.org/en.srt']))->toThrow(InvalidArgumentException::class, 'url')
         ->and(fn (): TikTokOptions => TikTokOptions::fromArray(['disclose_commercial' => 'true']))->toThrow(InvalidArgumentException::class, 'disclose_commercial')
         ->and(fn () => (new TikTokOptions(tiktok_tto_invite_link: 'https://example.org'))->validateForVideo())->toThrow(InvalidArgumentException::class, 'tiktok_tto_invite_link');
 });

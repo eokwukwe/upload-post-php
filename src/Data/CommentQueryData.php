@@ -11,7 +11,7 @@ final readonly class CommentQueryData extends CommentRequestData
 {
     public function __construct(
         public string $user,
-        public Platform|string $platform = Platform::Instagram,
+        public Platform $platform = Platform::Instagram,
         public ?string $post_id = null,
         public ?string $post_url = null,
         public ?int $limit = null,
@@ -19,7 +19,7 @@ final readonly class CommentQueryData extends CommentRequestData
         public ?string $comment_id = null,
     ) {
         self::requireCommentValue($this->user, 'user');
-        $platform = self::commentPlatform($this->platform, self::LIST_PLATFORMS, 'listing');
+        $platform = $this->platform->value;
         self::requireExactlyOneCommentTarget([$this->post_id, $this->post_url]);
 
         if ($platform === Platform::TikTok->value && self::hasCommentValue($this->comment_id) && ! self::hasCommentValue($this->post_id)) {
@@ -36,7 +36,7 @@ final readonly class CommentQueryData extends CommentRequestData
 
         return new self(
             user: self::requestString($data['user'] ?? null, 'user') ?? '',
-            platform: self::commentPlatformFrom($data['platform'] ?? Platform::Instagram),
+            platform: self::commentPlatformFrom($data['platform'] ?? null),
             post_id: self::requestString($data['post_id'] ?? null, 'post_id'),
             post_url: self::requestString($data['post_url'] ?? null, 'post_url'),
             limit: self::requestInt($data['limit'] ?? null, 'limit'),
@@ -51,7 +51,7 @@ final readonly class CommentQueryData extends CommentRequestData
     public function toQuery(): array
     {
         return array_filter([
-            'platform' => self::commentPlatform($this->platform, self::LIST_PLATFORMS, 'listing'),
+            'platform' => $this->platform->value,
             'user' => $this->user,
             'post_id' => $this->post_id,
             'post_url' => $this->post_url,

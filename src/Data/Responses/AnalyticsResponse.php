@@ -4,33 +4,38 @@ declare(strict_types=1);
 
 namespace Softgeng\UploadPost\Data\Responses;
 
-use Softgeng\UploadPost\Data\Analytics\ProfileAnalyticsPlatforms;
-use Softgeng\UploadPost\Support\Arr;
+use IteratorAggregate;
+use Softgeng\UploadPost\Data\Analytics\ProfileAnalyticsData;
+use Softgeng\UploadPost\Data\Concerns\HasPlatformEntries;
 
-final readonly class AnalyticsResponse extends ApiResponse
+/**
+ * The body is keyed by the requested platforms.
+ *
+ * @implements IteratorAggregate<string, ProfileAnalyticsData>
+ */
+final readonly class AnalyticsResponse extends ApiResponse implements IteratorAggregate
 {
-    /**
-     * @param  array<string, mixed>  $raw
-     */
+    use HasPlatformEntries;
+
+    private const string ENTRY = ProfileAnalyticsData::class;
+
+    /** @param array<array-key, mixed> $raw */
     public function __construct(
         array $raw,
-        public ?bool $success = null,
-        public ProfileAnalyticsPlatforms $data = new ProfileAnalyticsPlatforms,
+        public ?ProfileAnalyticsData $tiktok = null,
+        public ?ProfileAnalyticsData $instagram = null,
+        public ?ProfileAnalyticsData $youtube = null,
+        public ?ProfileAnalyticsData $linkedin = null,
+        public ?ProfileAnalyticsData $facebook = null,
+        public ?ProfileAnalyticsData $threads = null,
+        public ?ProfileAnalyticsData $x = null,
     ) {
         parent::__construct($raw);
     }
 
-    /**
-     * @param  array<string, mixed>  $raw
-     */
+    /** @param array<array-key, mixed> $raw */
     public static function fromArray(array $raw): self
     {
-        $data = Arr::get($raw, 'data');
-
-        return new self(
-            $raw,
-            self::boolOrNull(Arr::get($raw, 'success')),
-            ProfileAnalyticsPlatforms::fromArray(is_array($data) ? $data : $raw),
-        );
+        return new self($raw, ...self::platformEntries($raw));
     }
 }

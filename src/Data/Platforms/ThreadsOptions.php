@@ -45,12 +45,12 @@ final readonly class ThreadsOptions
         public ?string $threads_gif_id = null,
         public ?bool $threads_ghost_post = null,
     ) {
-        if (! array_is_list($threads_text_spoilers) || count($threads_text_spoilers) > 10) {
-            throw new InvalidArgumentException('threads_text_spoilers must list at most 10 ranges.');
+        if (! array_is_list($threads_text_spoilers)) {
+            throw new InvalidArgumentException('threads_text_spoilers must be a list.');
         }
         $ranges = [];
         foreach ($threads_text_spoilers as $range) {
-            if (! is_array($range) || count($range) !== 2 || ! is_int($range['offset'] ?? null) || $range['offset'] < 0 || ! is_int($range['length'] ?? null) || $range['length'] < 1) {
+            if (! is_array($range) || count($range) !== 2 || ! is_int($range['offset'] ?? null) || ! is_int($range['length'] ?? null)) {
                 throw new InvalidArgumentException('Invalid threads_text_spoilers range.');
             }
             $ranges[] = ['offset' => $range['offset'], 'length' => $range['length']];
@@ -113,20 +113,6 @@ final readonly class ThreadsOptions
 
     public function validate(): void
     {
-        if ($this->threads_location_id !== null && ! ctype_digit($this->threads_location_id)) {
-            throw new InvalidArgumentException('threads_location_id must be numeric.');
-        }
-        if ($this->threads_allowlisted_country_codes !== null && ! preg_match('/^[A-Z]{2}(,[A-Z]{2})*$/D', $this->threads_allowlisted_country_codes)) {
-            throw new InvalidArgumentException('threads_allowlisted_country_codes must be comma-separated ISO alpha-2 codes.');
-        }
-        if ($this->hasText($this->threads_topic_tag)) {
-            $topicTag = trim((string) $this->threads_topic_tag);
-
-            if (mb_strlen($topicTag) > 50 || str_contains($topicTag, '.') || str_contains($topicTag, '&')) {
-                throw new InvalidArgumentException('threads_topic_tag must be 50 characters or fewer and cannot contain periods or ampersands.');
-            }
-        }
-
         if ($this->hasText($this->threads_reply_control)
             && ! in_array(trim((string) $this->threads_reply_control), [
                 'everyone',
@@ -142,9 +128,6 @@ final readonly class ThreadsOptions
 
     public function validateForText(): void
     {
-        if ($this->threads_gif_id !== null && ! preg_match('/^[a-zA-Z0-9_-]{1,64}$/D', $this->threads_gif_id)) {
-            throw new InvalidArgumentException('Invalid threads_gif_id.');
-        }
         if ($this->threads_ghost_post && ($this->threads_gif_id !== null
             || $this->threads_link_attachment !== null || $this->threads_poll_options !== [] || $this->threads_quote_post_id !== null
             || $this->threads_reply_to_id !== null || $this->threads_topic_tag !== null || $this->threads_reply_control !== null
@@ -152,26 +135,6 @@ final readonly class ThreadsOptions
             || $this->threads_share_to_instagram_dark_mode || $this->threads_enable_reply_approvals
             || $this->threads_allowlisted_country_codes !== null || $this->threads_long_text_as_post)) {
             throw new InvalidArgumentException('threads_ghost_post supports only text spoilers.');
-        }
-        if ($this->threads_poll_options !== []) {
-            $count = count($this->threads_poll_options);
-
-            if ($count < 2 || $count > 4) {
-                throw new InvalidArgumentException('threads_poll_options must contain between 2 and 4 options.');
-            }
-
-            foreach ($this->threads_poll_options as $option) {
-                $length = mb_strlen(trim($option));
-
-                if ($length < 1 || $length > 25) {
-                    throw new InvalidArgumentException('Each Threads poll option must be between 1 and 25 characters.');
-                }
-            }
-        }
-
-        if ($this->hasText($this->threads_link_attachment)
-            && preg_match('/^https?:\/\//i', trim((string) $this->threads_link_attachment)) !== 1) {
-            throw new InvalidArgumentException('threads_link_attachment must be an HTTP(S) URL.');
         }
     }
 

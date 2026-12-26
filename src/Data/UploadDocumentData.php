@@ -15,7 +15,7 @@ final readonly class UploadDocumentData
 {
     use InteractsWithData;
 
-    /** @param list<Platform|string> $platform */
+    /** @param list<Platform> $platform */
     public function __construct(
         public string|object $document,
         public string $user,
@@ -37,8 +37,9 @@ final readonly class UploadDocumentData
             throw new InvalidArgumentException('title is required.');
         }
 
-        self::validateScheduledDate($this->scheduled_date, $this->timezone, false);
-        if (self::platformsToValues($platform) !== ['linkedin']) {
+        self::validateScheduledDate($this->scheduled_date);
+        self::requirePlatforms($platform, 'platform');
+        if ($platform !== [Platform::LinkedIn]) {
             throw new InvalidArgumentException('Document platforms must include LinkedIn only.');
         }
         $options->validateDestinations($platform);
@@ -55,7 +56,7 @@ final readonly class UploadDocumentData
             document: self::mediaInputFrom($data['document'] ?? null),
             user: self::requestString($data['user'] ?? null, 'user') ?? '',
             title: self::requestString($data['title'] ?? null, 'title') ?? '',
-            platform: self::platformListFrom($data['platform'] ?? []),
+            platform: self::platformListFrom($data['platform'] ?? [], 'platform'),
             description: self::requestString($data['description'] ?? null, 'description'),
             options: self::optionsFrom($data),
             first_comment: self::requestString($data['first_comment'] ?? null, 'first_comment'),

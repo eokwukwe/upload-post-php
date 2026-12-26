@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Softgeng\UploadPost\Data;
 
+use Softgeng\UploadPost\Enums\PostSource;
 use Softgeng\UploadPost\Support\Arr;
 
 final readonly class PostAnalyticsPostData extends ResponseData
@@ -15,7 +16,7 @@ final readonly class PostAnalyticsPostData extends ResponseData
         public ?string $platform_post_id = null,
         public ?string $platform = null,
         public ?string $profile_username = null,
-        public ?string $source = null,
+        public ?PostSource $source = null,
         public ?string $post_title = null,
         public ?string $post_caption = null,
         public ?string $media_type = null,
@@ -33,7 +34,7 @@ final readonly class PostAnalyticsPostData extends ResponseData
             self::stringOrNull(Arr::get($raw, 'platform_post_id')),
             self::stringOrNull(Arr::get($raw, 'platform')),
             self::stringOrNull(Arr::get($raw, 'profile_username')),
-            self::stringOrNull(Arr::get($raw, 'source')),
+            PostSource::tryFrom(self::stringOrNull(Arr::get($raw, 'source')) ?? ''),
             self::stringOrNull(Arr::get($raw, 'post_title')),
             self::stringOrNull(Arr::get($raw, 'post_caption')),
             self::stringOrNull(Arr::get($raw, 'media_type')),

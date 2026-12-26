@@ -94,7 +94,7 @@ $common = new CommonUploadData(
 );
 ```
 
-Every upload requires `platform`. The SDK sends one `platform[]` entry per destination. Documents take `platform: ['linkedin']` directly. Other uploads take it in `CommonUploadData`. You can omit `options` to use API defaults. Only selected destinations may have options.
+Every upload requires `platform`. The SDK sends one `platform[]` entry per destination. Documents take `platform: [Platform::LinkedIn]` directly. Other uploads take it in `CommonUploadData`. You can omit `options` to use API defaults. Only selected destinations may have options.
 
 Keep shared defaults in `CommonUploadData`, including video `thumbnail` and `thumbnail_url`. YouTube, LinkedIn and X support both. Facebook supports the URL for `VIDEO` only. Group overrides by platform, for example `['options' => ['youtube' => ['privacyStatus' => 'private']]]`. `toArray()` preserves the groups. Only multipart serialization flattens them.
 
@@ -117,7 +117,7 @@ You can also use the static convenience constructor:
 $client = UploadPostClient::make($_ENV['UPLOAD_POST_API_KEY']);
 ```
 
-Request DTOs can also be created from arrays, which is useful when building them from validated request data:
+Request DTOs can also be created from arrays, which is useful when building them from validated request data. Constructors and client methods take enum cases such as `Platform::TikTok`; `fromArray()` also accepts the exact API values, such as `'tiktok'`, and rejects anything else:
 
 ```php
 $response = $client->uploadVideo(UploadVideoData::fromArray([
@@ -251,9 +251,10 @@ LinkedIn documents:
 use Softgeng\UploadPost\Data\PlatformOptions;
 use Softgeng\UploadPost\Data\Platforms\LinkedInOptions;
 use Softgeng\UploadPost\Data\UploadDocumentData;
+use Softgeng\UploadPost\Enums\Platform;
 
 $response = $client->uploadDocument(new UploadDocumentData(
-    platform: ['linkedin'],
+    platform: [Platform::LinkedIn],
     document: __DIR__ . '/deck.pdf',
     user: 'my-profile',
     title: 'Quarterly update',
@@ -322,7 +323,7 @@ The client also supports:
 
 - `getStatus()` and `getJobStatus()`
 - `getHistory()` (use `HistoryQueryData` for platform, status, profile, request/job, external-id, and date filters)
-- `getAnalytics()`, `getTotalImpressions()`, `getPostAnalytics()` (optionally filtered by platform), and `getPlatformMetrics()`
+- `getAnalytics()`, `getTotalImpressions()`, `getPostAnalytics()` (optionally filtered by platform), `getCachedPostAnalytics()` (stored per-post metrics in bulk, paged with `cursor`), and `getPlatformMetrics()`
 - `getTikTokTrendingMusic()`, `searchTikTokMusic()`, and `getTikTokLocations()` for TikTok music and place pickers
 - `getTikTokPublishingSettings()`, `getInstagramPublishingLimit()`, `getThreadsPublishingLimit()`, and `getAudience()` for current-platform publishing and audience limits
 - `listScheduled()` (use `ScheduledPostsQueryData` for profile, date-range, limit, and offset filters), `editScheduled()`, and `cancelScheduled()`
@@ -341,6 +342,7 @@ Comments use the same platform-aware API for Instagram, Facebook, YouTube, Linke
 use Softgeng\UploadPost\Data\CommentActionData;
 use Softgeng\UploadPost\Data\CommentQueryData;
 use Softgeng\UploadPost\Data\CreateCommentData;
+use Softgeng\UploadPost\Enums\CommentAction;
 use Softgeng\UploadPost\Enums\Platform;
 
 $comments = $client->getPostComments(new CommentQueryData(
@@ -363,11 +365,11 @@ $moderated = $client->actOnComment(new CommentActionData(
     platform: Platform::TikTok,
     comment_id: '7401234567890999888',
     post_id: '7401234567890123456',
-    action: 'hide',
+    action: CommentAction::Hide,
 ));
 ```
 
-`CreateCommentData` requires `comment_id` for Instagram, `post_id` for TikTok, and exactly one target for the other supported platforms. `DeleteCommentData` requires `post_id` for LinkedIn. `CommentActionData` accepts only the moderation verbs supported by the selected platform, including Facebook edits, YouTube hold/ban, Instagram comment enablement, and Threads approval. Comment mutations return `ActionResponse`; its typed `id`, `platform`, `action`, `comment_id`, and TikTok `result` fields complement the existing `raw` response payload.
+`CreateCommentData` requires `post_id` for TikTok and exactly one target for the other supported platforms; on Instagram, `comment_id` replies and `post_id` or `post_url` comments on your own post. `target_linkedin_page_id` picks the LinkedIn identity, and TikTok `image_url` (or a local `image` file, sent as multipart) posts an image comment, which makes `message` optional. `DeleteCommentData` requires `post_id` for LinkedIn. `CommentActionData` accepts only the moderation verbs supported by the selected platform, including Facebook edits, YouTube hold/ban, Instagram comment enablement, Threads approval, and X likes. `createComment()` returns `CreateCommentResponse` (`id`, `platform`, TikTok `result->comment_id`, X `warnings`), `deleteComment()` returns `DeleteCommentResponse` (`deleted_id` on Threads), and `actOnComment()` returns `CommentActionResponse`, whose echoed `action` is a `CommentAction`.
 
 ## Webhook Notifications
 
@@ -432,31 +434,31 @@ foreach ($history->history as $post) {
 }
 ```
 
-The endpoint response wrappers live in `Softgeng\UploadPost\Data\Responses`; their reusable item/value DTOs live in `Softgeng\UploadPost\Data`. These include `PlatformUploadResult`, `CommentData`, `MediaData`, `HistoryItemData`, `ScheduledPostData`, `UserProfileData`, `ResourceData`, and `QueueSlotData`. `PlatformUploadResult` exposes publish outcome fields including `url` (upload results), `post_url` (status results), `skipped`, `skip_reason`, `failure_stage`, `thumbnail_set`, `thumbnail_error`, `thumbnail_pending`, `restriction_reason`, `restricted_until`, `retry_after_seconds`, `fallback_to_inbox` with its `note`, media-processing metadata, first-comment status, YouTube `subtitles` and `playlists` outcomes, and Facebook `collaborators`; upload responses expose typed usage limits. History responses expose `in_progress`, history items preserve mixed-type `dashboard` values and expose `external_id`/`fallback_to_inbox`, and scheduled responses expose pagination metadata plus item preview, source, platform-content, and timezone fields. Comment and media pagination is a `PaginationData` object. This keeps documented fields discoverable while preserving `raw` for fields that vary by platform or evolve over time.
+The endpoint response wrappers live in `Softgeng\UploadPost\Data\Responses`; their reusable item/value DTOs live in `Softgeng\UploadPost\Data`. These include `PlatformUploadResult`, `CommentData`, `MediaData`, `HistoryItemData`, `ScheduledPostData`, `UserProfileData`, `ResourceData`, and `QueueSlotData`. `PlatformUploadResult` exposes publish outcome fields including `url` (upload results), `post_url` (status results), `skipped`, `skip_reason`, `failure_stage`, `thumbnail_set`, `thumbnail_error`, `thumbnail_pending`, `restriction_reason`, `restricted_until`, `retry_after_seconds`, `fallback_to_inbox` with its `note`, media-processing metadata, first-comment status, YouTube `subtitles` and `playlists` outcomes, and Facebook `collaborators`; upload responses expose typed usage limits. History responses expose `in_progress`, history items preserve mixed-type `dashboard` values and expose `external_id`/`fallback_to_inbox`, and scheduled responses expose pagination metadata plus item preview, source, platform-content, and timezone fields. Comment pagination is `CommentsPaginationData` (`next_cursor`, `has_next`) and media pagination is `MediaPaginationData` (`limit`, `next_cursor`, `has_more`). Instagram carousels list their items in `MediaData::$children`. This keeps documented fields discoverable while preserving `raw` for fields that vary by platform or evolve over time.
 
 An original failure stays failed even after a successful retry. Check `$result->retried_in?->success` before resubmitting. `$status->retries` lists the attempts and their platform results. For TikTok, read `platform_post_id` and `post_id_resolved_late` on status and history items separately from the initial upload's `post_id`.
 
 `$profile->display_name` labels the profile. Use `$profile->social_accounts->instagram?->reauth_required` to check whether the account needs reconnection. Use `username` for the account identifier and `handle` for its public name.
 
-Read platforms as nullable properties: `$analytics->data->instagram?->followers`, `$postAnalytics->platforms->youtube?->post_url`, or `$metrics->platforms->facebook?->available_metrics`. All four containers support `foreach` over returned SDK platforms, skipping missing entries and disconnected placeholders. The original response, including unknown platforms, remains available through `toArray()`.
+Read platforms as nullable properties: `$analytics->instagram?->followers`, `$postAnalytics->platforms->youtube?->post_url`, or `$metrics->facebook?->available_metrics`. All four containers support `foreach` over returned SDK platforms, skipping missing entries and disconnected placeholders. The original response, including unknown platforms, remains available through `toArray()`.
 
 `getAnalytics()` returns a `ProfileAnalyticsData` object per platform. Check for an explicit failure: a successful platform can omit `success`. Missing counts are `null`; a reported zero stays zero.
 
 ```php
-foreach ($analytics->data as $platform => $metrics) {
+foreach ($analytics as $platform => $metrics) {
     if ($metrics->success === false) {
         $errors[$platform] = $metrics->error ?? $metrics->message;
         continue;
     }
 
     $followers[$platform] = $metrics->followers;
-    foreach ($metrics->reach_timeseries ?? [] as $point) {
+    foreach ($metrics->reach_timeseries as $point) {
         $series[$platform][$point->date] = $point->value;
     }
 }
 ```
 
-Demographic keys remain dynamic, for example `$metrics->follower_demographics?->country['NG'] ?? null`. `getAudience()` exposes `$audience->range?->start_date`, `$audience->audience?->countries`, hourly activity, daily follower records and `$audience->benchmark?->average_engagement_rate`. Use `toArray()` for the original response.
+Demographics map each segment to a count, for example `$metrics->follower_demographics?->country['NG'] ?? null`. Post analytics type `post_metrics` as `PostMetricsData`, including the TikTok `retention`, `impression_sources` and `audience_types` lists, and both profile snapshots as `ProfileMetricsData`. `getAudience()` exposes `$audience->range?->start_date`, `$audience->audience?->countries[0]->percentage`, hourly activity, daily follower records, `$audience->profile_actions?->bio_link_clicks` and `$audience->benchmark?->average_engagement_rate`; pass a `BenchmarkCategory` to request the benchmark. When the daily X allowance is used up, X post analytics, comments and media carry `from_snapshot`, `as_of`, `notice` and `live_limit_reason` (`LiveLimitReason`). Use `toArray()` for the original response.
 
 Current response types:
 
@@ -465,17 +467,18 @@ Current response types:
 | `uploadVideo()`, `uploadPhotos()`, `uploadText()`, `uploadDocument()` | `UploadResponse` | `success`, `message`, `request_id`, `total_platforms`, `job_id`, `scheduled_date`, `queue_slot`, `results` (keyed by platform), `usage`, and the approval fields `pending_approval`, `approval_id`, `approval_status` (`UploadStatus`), `queued` |
 | `getStatus()`, `getJobStatus()` | `StatusResponse` | `request_id`, `job_id`, `external_id`, `status` (`UploadStatus`), `completed`, `total`, `results` (a list), `last_update`, `message`, `approval_id`, `retries` |
 | `getHistory()` | `HistoryResponse` | `history`, `in_progress`, `total`, `page`, `limit` |
-| `getAnalytics()` | `AnalyticsResponse` | `success`, `data` |
+| `getAnalytics()` | `AnalyticsResponse` | One `ProfileAnalyticsData` property per platform (`tiktok`, `instagram`, `youtube`, `linkedin`, `facebook`, `threads`, `x`) |
 | `getPostAnalytics()`, `getPostAnalyticsByPlatformId()` | `PostAnalyticsResponse` | `success`, `post`, `platforms` |
-| `getPlatformMetrics()` | `PlatformMetricsResponse` | `platforms` (each exposes `primary_impressions_field`, `available_metrics`, `metric_labels`) |
-| `getTotalImpressions()` | `TotalImpressionsResponse` | `success`, `profile_username`, `start_date`, `end_date`, `total_impressions`, `metrics`, `per_platform`, `per_day`, `platforms_filter` |
+| `getCachedPostAnalytics()` | `CachedPostAnalyticsResponse` | `success`, `profile_username`, `platform`, `since`, `until`, `source`, `posts` (each with `captured_at` and `metrics` as `PostMetricsData`), `limit`, `next_cursor`, `has_more`, `cached_posts_in_range`, `published_posts_in_range` |
+| `getPlatformMetrics()` | `PlatformMetricsResponse` | One property per platform, each with `primary_impressions_field`, `available_metrics`, `metric_labels` |
+| `getTotalImpressions()` | `TotalImpressionsResponse` | `success`, `profile_username`, `start_date`, `end_date`, `total_impressions`, `metrics` (`ProfileMetricsData`), `per_platform`, `per_day`, `platforms_filter` |
 | `getTikTokTrendingMusic()`, `searchTikTokMusic()` | `TikTokMusicResponse` | `success`, typed tracks, and search catalog metadata |
 | `getTikTokLocations()` | `TikTokLocationsResponse` | `success`, `query`, and typed location results |
 | `getTikTokPublishingSettings()` | `TikTokPublishingSettingsResponse` | Account privacy options, duration limit, and comment/duet/stitch restrictions |
 | `getInstagramPublishingLimit()` | `InstagramPublishingLimitResponse` | Quota usage, remaining posts, reset window, and cache metadata |
 | `getThreadsPublishingLimit()` | `ThreadsPublishingLimitResponse` | Post and reply quota windows |
 | `getAudience()` | `AudienceResponse` | Audience demographics, activity, follower history, profile actions, and benchmarks |
-| `getMedia()` | `MediaResponse` | `success`, `media` |
+| `getMedia()` | `MediaResponse` | `success`, `media`, `pagination`, X `from_snapshot`, `as_of`, `notice`, `live_limit_reason` |
 | `listScheduled()` | `ScheduledPostsResponse` | `scheduled_posts`, `total`, `limit`, `offset` |
 | `editScheduled()` | `ScheduledPostResponse` | `success`, `job_id`, `scheduled_date`, `title`, `caption` |
 | `cancelScheduled()` | `CancelScheduledPostResponse` | `success`, `message`, `credits_refunded` |
@@ -483,13 +486,16 @@ Current response types:
 | `getQueuePreview()` | `QueuePreviewResponse` | `success`, `timezone`, `max_posts_per_slot`, `slots`, `next_available`; each slot exposes `scheduled_posts` and the legacy `scheduled_post` when present |
 | `markQueueSlotFull()`, `unmarkQueueSlotFull()` | `QueueSlotFullResponse` | `success`, `message`, `full_slots` |
 | `getNextAvailableSlot()` | `QueueNextSlotResponse` | `success`, `next_slot`, `message` |
-| `deleteUser()`, `createComment()`, `deleteComment()`, `actOnComment()`, `selectFacebookPage()`, `clearFacebookPage()`, `selectLinkedInPage()`, `clearLinkedInPage()` | `ActionResponse` | `success`, `message`, `recipient_id`, `message_id`, `id`, `platform`, `action`, `comment_id`, `facebook_page_id`, `facebook_page_name`, `linkedin_page_id`, `linkedin_page_name`, `result` |
+| `createComment()` | `CreateCommentResponse` | `success`, `id`, `message`, `platform`, `result`, `warnings` |
+| `deleteComment()` | `DeleteCommentResponse` | `success`, `message`, `platform`, `deleted_id` |
+| `actOnComment()` | `CommentActionResponse` | `success`, `platform`, `action` (`CommentAction`), `comment_id` |
+| `deleteUser()`, `selectFacebookPage()`, `clearFacebookPage()`, `selectLinkedInPage()`, `clearLinkedInPage()` | `ActionResponse` | `success`, `message`, `recipient_id`, `message_id`, `id`, `platform`, `action`, `comment_id`, `facebook_page_id`, `facebook_page_name`, `linkedin_page_id`, `linkedin_page_name`, `result` |
 | `listUsers()` | `UserProfilesResponse` | `success`, `profiles`, `limit`, `plan` |
 | `getUser()`, `createUser()`, `validateJwt()` | `UserResponse` | `success`, `username`, `profile`, `auto_upgrade` (when creation changed the plan) |
 | `generateJwt()` | `JwtResponse` | `success`, `jwt`, `url`, `access_url`, `duration` |
 | `configureNotifications()`, `configureWebhook()`, `getNotificationConfig()`, `deleteNotificationConfig()` | `NotificationConfigResponse` | `success`, `notifications` |
 | `getUserPreferences()`, `updateUserPreferences()` | `UserPreferencesResponse` | `success`, `preferences.week_start_day` |
-| `getPostComments()` | `CommentsResponse` | `success`, `comments`, `pagination` |
+| `getPostComments()` | `CommentsResponse` | `success`, `comments`, `pagination`, `partial`, `warning`, X `source`, `from_snapshot`, `as_of`, `notice`, `live_limit_reason` |
 | `getFacebookPages()` | `FacebookPagesResponse` | `success`, `pages` |
 | `getFacebookPage()` | `FacebookPagesResponse` | `success`, `pages`, `selected_page_id`, `selected_page_name` |
 | `getLinkedInPages()` | `LinkedInPagesResponse` | `success`, `pages` |

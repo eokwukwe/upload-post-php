@@ -13,52 +13,30 @@ abstract readonly class CommentRequestData
     use InteractsWithData;
 
     /** @var list<Platform> */
-    protected const LIST_PLATFORMS = [
-        Platform::Instagram,
-        Platform::Facebook,
-        Platform::YouTube,
-        Platform::LinkedIn,
-        Platform::TikTok,
-        Platform::X,
-        Platform::Threads,
-    ];
-
-    /** @var list<Platform> */
-    protected const DELETE_PLATFORMS = [
-        Platform::Instagram,
-        Platform::Facebook,
-        Platform::YouTube,
-        Platform::LinkedIn,
-        Platform::TikTok,
-        Platform::X,
-    ];
-
-    /** @var list<Platform> */
     protected const ACTION_PLATFORMS = [
         Platform::TikTok,
         Platform::Facebook,
         Platform::Instagram,
         Platform::YouTube,
         Platform::Threads,
+        Platform::X,
     ];
 
     /**
      * @param  list<Platform>  $supportedPlatforms
      */
-    protected static function commentPlatform(Platform|string $platform, array $supportedPlatforms, string $operation): string
+    protected static function commentPlatform(Platform $platform, array $supportedPlatforms, string $operation): string
     {
-        $value = trim((string) self::enumValue($platform));
-
-        if (! in_array($value, self::platformsToValues($supportedPlatforms), true)) {
-            throw new InvalidArgumentException("{$value} is not supported for {$operation} comments.");
+        if (! in_array($platform, $supportedPlatforms, true)) {
+            throw new InvalidArgumentException("{$platform->value} is not supported for {$operation} comments.");
         }
 
-        return $value;
+        return $platform->value;
     }
 
-    protected static function commentPlatformFrom(mixed $value): Platform|string
+    protected static function commentPlatformFrom(mixed $value): Platform
     {
-        return $value instanceof Platform ? $value : self::requestString($value, 'platform') ?? '';
+        return $value === null ? Platform::Instagram : self::platformFrom($value, 'platform');
     }
 
     protected static function requireCommentValue(?string $value, string $field): void

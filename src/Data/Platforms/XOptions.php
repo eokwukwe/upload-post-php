@@ -183,8 +183,8 @@ final readonly class XOptions
             }
             $url = $this->x_video_cta_url;
             if (in_array($this->x_video_cta, [XVideoCta::VisitSite, XVideoCta::WatchNow], true)) {
-                if (! filter_var($url, FILTER_VALIDATE_URL) || ! str_starts_with(strtolower((string) $url), 'https://')) {
-                    throw new InvalidArgumentException('x_video_cta_url must be an HTTPS URL.');
+                if (! $this->hasText($url)) {
+                    throw new InvalidArgumentException('visit_site and watch_now require x_video_cta_url.');
                 }
             } elseif ($url !== null) {
                 throw new InvalidArgumentException('x_video_cta_url requires visit_site or watch_now.');
@@ -201,11 +201,8 @@ final readonly class XOptions
         $start = $this->x_clip_start_seconds;
         $end = $this->x_clip_end_seconds;
         if ($this->x_clip_post_id !== null || $start !== null || $end !== null) {
-            if (! ctype_digit($this->x_clip_post_id ?? '')) {
-                throw new InvalidArgumentException('A numeric x_clip_post_id is required.');
-            }
-            if ($start === null || $start < 0 || $end === null || $end - $start < 5 || $end - $start > 60) {
-                throw new InvalidArgumentException('x_clip_start_seconds and x_clip_end_seconds must specify a 5–60 second clip.');
+            if (! $this->hasText($this->x_clip_post_id) || $start === null || $end === null) {
+                throw new InvalidArgumentException('x_clip_post_id, x_clip_start_seconds and x_clip_end_seconds must be used together.');
             }
         }
         $hasArticleTitle = $this->hasText($this->x_article_title);
@@ -219,10 +216,6 @@ final readonly class XOptions
         }
 
         if ($hasArticleTitle) {
-            if (mb_strlen(trim((string) $this->x_article_title)) > 100) {
-                throw new InvalidArgumentException('x_article_title must be 100 characters or fewer.');
-            }
-
             $articleConflicts = array_filter([
                 'poll_options' => $this->poll_options !== [],
                 'quote_tweet_id' => $this->hasText($this->quote_tweet_id),
@@ -247,25 +240,8 @@ final readonly class XOptions
             throw new InvalidArgumentException('quote_tweet_id, card_uri, direct_message_deep_link, and poll_options are mutually exclusive for X text uploads.');
         }
 
-        if (
-            $this->poll_options !== [] &&
-            (count($this->poll_options) < 2 || count($this->poll_options) > 4)
-        ) {
-            throw new InvalidArgumentException('poll_options must contain between 2 and 4 options.');
-        }
-
-        foreach ($this->poll_options as $option) {
-            if (mb_strlen($option) > 25) {
-                throw new InvalidArgumentException('Each X poll option must be 25 characters or fewer.');
-            }
-        }
-
-        if ($this->poll_duration !== null) {
-            $duration = filter_var($this->poll_duration, FILTER_VALIDATE_INT);
-
-            if ($duration === false || $duration < 5 || $duration > 10080) {
-                throw new InvalidArgumentException('poll_duration must be between 5 and 10080 minutes.');
-            }
+        if ($this->poll_duration !== null && filter_var($this->poll_duration, FILTER_VALIDATE_INT) === false) {
+            throw new InvalidArgumentException('poll_duration must be an integer.');
         }
 
         if ($this->poll_reply_settings instanceof XReplySettings && $this->poll_options === []) {
@@ -366,10 +342,6 @@ final readonly class XOptions
     {
         if ($this->exclude_reply_user_ids !== [] && ! $this->hasText($this->reply_to_id)) {
             throw new InvalidArgumentException('exclude_reply_user_ids requires reply_to_id.');
-        }
-
-        if (count($this->tagged_user_ids) > 10) {
-            throw new InvalidArgumentException('tagged_user_ids cannot contain more than 10 users.');
         }
     }
 }

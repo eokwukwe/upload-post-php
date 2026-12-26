@@ -4,11 +4,10 @@ declare(strict_types=1);
 
 namespace Softgeng\UploadPost\Data;
 
-use DateTimeImmutable;
-use Exception;
 use InvalidArgumentException;
 use Softgeng\UploadPost\Data\Concerns\InteractsWithData;
 use Softgeng\UploadPost\Enums\Platform;
+use Softgeng\UploadPost\Support\Iso8601;
 
 final readonly class HistoryQueryData
 {
@@ -17,7 +16,7 @@ final readonly class HistoryQueryData
     public function __construct(
         public int $page = 1,
         public int $limit = 10,
-        public Platform|string|null $platform = null,
+        public ?Platform $platform = null,
         public ?string $status = null,
         public ?string $profile_username = null,
         public ?string $request_id = null,
@@ -26,14 +25,6 @@ final readonly class HistoryQueryData
         public ?string $start = null,
         public ?string $end = null,
     ) {
-        if ($this->page < 1) {
-            throw new InvalidArgumentException('page must be at least 1.');
-        }
-
-        if ($this->limit < 1) {
-            throw new InvalidArgumentException('limit must be at least 1.');
-        }
-
         if (! in_array($this->limit, [10, 20, 50, 100], true)) {
             throw new InvalidArgumentException('limit must be one of 10, 20, 50, or 100.');
         }
@@ -45,25 +36,8 @@ final readonly class HistoryQueryData
             throw new InvalidArgumentException('start and end must be provided together.');
         }
 
-        if ($hasStart) {
-            try {
-                if (! self::isIso8601Date((string) $this->start) || ! self::isIso8601Date((string) $this->end)) {
-                    throw new InvalidArgumentException('start and end must be valid dates.');
-                }
-
-                $start = new DateTimeImmutable((string) $this->start);
-                $end = new DateTimeImmutable((string) $this->end);
-            } catch (Exception $e) {
-                throw new InvalidArgumentException('start and end must be valid dates.', $e->getCode(), previous: $e);
-            }
-
-            if ($start > $end) {
-                throw new InvalidArgumentException('start must be before or equal to end.');
-            }
-
-            if ($end > $start->modify('+2 months')) {
-                throw new InvalidArgumentException('The history date range cannot exceed 2 months.');
-            }
+        if ($hasStart && (! Iso8601::isDate((string) $this->start) || ! Iso8601::isDate((string) $this->end))) {
+            throw new InvalidArgumentException('start and end must be valid ISO 8601 dates.');
         }
     }
 
@@ -71,12 +45,11 @@ final readonly class HistoryQueryData
     public static function fromArray(array $data): self
     {
         self::checkFields($data);
-        $platform = $data['platform'] ?? null;
 
         return new self(
             page: self::requestInt($data['page'] ?? null, 'page') ?? 1,
             limit: self::requestInt($data['limit'] ?? null, 'limit') ?? 10,
-            platform: $platform instanceof Platform ? $platform : self::requestString($platform, 'platform'),
+            platform: isset($data['platform']) ? self::platformFrom($data['platform'], 'platform') : null,
             status: self::requestString($data['status'] ?? null, 'status'),
             profile_username: self::requestString($data['profile_username'] ?? null, 'profile_username'),
             request_id: self::requestString($data['request_id'] ?? null, 'request_id'),
@@ -93,7 +66,7 @@ final readonly class HistoryQueryData
         return array_filter([
             'page' => (string) $this->page,
             'limit' => (string) $this->limit,
-            'platform' => $this->platform instanceof Platform ? $this->platform->value : $this->platform,
+            'platform' => $this->platform?->value,
             'status' => $this->status,
             'profile_username' => $this->profile_username,
             'request_id' => $this->request_id,
@@ -101,6 +74,6 @@ final readonly class HistoryQueryData
             'external_id' => $this->external_id,
             'start' => $this->start,
             'end' => $this->end,
-        ], static fn (?string $value): bool => $value !== null && $value !== '');
+        ], static fn (?string $value): bool => $value !== null && trim($value) !== '');
     }
 }

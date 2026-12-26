@@ -45,9 +45,6 @@ final readonly class YouTubeOptions
         public array $youtube_localizations = [],
         public ?string $youtube_brand_partner = null,
     ) {
-        if ($youtube_brand_partner !== null && ! preg_match('/^UC[\w-]{22}$/D', $youtube_brand_partner)) {
-            throw new InvalidArgumentException('youtube_brand_partner must be a 24-character UC channel ID.');
-        }
         if ($youtube_localizations !== [] && ! $this->hasText($defaultLanguage)) {
             throw new InvalidArgumentException('youtube_localizations requires defaultLanguage.');
         }
@@ -194,10 +191,10 @@ final readonly class YouTubeOptions
     private function validateTracksAndTranslations(array $youtube_subtitles, array $youtube_localizations): void
     {
         foreach ($youtube_localizations as $language => $translation) {
-            if (! is_string($language) || ! preg_match('/^[a-z]{2,8}(?:-[a-z0-9]{1,8})*$/iD', $language)
+            if (! is_string($language)
                 || ! is_array($translation) || array_diff_key($translation, ['title' => true, 'description' => true])
-                || ! is_string($translation['title'] ?? null) || trim($translation['title']) === '' || mb_strlen($translation['title']) > 100
-                || (array_key_exists('description', $translation) && (! is_string($translation['description']) || strlen($translation['description']) > 5000))) {
+                || ! is_string($translation['title'] ?? null) || trim($translation['title']) === ''
+                || (array_key_exists('description', $translation) && ! is_string($translation['description']))) {
                 throw new InvalidArgumentException("Invalid youtube_localizations entry for {$language}.");
             }
         }

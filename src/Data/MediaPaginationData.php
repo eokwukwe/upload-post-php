@@ -4,17 +4,14 @@ declare(strict_types=1);
 
 namespace Softgeng\UploadPost\Data;
 
-use Softgeng\UploadPost\Support\Arr;
-
-final readonly class PaginationData extends ResponseData
+final readonly class MediaPaginationData extends ResponseData
 {
     /** @param array<string, mixed> $raw */
     public function __construct(
         array $raw,
-        public ?string $next_cursor = null,
-        public ?bool $has_next = null,
-        public ?bool $has_more = null,
         public ?int $limit = null,
+        public ?string $next_cursor = null,
+        public ?bool $has_more = null,
     ) {
         parent::__construct($raw);
     }
@@ -24,10 +21,9 @@ final readonly class PaginationData extends ResponseData
     {
         return new self(
             $raw,
-            self::stringOrNull(Arr::get($raw, 'next_cursor')),
-            self::boolOrNull(Arr::get($raw, 'has_next')),
-            self::boolOrNull(Arr::get($raw, 'has_more')),
-            self::intOrNull(Arr::get($raw, 'limit')),
+            self::intOrNull($raw['limit'] ?? null),
+            self::stringOrNull($raw['next_cursor'] ?? null),
+            self::boolOrNull($raw['has_more'] ?? null),
         );
     }
 }

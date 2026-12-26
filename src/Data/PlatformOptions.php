@@ -64,7 +64,7 @@ final readonly class PlatformOptions
         return $groups;
     }
 
-    /** @param list<Platform|string> $platforms */
+    /** @param list<Platform> $platforms */
     public function validateDestinations(array $platforms): void
     {
         $selected = self::platformsToValues($platforms);
@@ -76,7 +76,7 @@ final readonly class PlatformOptions
     }
 
     /**
-     * @param  list<Platform|string>  $platforms
+     * @param  list<Platform>  $platforms
      */
     public function validateForVideo(array $platforms): void
     {
@@ -90,7 +90,7 @@ final readonly class PlatformOptions
         $this->threads?->validate();
     }
 
-    /** @param list<Platform|string> $platforms */
+    /** @param list<Platform> $platforms */
     public function validateForPhotos(array $platforms, int $photoCount = 1): void
     {
         $this->validateDestinations($platforms);
@@ -101,7 +101,7 @@ final readonly class PlatformOptions
         $this->threads?->validate();
     }
 
-    /** @param list<Platform|string> $platforms */
+    /** @param list<Platform> $platforms */
     public function validateForText(array $platforms, ?string $link_url = null): void
     {
         $this->validateDestinations($platforms);
@@ -140,7 +140,7 @@ final readonly class PlatformOptions
     }
 
     /**
-     * @param  list<Platform|string>  $platforms
+     * @param  list<Platform>  $platforms
      */
     public function addForText(
         MultipartPayload $payload,
@@ -148,7 +148,7 @@ final readonly class PlatformOptions
         ?string $link_url = null
     ): MultipartPayload {
         // LinkedIn needs its link fields even without LinkedIn options.
-        if (in_array(Platform::LinkedIn->value, self::platformsToValues($platforms), true)) {
+        if (in_array(Platform::LinkedIn, $platforms, true)) {
             ($this->linkedin ?? new LinkedInOptions)->addTo($payload, UploadType::Text, $link_url);
         }
         $this->facebook?->addTo($payload, UploadType::Text);

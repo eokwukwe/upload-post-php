@@ -47,12 +47,12 @@ final readonly class InstagramOptions
     ) {
         if ($instagram_poll !== null) {
             $options = is_string($instagram_poll) ? json_decode($instagram_poll, true) : $instagram_poll;
-            if (! is_array($options) || count($options) < 2 || count($options) > 4 || (! array_is_list($options) && (! isset($options['option_a'], $options['option_b']) || array_diff(array_keys($options), ['option_a', 'option_b', 'option_c', 'option_d'])))) {
-                throw new InvalidArgumentException('instagram_poll requires 2-4 options.');
+            if (! is_array($options) || $options === [] || (! array_is_list($options) && (! isset($options['option_a'], $options['option_b']) || array_diff(array_keys($options), ['option_a', 'option_b', 'option_c', 'option_d'])))) {
+                throw new InvalidArgumentException('instagram_poll must be a list or an object of option_a to option_d.');
             }
             foreach ($options as $option) {
-                if (! is_string($option) || trim($option) === '' || mb_strlen($option) > 25) {
-                    throw new InvalidArgumentException('instagram_poll options must be 1-25 characters.');
+                if (! is_string($option)) {
+                    throw new InvalidArgumentException('instagram_poll options must be strings.');
                 }
             }
             if ($instagram_comment_prompt) {
@@ -66,27 +66,27 @@ final readonly class InstagramOptions
             if (is_string($ids)) {
                 $ids = str_starts_with(ltrim($ids), '[') ? json_decode($ids, false, 512, JSON_BIGINT_AS_STRING) : array_map(trim(...), explode(',', $ids));
             }
-            if (! is_array($ids) || ! array_is_list($ids) || ! $ids || count($ids) > 2 || $instagram_paid_partnership === false) {
-                throw new InvalidArgumentException('instagram_sponsor_ids requires 1-2 brands and conflicts with instagram_paid_partnership=false.');
+            if (! is_array($ids) || ! array_is_list($ids)) {
+                throw new InvalidArgumentException('instagram_sponsor_ids must be a list.');
             }
             foreach ($ids as $id) {
-                if ((! is_int($id) && ! is_string($id)) || ! ctype_digit((string) $id)) {
-                    throw new InvalidArgumentException('instagram_sponsor_ids must be numeric.');
+                if (! is_int($id) && ! is_string($id)) {
+                    throw new InvalidArgumentException('instagram_sponsor_ids must contain strings or integers.');
                 }
             }
-            if (count(array_unique($ids)) !== count($ids)) {
-                throw new InvalidArgumentException('instagram_sponsor_ids must be distinct.');
+            if ($instagram_paid_partnership === false) {
+                throw new InvalidArgumentException('instagram_sponsor_ids conflicts with instagram_paid_partnership=false.');
             }
         }
         if ($media_type === InstagramMediaType::Stories && ($instagram_poll !== null || $instagram_comment_prompt || $instagram_paid_partnership || $instagram_sponsor_ids !== null)) {
             throw new InvalidArgumentException('instagram_poll, instagram_comment_prompt, instagram_paid_partnership and instagram_sponsor_ids are unavailable on Stories.');
         }
-        if ($instagram_audio_id !== null && (! ctype_digit($instagram_audio_id) || ($media_type ?? InstagramMediaType::Reels) !== InstagramMediaType::Reels)) {
-            throw new InvalidArgumentException('instagram_audio_id must be numeric and is only available for Reels.');
+        if ($instagram_audio_id !== null && ($media_type ?? InstagramMediaType::Reels) !== InstagramMediaType::Reels) {
+            throw new InvalidArgumentException('instagram_audio_id is only available for Reels.');
         }
         foreach (['instagram_audio_volume' => $instagram_audio_volume, 'instagram_video_volume' => $instagram_video_volume] as $field => $volume) {
-            if ($volume !== null && ($instagram_audio_id === null || $volume < 1 || $volume > 100)) {
-                throw new InvalidArgumentException("{$field} requires instagram_audio_id and a value from 1 to 100.");
+            if ($volume !== null && $instagram_audio_id === null) {
+                throw new InvalidArgumentException("{$field} requires instagram_audio_id.");
             }
         }
         $trial = $share_mode instanceof InstagramShareMode && $share_mode !== InstagramShareMode::Custom;
@@ -107,7 +107,10 @@ final readonly class InstagramOptions
     public static function fromArray(array $data): self
     {
         self::checkFields($data);
-        foreach (['instagram_audio_volume', 'instagram_video_volume', 'instagram_audio_id'] as $field) {
+        if (isset($data['instagram_audio_id']) && ! is_string($data['instagram_audio_id']) && ! is_int($data['instagram_audio_id'])) {
+            throw new InvalidArgumentException('Invalid instagram_audio_id.');
+        }
+        foreach (['instagram_audio_volume', 'instagram_video_volume'] as $field) {
             if (isset($data[$field]) && ! is_int($data[$field]) && (! is_string($data[$field]) || ! ctype_digit($data[$field]))) {
                 throw new InvalidArgumentException("{$field} must be an integer.");
             }

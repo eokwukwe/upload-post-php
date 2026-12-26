@@ -5,24 +5,24 @@ declare(strict_types=1);
 namespace Softgeng\UploadPost\Data;
 
 use InvalidArgumentException;
+use Softgeng\UploadPost\Enums\CommentAction;
 use Softgeng\UploadPost\Enums\Platform;
 
 final readonly class CommentActionData extends CommentRequestData
 {
     public function __construct(
         public string $user,
-        public string $action,
-        public Platform|string $platform = Platform::Instagram,
+        public CommentAction $action,
+        public Platform $platform = Platform::Instagram,
         public ?string $comment_id = null,
         public ?string $post_id = null,
         public ?string $message = null,
         public ?bool $ban_author = null,
     ) {
         self::requireCommentValue($this->user, 'user');
-        self::requireCommentValue($this->action, 'action');
 
         $platform = self::commentPlatform($this->platform, self::ACTION_PLATFORMS, 'moderating');
-        $action = trim($this->action);
+        $action = $this->action->value;
 
         $supportedActions = [
             Platform::TikTok->value => ['hide', 'unhide', 'like', 'unlike', 'pin', 'unpin'],
@@ -30,6 +30,7 @@ final readonly class CommentActionData extends CommentRequestData
             Platform::Instagram->value => ['hide', 'unhide', 'enable_comments', 'disable_comments'],
             Platform::YouTube->value => ['hide', 'unhide', 'hold'],
             Platform::Threads->value => ['hide', 'unhide', 'approve', 'ignore'],
+            Platform::X->value => ['like', 'unlike'],
         ][$platform] ?? [];
 
         if (! in_array($action, $supportedActions, true)) {
@@ -65,8 +66,9 @@ final readonly class CommentActionData extends CommentRequestData
 
         return new self(
             user: self::requestString($data['user'] ?? null, 'user') ?? '',
-            action: self::requestString($data['action'] ?? null, 'action') ?? '',
-            platform: self::commentPlatformFrom($data['platform'] ?? Platform::Instagram),
+            action: self::requestEnum($data['action'] ?? null, 'action', CommentAction::class)
+                ?? throw new InvalidArgumentException('action is required.'),
+            platform: self::commentPlatformFrom($data['platform'] ?? null),
             comment_id: self::requestString($data['comment_id'] ?? null, 'comment_id'),
             post_id: self::requestString($data['post_id'] ?? null, 'post_id'),
             message: self::requestString($data['message'] ?? null, 'message'),
@@ -82,7 +84,7 @@ final readonly class CommentActionData extends CommentRequestData
         return self::withoutBlankValues([
             'platform' => self::commentPlatform($this->platform, self::ACTION_PLATFORMS, 'moderating'),
             'user' => $this->user,
-            'action' => $this->action,
+            'action' => $this->action->value,
             'comment_id' => $this->comment_id,
             'post_id' => $this->post_id,
             'message' => $this->message,

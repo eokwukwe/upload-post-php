@@ -17,7 +17,7 @@ final readonly class CommonUploadData
     /**
      * Common Upload-Post API fields.
      *
-     * @param  list<Platform|string>  $platform
+     * @param  list<Platform>  $platform
      */
     public function __construct(
         public string $user,
@@ -45,17 +45,9 @@ final readonly class CommonUploadData
             throw new InvalidArgumentException('At least one platform is required.');
         }
 
-        self::validateScheduledDate($this->scheduled_date, $this->timezone);
+        self::validateScheduledDate($this->scheduled_date);
 
-        foreach (self::platformsToValues($this->platform) as $platform) {
-            if ($platform === '') {
-                throw new InvalidArgumentException('Platform values cannot be blank.');
-            }
-
-            if (Platform::tryFrom($platform) === null) {
-                throw new InvalidArgumentException("Unsupported upload platform: {$platform}.");
-            }
-        }
+        self::requirePlatforms($this->platform, 'platform');
 
         if ($this->add_to_queue === true && $this->hasScheduledDate()) {
             throw new InvalidArgumentException('scheduled_date cannot be used with add_to_queue.');
@@ -71,7 +63,7 @@ final readonly class CommonUploadData
 
         return new self(
             user: self::requestString($data['user'] ?? null, 'user') ?? '',
-            platform: self::platformListFrom($data['platform'] ?? []),
+            platform: self::platformListFrom($data['platform'] ?? [], 'platform'),
             title: self::requestString($data['title'] ?? null, 'title'),
             description: self::requestString($data['description'] ?? null, 'description'),
             first_comment: self::requestString($data['first_comment'] ?? null, 'first_comment'),
@@ -189,7 +181,7 @@ final readonly class CommonUploadData
 
     private function hasPlatform(Platform $platform): bool
     {
-        return in_array($platform->value, self::platformsToValues($this->platform), true);
+        return in_array($platform, $this->platform, true);
     }
 
     /**

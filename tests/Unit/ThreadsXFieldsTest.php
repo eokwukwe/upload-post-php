@@ -94,11 +94,9 @@ it('delegates ghost post length and spoiler bounds to Upload-Post', function ():
 });
 
 it('rejects malformed Threads fields', function (): void {
-    expect(fn (): ThreadsOptions => new ThreadsOptions(threads_text_spoilers: array_fill(0, 11, ['offset' => 0, 'length' => 1])))->toThrow(InvalidArgumentException::class, 'threads_text_spoilers');
+    expect(fn (): ThreadsOptions => new ThreadsOptions(threads_text_spoilers: ['offset' => 0, 'length' => 1]))->toThrow(InvalidArgumentException::class, 'threads_text_spoilers must be a list.');
     expect(fn (): ThreadsOptions => ThreadsOptions::fromArray(['threads_text_spoilers' => 'invalid']))->toThrow(InvalidArgumentException::class, 'threads_text_spoilers');
     expect(fn (): ThreadsOptions => ThreadsOptions::fromArray(['threads_location_id' => []]))->toThrow(InvalidArgumentException::class, 'threads_location_id');
-    expect(fn () => (new ThreadsOptions(threads_location_id: 'abc'))->validate())->toThrow(InvalidArgumentException::class, 'threads_location_id');
-    expect(fn () => (new ThreadsOptions(threads_gif_id: 'bad!'))->validateForText())->toThrow(InvalidArgumentException::class, 'threads_gif_id');
 });
 
 it('rejects ghost post conflicts', function (array $options): void {
@@ -118,10 +116,9 @@ it('rejects invalid X clip and video CTA fields', function (): void {
 });
 
 it('rejects malformed post options', function (): void {
-    expect(fn () => (new ThreadsOptions(threads_allowlisted_country_codes: 'USA'))->validate())->toThrow(InvalidArgumentException::class, 'threads_allowlisted_country_codes');
-    expect(fn () => ThreadsOptions::fromArray(['threads_text_spoilers' => [['offset' => 0, 'length' => 0]]])->validate())->toThrow(InvalidArgumentException::class, 'threads_text_spoilers');
+    expect(fn () => ThreadsOptions::fromArray(['threads_text_spoilers' => [['offset' => '0', 'length' => 1]]])->validate())->toThrow(InvalidArgumentException::class, 'Invalid threads_text_spoilers range.');
     expect(fn () => (new ThreadsOptions(threads_gif_id: 'gif', threads_ghost_post: true))->validateForText())->toThrow(InvalidArgumentException::class, 'threads_ghost_post');
-    expect(fn () => (new XOptions(x_clip_post_id: '123', x_clip_start_seconds: 0, x_clip_end_seconds: 61))->validateForText())->toThrow(InvalidArgumentException::class, 'x_clip_end_seconds');
+    expect(fn () => (new XOptions(x_clip_post_id: '123', x_clip_start_seconds: 0))->validateForText())->toThrow(InvalidArgumentException::class, 'x_clip_post_id, x_clip_start_seconds and x_clip_end_seconds must be used together.');
     expect(fn (): XOptions => XOptions::fromArray(['x_clip_start_seconds' => 0.5]))->toThrow(InvalidArgumentException::class, 'x_clip_start_seconds');
-    expect(fn () => (new XOptions(x_video_cta: XVideoCta::VisitSite, x_video_cta_url: 'http://example.org'))->validateForMedia('video'))->toThrow(InvalidArgumentException::class, 'x_video_cta_url');
+    expect(fn () => (new XOptions(x_video_cta: XVideoCta::VisitSite))->validateForMedia('video'))->toThrow(InvalidArgumentException::class, 'visit_site and watch_now require x_video_cta_url.');
 });
