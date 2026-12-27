@@ -29,10 +29,13 @@ use Softgeng\UploadPost\Data\ScheduledPostsQueryData;
 use Softgeng\UploadPost\Data\UploadDocumentData;
 use Softgeng\UploadPost\Data\UploadPhotosData;
 use Softgeng\UploadPost\Data\UploadVideoData;
+use Softgeng\UploadPost\Data\WebhookDeliveriesQueryData;
 use Softgeng\UploadPost\Enums\BenchmarkCategory;
 use Softgeng\UploadPost\Enums\CommentAction;
+use Softgeng\UploadPost\Enums\HistoryStatus;
 use Softgeng\UploadPost\Enums\Platform;
 use Softgeng\UploadPost\Enums\QueueSlotsMode;
+use Softgeng\UploadPost\Enums\ScheduledPostType;
 use Softgeng\UploadPost\Enums\TikTokMusicDateRange;
 use Softgeng\UploadPost\Enums\TotalImpressionsMetric;
 use Softgeng\UploadPost\Enums\TotalImpressionsPeriod;
@@ -163,10 +166,11 @@ it('calls the current-platform helper endpoints', function (): void {
     expect($client->getTikTokPublishingSettings('profile'))->toBeInstanceOf(TikTokPublishingSettingsResponse::class)
         ->and($client->getInstagramPublishingLimit('profile', true))->toBeInstanceOf(InstagramPublishingLimitResponse::class)
         ->and($client->getThreadsPublishingLimit('profile', true))->toBeInstanceOf(ThreadsPublishingLimitResponse::class)
-        ->and($client->getAudience('profile', '2026-08-01', '2026-08-30', BenchmarkCategory::EducationAndTraining))->toBeInstanceOf(AudienceResponse::class)
+        ->and($client->getAudience(Platform::TikTok, 'profile', '2026-08-01', '2026-08-30', BenchmarkCategory::EducationAndTraining))->toBeInstanceOf(AudienceResponse::class)
         ->and($client->setYouTubeThumbnail('profile', 'video-1', thumbnail_url: 'https://example.com/thumb.jpg'))->toBeInstanceOf(YouTubeThumbnailResponse::class)
         ->and($client->setYouTubeThumbnail('profile', 'video-2', thumbnail: __FILE__))->toBeInstanceOf(YouTubeThumbnailResponse::class)
-        ->and($client->getAudience('profile', ' ', ''))->toBeInstanceOf(AudienceResponse::class);
+        ->and($client->setYouTubeThumbnail('profile', 'video-3', thumbnail_url: ' '))->toBeInstanceOf(YouTubeThumbnailResponse::class)
+        ->and($client->getAudience(Platform::TikTok, 'profile', ' ', ''))->toBeInstanceOf(AudienceResponse::class);
 
     $http->assertSent(fn ($request): bool => str_contains((string) $request->url(), '/uploadposts/audience')
         && requestQuery((string) $request->url()) === ['platform' => 'tiktok', 'user' => 'profile']);
@@ -196,9 +200,11 @@ it('calls the current-platform helper endpoints', function (): void {
             'video_id' => 'video-1',
             'thumbnail_url' => 'https://example.com/thumb.jpg',
         ]);
+    $http->assertSent(fn ($request): bool => str_contains((string) $request->url(), '/uploadposts/youtube/thumbnail')
+        && $request->data() === ['user' => 'profile', 'video_id' => 'video-3']);
 });
 
-it('validates helper endpoint identifiers and exclusive inputs', function (): void {
+it('validates helper endpoint identifiers and file-only thumbnails', function (): void {
     $client = uploadPostClientWithFake(new HttpFactory);
 
     expect(fn (): mixed => $client->getTikTokPublishingSettings(' '))
@@ -207,8 +213,6 @@ it('validates helper endpoint identifiers and exclusive inputs', function (): vo
         ->toThrow(InvalidArgumentException::class, 'username is required.')
         ->and(fn (): mixed => $client->disconnectSocialAccount('', Platform::X))
         ->toThrow(InvalidArgumentException::class, 'profile_username is required.')
-        ->and(fn (): mixed => $client->setYouTubeThumbnail('profile', 'video-1'))
-        ->toThrow(InvalidArgumentException::class, 'Exactly one of thumbnail or thumbnail_url is required.')
         ->and(fn (): mixed => $client->setYouTubeThumbnail('profile', 'video-1', thumbnail: 'https://example.com/thumb.jpg'))
         ->toThrow(InvalidArgumentException::class, 'thumbnail must be a local file input; use thumbnail_url for URLs.');
 });
@@ -293,7 +297,7 @@ it('calls status history analytics and media endpoints', function (): void {
     expect($client->getStatus('req_123')->request_id)->toBe('req_123')
         ->and($client->getJobStatus('job_123')->job_id)->toBe('job_123')
         ->and($client->getHistory(page: 2, limit: 50)->history[0]->raw)->toBe(['id' => 1])
-        ->and($client->getAnalytics('profile', new AnalyticsQueryData(platforms: [Platform::Instagram], days: 30))->get('status'))->toBe('ok')
+        ->and($client->getAnalytics('profile', new AnalyticsQueryData(platforms: [Platform::Instagram, Platform::Facebook], page_id: '1', days: 30))->get('status'))->toBe('ok')
         ->and($client->getTotalImpressions('profile', period: TotalImpressionsPeriod::LastWeek))->toBeInstanceOf(TotalImpressionsResponse::class)
         ->and($client->getTotalImpressions(
             'profile',
@@ -308,12 +312,15 @@ it('calls status history analytics and media endpoints', function (): void {
         ->and($client->getPostAnalyticsByPlatformId('post_123', Platform::Instagram, 'profile'))->toBeInstanceOf(PostAnalyticsResponse::class)
         ->and($client->getPlatformMetrics())->toBeInstanceOf(PlatformMetricsResponse::class)
         ->and($client->getMedia(Platform::LinkedIn, 'profile', limit: 20, page_urn: 'urn:li:organization:12345')->media[0]->id)->toBe('1')
-        ->and($client->getMedia(Platform::Instagram, 'profile', cursor: 'next-page')->media[0]->id)->toBe('1');
+        ->and($client->getMedia(Platform::Instagram, 'profile', cursor: 'next-page')->media[0]->id)->toBe('1')
+        ->and($client->getMedia(Platform::LinkedIn, 'profile', cursor: ' ', page_urn: '1')->media[0]->id)->toBe('1');
 
     $client->getHistory(new HistoryQueryData(
-        status: 'failed',
+        status: HistoryStatus::Failed,
         external_id: 'external-123',
     ));
+    expect(fn (): mixed => $client->getHistory(new HistoryQueryData(page: 1), 10))
+        ->toThrow(InvalidArgumentException::class, 'Pass limit inside HistoryQueryData.');
 
     $http->assertSent(
         fn ($request): bool => str_contains((string) $request->url(), '/uploadposts/status?request_id=req_123')
@@ -354,8 +361,6 @@ it('calls status history analytics and media endpoints', function (): void {
     $http->assertSent(
         fn ($request): bool => str_contains((string) $request->url(), '/uploadposts/history')
             && requestQuery((string) $request->url()) === [
-                'page' => '1',
-                'limit' => '10',
                 'status' => 'failed',
                 'external_id' => 'external-123',
             ]
@@ -390,11 +395,11 @@ it('calls scheduling and user endpoints', function (): void {
         ->and($client->validateJwt('jwt_123')->profile?->username)->toBe('profile')
         ->and($client->getUserPreferences()->preferences?->weekStartDay)->toBe(WeekStartDay::Monday)
         ->and($client->updateUserPreferences(WeekStartDay::Sunday)->success)->toBeTrue()
-        ->and($client->getNotificationConfig()->notifications?->channels?->webhook)->toBeTrue()
+        ->and($client->getNotificationConfig()->notifications?->channels['webhook'] ?? null)->toBeTrue()
         ->and($client->getNotificationConfig()->notifications?->webhook_url)->toBe('https://example.com/webhook')
         ->and($client->getNotificationConfig()->notifications?->webhook_secret)->toBe('whsec_test')
         ->and($client->configureNotifications(new NotificationConfigData(
-            webhook: true,
+            channels: ['webhook' => true],
             webhook_url: 'https://example.com/webhook',
             webhook_events: ['upload_completed' => true],
         ))->notifications?->webhook_url)->toBe('https://example.com/webhook')
@@ -484,6 +489,63 @@ it('calls scheduling and user endpoints', function (): void {
     );
 });
 
+it('calls account billing and webhook endpoints', function (): void {
+    $http = new HttpFactory;
+    $client = uploadPostClientWithFake($http);
+
+    $client->getCurrentUser();
+    $client->getAutoUpgrade();
+    $client->updateAutoUpgrade(false);
+    $client->sendTestNotification();
+    $client->rotateWebhookSecret();
+    $client->getProfileWebhook('acme');
+    $client->configureProfileWebhook('acme', 'https://acme.example.com/hook');
+    $client->configureProfileWebhook('acme', 'https://acme.example.com/hook', [WebhookEvent::UploadCompleted]);
+    $client->configureProfileWebhook('reset', 'https://acme.example.com/hook', null);
+    $client->deleteProfileWebhook('acme');
+    $client->listWebhookDeliveries();
+    $client->listWebhookDeliveries(WebhookDeliveriesQueryData::fromArray([
+        'event' => WebhookEvent::UploadCompleted,
+        'status' => 'failed',
+        'profile_username' => ' ',
+        'limit' => '20',
+        'include_payload' => true,
+    ]));
+    $client->getWebhookDelivery('d/1');
+    $client->redeliverWebhook('d1');
+    $client->generateJwt(new GenerateJwtData(username: 'profile', ui_labels: ['a', 'b']));
+    $client->generateJwt(new GenerateJwtData(username: 'profile', ui_labels: []));
+
+    $sent = fn (string $method, string $path, ?array $data = null): bool => $http->recorded(
+        fn ($request): bool => $request->method() === $method
+            && str_ends_with(strtok((string) $request->url(), '?'), $path)
+            && ($data === null || $request->data() === $data)
+    ) !== [];
+
+    expect($sent('GET', '/uploadposts/me'))->toBeTrue()
+        ->and($sent('GET', '/uploadposts/billing/auto-upgrade'))->toBeTrue()
+        ->and($sent('PUT', '/uploadposts/billing/auto-upgrade', ['enabled' => false]))->toBeTrue()
+        ->and($sent('POST', '/uploadposts/users/notifications/test'))->toBeTrue()
+        ->and($sent('POST', '/uploadposts/users/webhook-secret'))->toBeTrue()
+        ->and($sent('GET', '/uploadposts/users/profile-webhook', ['profile_username' => 'acme']))->toBeTrue()
+        ->and($sent('POST', '/uploadposts/users/profile-webhook', ['profile_username' => 'acme', 'webhook_url' => 'https://acme.example.com/hook']))->toBeTrue()
+        ->and($sent('POST', '/uploadposts/users/profile-webhook', ['profile_username' => 'acme', 'webhook_url' => 'https://acme.example.com/hook', 'webhook_events' => ['upload_completed' => true]]))->toBeTrue()
+        ->and($sent('POST', '/uploadposts/users/profile-webhook', ['profile_username' => 'reset', 'webhook_url' => 'https://acme.example.com/hook', 'webhook_events' => null]))->toBeTrue()
+        ->and($sent('DELETE', '/uploadposts/users/profile-webhook', ['profile_username' => 'acme']))->toBeTrue()
+        ->and($sent('GET', '/uploadposts/webhooks/deliveries', ['event' => 'upload_completed', 'status' => 'failed', 'limit' => '20', 'include_payload' => 'true']))->toBeTrue()
+        ->and($sent('GET', '/uploadposts/webhooks/deliveries/d%2F1'))->toBeTrue()
+        ->and($sent('POST', '/uploadposts/webhooks/deliveries/d1/redeliver'))->toBeTrue()
+        ->and($http->recorded(fn ($request): bool => str_contains($request->body(), '"ui_labels":{"0":"a","1":"b"}')))->not->toBeEmpty()
+        ->and($http->recorded(fn ($request): bool => str_contains($request->body(), '"ui_labels":{}')))->not->toBeEmpty()
+        ->and(fn (): Softgeng\UploadPost\Data\Responses\NotificationConfigResponse => $client->configureWebhook(' '))->toThrow(InvalidArgumentException::class, 'webhook_url is required.')
+        ->and(fn (): Softgeng\UploadPost\Data\Responses\ProfileWebhookResponse => $client->configureProfileWebhook('acme', ' '))->toThrow(InvalidArgumentException::class, 'webhook_url is required.')
+        ->and(fn (): Softgeng\UploadPost\Data\Responses\ProfileWebhookResponse => $client->getProfileWebhook(' '))->toThrow(InvalidArgumentException::class, 'profile_username is required.')
+        ->and(fn (): Softgeng\UploadPost\Data\Responses\MessageResponse => $client->deleteProfileWebhook(' '))->toThrow(InvalidArgumentException::class, 'profile_username is required.')
+        ->and(fn (): Softgeng\UploadPost\Data\Responses\WebhookDeliveryResponse => $client->getWebhookDelivery(' '))->toThrow(InvalidArgumentException::class, 'delivery_id is required.')
+        ->and(fn (): Softgeng\UploadPost\Data\Responses\WebhookDeliveryResponse => $client->redeliverWebhook(' '))->toThrow(InvalidArgumentException::class, 'delivery_id is required.')
+        ->and(fn (): WebhookDeliveriesQueryData => WebhookDeliveriesQueryData::fromArray(['status' => 'lost']))->toThrow(InvalidArgumentException::class, 'Invalid status.');
+});
+
 it('calls queue endpoints', function (): void {
     $http = new HttpFactory;
     $client = uploadPostClientWithFake($http);
@@ -557,8 +619,32 @@ it('calls queue endpoints', function (): void {
     );
 });
 
+it('leaves blank lists and blank edit fields out of queue and schedule requests', function (): void {
+    $http = new HttpFactory;
+    $client = uploadPostClientWithFake($http);
+
+    $client->updateQueueSettings('profile', slots: [], days_of_week: [], auto_platforms: []);
+    $client->editScheduled('job_123', fields: ['title' => ' ', 'cover_url' => null, 'privacyStatus' => 'public']);
+
+    $bodies = $http->recorded()->map(fn (array $pair): array => $pair[0]->data())->all();
+    expect($bodies)->toBe([
+        ['profile_username' => 'profile'],
+        ['fields' => ['cover_url' => null, 'privacyStatus' => 'public']],
+    ]);
+});
+
 it('validates queue request types before sending', function (): void {
     $client = uploadPostClientWithFake(new HttpFactory);
+
+    expect(fn (): mixed => $client->markQueueSlotFull('profile', '01/01/2026 14:00'))
+        ->toThrow(InvalidArgumentException::class, 'slot_datetime must be a valid ISO 8601 date.')
+        ->and(fn (): mixed => $client->unmarkQueueSlotFull('profile', 'tomorrow'))
+        ->toThrow(InvalidArgumentException::class, 'slot_datetime must be a valid ISO 8601 date.')
+        ->and(fn (): ScheduledPostsQueryData => new ScheduledPostsQueryData(from: '12/01/2024'))
+        ->toThrow(InvalidArgumentException::class, 'from must be a valid ISO 8601 date.')
+        ->and(fn (): ScheduledPostsQueryData => ScheduledPostsQueryData::fromArray(['to' => 'next week']))
+        ->toThrow(InvalidArgumentException::class, 'to must be a valid ISO 8601 date.')
+        ->and(ScheduledPostsQueryData::fromArray(['from' => ' ', 'to' => '2026-02-01'])->toQuery())->toBe(['to' => '2026-02-01']);
 
     expect(fn (): mixed => $client->updateQueueSettings('profile', slots: [['hour' => '9', 'minute' => 0]]))
         ->toThrow(InvalidArgumentException::class, 'Each queue slot must contain an integer hour and minute.')
@@ -575,17 +661,15 @@ it('validates queue request types before sending', function (): void {
 it('validates scheduled edits and date filters before sending', function (): void {
     $client = uploadPostClientWithFake(new HttpFactory);
 
-    expect(fn (): mixed => $client->editScheduled('job_123'))
-        ->toThrow(InvalidArgumentException::class, 'At least one scheduled post field is required.')
-        ->and(fn (): mixed => $client->editScheduled('job_123', title: 'Updated title'))
+    expect(fn (): mixed => $client->editScheduled('job_123', title: 'Updated title'))
         ->not->toThrow(InvalidArgumentException::class)
         ->and(fn (): mixed => $client->editScheduled('job_123', 'not-a-date'))
         ->toThrow(InvalidArgumentException::class, 'scheduled_date must be a valid ISO 8601 date.')
-        ->and(fn (): mixed => $client->getAudience('profile', 'last week'))
+        ->and(fn (): mixed => $client->getAudience(Platform::TikTok, 'profile', 'last week'))
         ->toThrow(InvalidArgumentException::class, 'start_date must be a YYYY-MM-DD date.')
-        ->and(fn (): mixed => $client->getAudience('profile', '2026-08-01T10:00:00Z'))
+        ->and(fn (): mixed => $client->getAudience(Platform::TikTok, 'profile', '2026-08-01T10:00:00Z'))
         ->toThrow(InvalidArgumentException::class, 'start_date must be a YYYY-MM-DD date.')
-        ->and(fn (): mixed => $client->getAudience('profile', end_date: 'yesterday'))
+        ->and(fn (): mixed => $client->getAudience(Platform::TikTok, 'profile', end_date: 'yesterday'))
         ->toThrow(InvalidArgumentException::class, 'end_date must be a YYYY-MM-DD date.')
         ->and(fn (): mixed => $client->getCachedPostAnalytics('profile', since: 'last week'))
         ->toThrow(InvalidArgumentException::class, 'since must be a YYYY-MM-DD date.')
@@ -594,7 +678,45 @@ it('validates scheduled edits and date filters before sending', function (): voi
         ->and(fn (): mixed => $client->editScheduled('job_123', ' 2026-01-01T00:00:00Z'))
         ->toThrow(InvalidArgumentException::class, 'scheduled_date must be a valid ISO 8601 date.')
         ->and(fn (): mixed => $client->editScheduled('job_123', '2026-01-01T00:00:00Z', 'Africa/Lagos'))
-        ->not->toThrow(InvalidArgumentException::class);
+        ->not->toThrow(InvalidArgumentException::class)
+        ->and(fn (): mixed => $client->editScheduled('job_123', ' ', caption: 'New'))
+        ->not->toThrow(InvalidArgumentException::class)
+        ->and(fn (): mixed => $client->editScheduled('job_123', platform_content: ['telegram' => ['title' => 'x']]))
+        ->toThrow(InvalidArgumentException::class, 'platform_content must map platform values to text fields.')
+        ->and(fn (): mixed => $client->editScheduled('job_123', platform_content: ['youtube' => 'x']))
+        ->toThrow(InvalidArgumentException::class, 'platform_content must map platform values to text fields.')
+        ->and(fn (): mixed => $client->editScheduled('job_123', fields: ['tags']))
+        ->toThrow(InvalidArgumentException::class, 'fields must be keyed by upload field name.');
+});
+
+it('reads a scheduled post and its thumbnail and edits its options', function (): void {
+    $http = new HttpFactory;
+    $http->fake([
+        '*/schedule/job%201/thumbnail' => $http->response(['job_id' => 'job 1', 'retry_after' => 5], 202),
+        '*/schedule/job%201' => $http->response([
+            'success' => true, 'job_id' => 'job 1', 'post_type' => 'video', 'profile_username' => 'brand',
+            'platforms' => ['tiktok', 'youtube'], 'scheduled_date' => '2025-10-05T10:30:00+00:00', 'original_timezone' => 'Europe/Madrid',
+            'form' => ['title' => 'My video', 'is_aigc' => 'true'], 'media_urls' => ['https://cdn.example/video.mp4'],
+            'thumbnail_url' => 'https://cdn.example/thumb.jpg', 'cover_preview_url' => null, 'kept_files' => ['thumbnail_gcs_path'],
+            'editable' => false, 'not_editable_reason' => 'publishing',
+        ]),
+    ]);
+    $client = new UploadPostClient(new UploadPostConfig(apiKey: 'test'), $http);
+
+    $post = $client->getScheduled('job 1');
+    $thumbnail = $client->getScheduledThumbnail('job 1');
+    $client->editScheduled('job 1', title: ' ', platform_content: ['youtube' => ['title' => 'YT']], fields: ['tags' => null, 'is_aigc' => false], cover_image_base64: 'data:image/png;base64,AAA', remove_cover: false);
+
+    expect([$post->success, $post->job_id, $post->post_type, $post->profile_username, $post->platforms, $post->scheduled_date, $post->original_timezone])
+        ->toBe([true, 'job 1', ScheduledPostType::Video, 'brand', ['tiktok', 'youtube'], '2025-10-05T10:30:00+00:00', 'Europe/Madrid'])
+        ->and([$post->form, $post->media_urls, $post->thumbnail_url, $post->cover_preview_url, $post->kept_files, $post->editable, $post->not_editable_reason])
+        ->toBe([['title' => 'My video', 'is_aigc' => 'true'], ['https://cdn.example/video.mp4'], 'https://cdn.example/thumb.jpg', null, ['thumbnail_gcs_path'], false, 'publishing'])
+        ->and([$thumbnail->job_id, $thumbnail->thumbnail_url, $thumbnail->retry_after])->toBe(['job 1', null, 5])
+        ->and(fn (): mixed => $client->getScheduled(' '))->toThrow(InvalidArgumentException::class, 'job_id is required.')
+        ->and(fn (): mixed => $client->getScheduledThumbnail(''))->toThrow(InvalidArgumentException::class, 'job_id is required.');
+
+    $http->assertSent(fn ($request): bool => $request->method() === 'PATCH'
+        && $request->body() === '{"platform_content":{"youtube":{"title":"YT"}},"fields":{"tags":null,"is_aigc":false},"cover_image_base64":"data:image\/png;base64,AAA","remove_cover":false}');
 });
 
 it('validates platform resource identifiers before sending', function (): void {
@@ -618,35 +740,35 @@ it('calls platform-aware comment and platform resource endpoints', function (): 
     ]);
 
     expect($client->getPostComments(new CommentQueryData(
-        user: 'profile',
         platform: Platform::TikTok,
+        user: 'profile',
         post_id: 'post_123',
         limit: 20,
         comment_id: 'parent_123',
     ))->comments[0]->id)->toBe('1')
         ->and($client->createComment(new CreateCommentData(
+            platform: Platform::TikTok,
             user: 'profile',
             message: 'Thanks',
-            platform: Platform::TikTok,
             comment_id: 'comment_123',
             post_id: 'post_123',
         ))->result?->comment_id)->toBe('comment_456')
         ->and($client->createComment(new CreateCommentData(
-            user: 'profile',
             platform: Platform::TikTok,
+            user: 'profile',
             post_id: 'post_123',
             image: __FILE__,
         )))->toBeInstanceOf(CreateCommentResponse::class)
         ->and($client->deleteComment(new DeleteCommentData(
+            platform: Platform::LinkedIn,
             user: 'profile',
             comment_id: 'comment_123',
-            platform: Platform::LinkedIn,
             post_id: 'urn:li:ugcPost:123',
         ))->deleted_id)->toBe('comment_123')
         ->and($client->actOnComment(new CommentActionData(
+            platform: Platform::TikTok,
             user: 'profile',
             action: CommentAction::Hide,
-            platform: Platform::TikTok,
             comment_id: 'comment_123',
             post_id: 'post_123',
         ))->action)->toBe(CommentAction::Hide)

@@ -8,6 +8,7 @@ use DateTimeInterface;
 use InvalidArgumentException;
 use Softgeng\UploadPost\Data\Concerns\InteractsWithData;
 use Softgeng\UploadPost\Enums\Platform;
+use Softgeng\UploadPost\Support\Media;
 use Softgeng\UploadPost\Support\MultipartPayload;
 
 final readonly class CommonUploadData
@@ -49,8 +50,8 @@ final readonly class CommonUploadData
 
         self::requirePlatforms($this->platform, 'platform');
 
-        if ($this->add_to_queue === true && $this->hasScheduledDate()) {
-            throw new InvalidArgumentException('scheduled_date cannot be used with add_to_queue.');
+        if (! self::isBlank($this->thumbnail)) {
+            Media::from($this->thumbnail)->validate('thumbnail');
         }
     }
 
@@ -76,7 +77,7 @@ final readonly class CommonUploadData
             external_id: self::requestString($data['external_id'] ?? null, 'external_id'),
             is_ai_generated: self::requestBool($data['is_ai_generated'] ?? null, 'is_ai_generated'),
             paid_partnership: self::requestBool($data['paid_partnership'] ?? null, 'paid_partnership'),
-            thumbnail: isset($data['thumbnail']) ? self::mediaInputFrom($data['thumbnail']) : null,
+            thumbnail: self::mediaInputOrNull($data['thumbnail'] ?? null, 'thumbnail'),
             thumbnail_url: self::requestString($data['thumbnail_url'] ?? null, 'thumbnail_url'),
         );
     }
@@ -106,59 +107,7 @@ final readonly class CommonUploadData
         ]);
     }
 
-    public function addForVideoTo(MultipartPayload $payload): MultipartPayload
-    {
-        $this->addBaseTo($payload, [
-            Platform::Instagram,
-            Platform::Facebook,
-            Platform::Threads,
-            Platform::X,
-            Platform::YouTube,
-            Platform::LinkedIn,
-            Platform::TikTok,
-        ]);
-
-        $payload->field('is_ai_generated', $this->is_ai_generated);
-
-        return $payload;
-    }
-
-    public function addForPhotosTo(MultipartPayload $payload): MultipartPayload
-    {
-        $this->addBaseTo($payload, [
-            Platform::Instagram,
-            Platform::Facebook,
-            Platform::Threads,
-            Platform::X,
-            Platform::LinkedIn,
-            Platform::TikTok,
-        ]);
-
-        $payload->field('is_ai_generated', $this->is_ai_generated);
-
-        return $payload;
-    }
-
-    public function addForTextTo(MultipartPayload $payload): MultipartPayload
-    {
-        $this->addBaseTo($payload, [
-            Platform::Facebook,
-            Platform::Threads,
-            Platform::X,
-            Platform::LinkedIn,
-        ]);
-
-        if ($this->hasPlatform(Platform::Threads)) {
-            $payload->field('is_ai_generated', $this->is_ai_generated);
-        }
-
-        return $payload;
-    }
-
-    /**
-     * @param  list<Platform>  $firstCommentPlatforms
-     */
-    private function addBaseTo(MultipartPayload $payload, array $firstCommentPlatforms): void
+    public function addTo(MultipartPayload $payload): MultipartPayload
     {
         $payload
             ->field('user', $this->user)
@@ -172,35 +121,12 @@ final readonly class CommonUploadData
             ->field('request_id', $this->request_id)
             ->field('external_id', $this->external_id)
             ->field('paid_partnership', $this->paid_partnership)
-            ->field('description', $this->description);
+            ->field('description', $this->description)
+            ->field('first_comment', $this->first_comment)
+            ->field('is_ai_generated', $this->is_ai_generated)
+            ->field('thumbnail_url', $this->thumbnail_url)
+            ->media('thumbnail', $this->thumbnail);
 
-        if ($this->hasAnyPlatform($firstCommentPlatforms)) {
-            $payload->field('first_comment', $this->first_comment);
-        }
-    }
-
-    private function hasPlatform(Platform $platform): bool
-    {
-        return in_array($platform, $this->platform, true);
-    }
-
-    /**
-     * @param  list<Platform>  $platforms
-     */
-    private function hasAnyPlatform(array $platforms): bool
-    {
-        foreach ($platforms as $platform) {
-            if ($this->hasPlatform($platform)) {
-                return true;
-            }
-        }
-
-        return false;
-    }
-
-    private function hasScheduledDate(): bool
-    {
-        return $this->scheduled_date instanceof DateTimeInterface
-            || (is_string($this->scheduled_date) && trim($this->scheduled_date) !== '');
+        return $payload;
     }
 }

@@ -6,7 +6,6 @@ namespace Softgeng\UploadPost\Enums;
 
 enum XReplySettings: string
 {
-    case Everyone = 'everyone';
     case Following = 'following';
     case MentionedUsers = 'mentionedUsers';
     case Subscribers = 'subscribers';

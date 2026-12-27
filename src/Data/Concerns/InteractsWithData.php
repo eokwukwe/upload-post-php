@@ -38,7 +38,11 @@ trait InteractsWithData
 
     protected static function requestInt(mixed $value, string $field): ?int
     {
-        if ($value === null || is_int($value)) {
+        if (self::isBlank($value)) {
+            return null;
+        }
+
+        if (is_int($value)) {
             return $value;
         }
 
@@ -51,11 +55,11 @@ trait InteractsWithData
 
     protected static function requestBool(mixed $value, string $field): ?bool
     {
-        if ($value === null) {
+        if (self::isBlank($value)) {
             return null;
         }
 
-        if (is_bool($value) || is_int($value) || (is_string($value) && trim($value) !== '')) {
+        if (is_bool($value) || is_int($value) || is_string($value)) {
             return filter_var($value, FILTER_VALIDATE_BOOLEAN, FILTER_NULL_ON_FAILURE)
                 ?? throw new InvalidArgumentException("{$field} must be a boolean.");
         }
@@ -71,7 +75,11 @@ trait InteractsWithData
      */
     protected static function requestEnum(mixed $value, string $field, string $enum): ?BackedEnum
     {
-        if ($value === null || $value instanceof $enum) {
+        if (self::isBlank($value)) {
+            return null;
+        }
+
+        if ($value instanceof $enum) {
             return $value;
         }
 
@@ -135,7 +143,7 @@ trait InteractsWithData
     {
         return array_filter(
             $data,
-            static fn (mixed $value): bool => ! in_array($value, [null, '', []], true)
+            static fn (mixed $value): bool => $value !== [] && ! self::isBlank($value)
         );
     }
 
@@ -175,6 +183,9 @@ trait InteractsWithData
      */
     protected static function stringListFrom(mixed $value, string $field): array
     {
+        if (is_array($value) && ! array_is_list($value)) {
+            throw new InvalidArgumentException("{$field} must be a list.");
+        }
         $items = [];
 
         foreach (self::listFrom($value) as $item) {
@@ -203,11 +214,6 @@ trait InteractsWithData
         }
 
         return $media;
-    }
-
-    protected static function intStringOrNull(mixed $value, string $field): int|string|null
-    {
-        return is_int($value) ? $value : self::requestString($value, $field);
     }
 
     protected static function dateFrom(mixed $value): DateTimeInterface|string|null
@@ -287,18 +293,12 @@ trait InteractsWithData
     }
 
     /**
-     * @param  list<string>  $allowed
+     * Blank optional values, null or whitespace-only strings, count as unset.
+     *
+     * @phpstan-assert-if-false !null $value
      */
-    protected function validateMediaType(mixed $value, array $allowed, string $upload): void
+    protected static function isBlank(mixed $value): bool
     {
-        $value = self::enumValue($value);
-        if ($value !== null && ! in_array($value, $allowed, true)) {
-            throw new InvalidArgumentException("Invalid media type for {$upload} uploads.");
-        }
-    }
-
-    protected function hasText(?string $value): bool
-    {
-        return $value !== null && trim($value) !== '';
+        return $value === null || (is_string($value) && trim($value) === '');
     }
 }

@@ -8,8 +8,6 @@ use InvalidArgumentException;
 use Softgeng\UploadPost\Data\Concerns\InteractsWithData;
 use Softgeng\UploadPost\Enums\LinkedInPollDuration;
 use Softgeng\UploadPost\Enums\LinkedInVisibility;
-use Softgeng\UploadPost\Enums\UploadType;
-use Softgeng\UploadPost\Support\Media;
 use Softgeng\UploadPost\Support\MultipartPayload;
 
 final readonly class LinkedInOptions
@@ -44,7 +42,7 @@ final readonly class LinkedInOptions
         public ?string $linkedin_thumbnail_alt_text = null,
         public ?string $linkedin_poll_question = null,
         public array $linkedin_poll_options = [],
-        public LinkedInPollDuration|int|string|null $linkedin_poll_duration = null,
+        public ?LinkedInPollDuration $linkedin_poll_duration = null,
         public ?string $linkedin_title = null,
         public ?string $linkedin_description = null,
         public ?string $linkedin_first_comment = null,
@@ -60,10 +58,8 @@ final readonly class LinkedInOptions
         public array $linkedin_target_entities = [],
         public ?bool $linkedin_target_check_audience = null,
     ) {
+        self::stringListOrStringOrNull($linkedin_alt_text, 'linkedin_alt_text');
         foreach ($this->targeting() as $field => $values) {
-            if (in_array(strtolower(trim((string) $target_linkedin_page_id)), ['personal', 'person', 'me', 'member'], true)) {
-                throw new InvalidArgumentException("{$field} requires a LinkedIn company page.");
-            }
             if ($field === 'linkedin_target_entities') {
                 if (array_is_list($values)) {
                     throw new InvalidArgumentException('linkedin_target_entities must be an object.');
@@ -72,6 +68,10 @@ final readonly class LinkedInOptions
                 continue;
             }
             self::targetList($field, $values);
+        }
+        // Multipart file fields cannot carry a URL.
+        if (self::mediaIsUrl($linkedin_subtitles)) {
+            throw new InvalidArgumentException('URLs must use linkedin_subtitles_url instead of linkedin_subtitles.');
         }
     }
 
@@ -82,18 +82,15 @@ final readonly class LinkedInOptions
     {
         self::checkFields($data);
         $targets = [];
-        $entities = $data['linkedin_target_entities'] ?? [];
+        $entities = self::isBlank($data['linkedin_target_entities'] ?? null) ? [] : $data['linkedin_target_entities'];
         if (is_string($entities)) {
             $entities = json_decode($entities, true);
-            if ($entities === []) {
-                throw new InvalidArgumentException('linkedin_target_entities must be a nonempty object.');
-            }
         }
         if (! is_array($entities)) {
             throw new InvalidArgumentException('linkedin_target_entities must be an object.');
         }
         foreach ($data as $field => $value) {
-            if (str_starts_with($field, 'linkedin_target_') && ! in_array($field, ['linkedin_target_entities', 'linkedin_target_check_audience'], true) && $value !== null) {
+            if (str_starts_with($field, 'linkedin_target_') && ! in_array($field, ['linkedin_target_entities', 'linkedin_target_check_audience'], true) && ! self::isBlank($value)) {
                 if (is_string($value)) {
                     $value = trim($value);
                     $value = str_starts_with($value, '[') || str_starts_with($value, '{')
@@ -118,7 +115,7 @@ final readonly class LinkedInOptions
             linkedin_thumbnail_alt_text: self::requestString($data['linkedin_thumbnail_alt_text'] ?? null, 'linkedin_thumbnail_alt_text'),
             linkedin_poll_question: self::requestString($data['linkedin_poll_question'] ?? null, 'linkedin_poll_question'),
             linkedin_poll_options: self::stringListFrom($data['linkedin_poll_options'] ?? [], 'linkedin_poll_options'),
-            linkedin_poll_duration: self::linkedinPollDurationFrom($data['linkedin_poll_duration'] ?? null),
+            linkedin_poll_duration: self::requestEnum($data['linkedin_poll_duration'] ?? null, 'linkedin_poll_duration', LinkedInPollDuration::class),
             linkedin_title: self::requestString($data['linkedin_title'] ?? null, 'linkedin_title'),
             linkedin_description: self::requestString($data['linkedin_description'] ?? null, 'linkedin_description'),
             linkedin_first_comment: self::requestString($data['linkedin_first_comment'] ?? null, 'linkedin_first_comment'),
@@ -164,87 +161,29 @@ final readonly class LinkedInOptions
         ]);
     }
 
-    public function validateForVideo(): void
+    public function addTo(MultipartPayload $payload): void
     {
-        if (self::mediaIsUrl($this->linkedin_subtitles)) {
-            throw new InvalidArgumentException('URLs must use linkedin_subtitles_url instead of linkedin_subtitles.');
-        }
-    }
-
-    public function validateForText(?string $linkUrl): void
-    {
-        $duration = self::enumValue($this->linkedin_poll_duration);
-
-        if ($duration !== null) {
-            $durationValue = is_string($duration) ? strtoupper(trim($duration)) : (string) $duration;
-
-            if (! in_array($durationValue, ['ONE_DAY', 'THREE_DAYS', 'SEVEN_DAYS', 'FOURTEEN_DAYS', '1', '3', '7', '14'], true)) {
-                throw new InvalidArgumentException('linkedin_poll_duration must be one of ONE_DAY, THREE_DAYS, SEVEN_DAYS, FOURTEEN_DAYS, 1, 3, 7, or 14.');
-            }
-        }
-
-        $hasQuestion = $this->hasText($this->linkedin_poll_question);
-        $hasOptions = $this->linkedin_poll_options !== [];
-
-        if (! $hasQuestion && ! $hasOptions) {
-            return;
-        }
-
-        if (! $hasQuestion) {
-            throw new InvalidArgumentException('linkedin_poll_question is required when linkedin_poll_options is set.');
-        }
-
-        if (! $hasOptions) {
-            throw new InvalidArgumentException('linkedin_poll_options is required when linkedin_poll_question is set.');
-        }
-
-        if ($this->hasText($this->linkedin_link_url) || $this->hasText($linkUrl)) {
-            throw new InvalidArgumentException('LinkedIn polls cannot be combined with link previews.');
-        }
-    }
-
-    public function addTo(MultipartPayload $payload, UploadType $type, ?string $linkUrl = null): void
-    {
-        $payload->field('visibility', $this->visibility);
-
-        $payload->field('target_linkedin_page_id', $this->target_linkedin_page_id);
+        $payload->field('visibility', $this->visibility)
+            ->field('target_linkedin_page_id', $this->target_linkedin_page_id);
         foreach ($this->targeting() as $field => $values) {
             $payload->json($field, $values);
         }
-        $payload->field('linkedin_target_check_audience', $this->linkedin_target_check_audience);
-        $payload->field('linkedin_first_comment', $this->linkedin_first_comment);
-        if ($type === UploadType::Document) {
-            return;
-        }
-
-        if ($type === UploadType::Text) {
-            $payload->field('linkedin_link_url', $this->linkedin_link_url ?? $linkUrl);
-        }
-        $payload->field('linkedin_title', $this->linkedin_title);
-        $payload->field('linkedin_disable_reshare', $this->linkedin_disable_reshare);
-
-        if ($type === UploadType::Video) {
-            $payload->field('linkedin_description', $this->linkedin_description);
-            if ($this->linkedin_subtitles !== null) {
-                $payload->media('linkedin_subtitles', $this->linkedin_subtitles instanceof Media ? $this->linkedin_subtitles : Media::from($this->linkedin_subtitles));
-            }
-            $payload->field('linkedin_subtitles_url', $this->linkedin_subtitles_url);
-            $payload->field('linkedin_subtitles_text', $this->linkedin_subtitles_text);
-        }
-
-        if ($type === UploadType::Photos) {
-            $payload->field('linkedin_description', $this->linkedin_description);
-            $payload->field('linkedin_alt_text', $this->linkedin_alt_text);
-        }
-
-        if ($type === UploadType::Text) {
-            $payload->field('linkedin_link_title', $this->linkedin_link_title);
-            $payload->field('linkedin_link_description', $this->linkedin_link_description);
-            $payload->field('linkedin_thumbnail_alt_text', $this->linkedin_thumbnail_alt_text);
-            $payload->field('linkedin_poll_question', $this->linkedin_poll_question);
-            $payload->field('linkedin_poll_options[]', $this->linkedin_poll_options);
-            $payload->field('linkedin_poll_duration', $this->linkedin_poll_duration);
-        }
+        $payload->field('linkedin_target_check_audience', $this->linkedin_target_check_audience)
+            ->field('linkedin_first_comment', $this->linkedin_first_comment)
+            ->field('linkedin_link_url', $this->linkedin_link_url)
+            ->field('linkedin_title', $this->linkedin_title)
+            ->field('linkedin_disable_reshare', $this->linkedin_disable_reshare)
+            ->field('linkedin_description', $this->linkedin_description)
+            ->media('linkedin_subtitles', $this->linkedin_subtitles)
+            ->field('linkedin_subtitles_url', $this->linkedin_subtitles_url)
+            ->field('linkedin_subtitles_text', $this->linkedin_subtitles_text)
+            ->field('linkedin_alt_text', $this->linkedin_alt_text)
+            ->field('linkedin_link_title', $this->linkedin_link_title)
+            ->field('linkedin_link_description', $this->linkedin_link_description)
+            ->field('linkedin_thumbnail_alt_text', $this->linkedin_thumbnail_alt_text)
+            ->field('linkedin_poll_question', $this->linkedin_poll_question)
+            ->field('linkedin_poll_options[]', $this->linkedin_poll_options)
+            ->field('linkedin_poll_duration', $this->linkedin_poll_duration);
     }
 
     /** @return list<string> */
@@ -255,38 +194,13 @@ final readonly class LinkedInOptions
         }
         $result = [];
         foreach ($values as $value) {
-            if (! is_string($value) || trim($value) === '') {
-                throw new InvalidArgumentException("{$field} requires nonempty strings.");
+            if (! is_string($value)) {
+                throw new InvalidArgumentException("{$field} must contain strings.");
             }
             $result[] = $value;
         }
 
         return $result;
-    }
-
-    private static function linkedinPollDurationFrom(mixed $value): LinkedInPollDuration|int|string|null
-    {
-        if ($value === null || $value instanceof LinkedInPollDuration || is_int($value)) {
-            return $value;
-        }
-
-        if (! is_string($value)) {
-            throw new InvalidArgumentException('linkedin_poll_duration must be a string, integer or LinkedInPollDuration.');
-        }
-
-        $value = trim($value);
-
-        if ($value === '') {
-            return null;
-        }
-
-        $enum = LinkedInPollDuration::tryFrom(strtoupper($value));
-
-        if ($enum !== null) {
-            return $enum;
-        }
-
-        return ctype_digit($value) ? (int) $value : $value;
     }
 
     /** @return array<string,array<array-key,mixed>> */

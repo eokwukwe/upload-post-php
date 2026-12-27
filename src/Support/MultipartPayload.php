@@ -14,7 +14,8 @@ final class MultipartPayload
 
     public function field(string $name, mixed $value, bool $allowEmpty = false): self
     {
-        if ($value === null || ($value === '' && ! $allowEmpty)) {
+        // Blank optional values are unset; whitespace-only strings count as blank.
+        if ($value === null || (is_string($value) && trim($value) === '' && ! $allowEmpty)) {
             return $this;
         }
         if (is_bool($value)) {
@@ -48,9 +49,12 @@ final class MultipartPayload
         return $this->field($name, is_array($value) ? json_encode($value, JSON_THROW_ON_ERROR) : $value);
     }
 
-    public function media(string $name, Media $media): self
+    public function media(string $name, string|object|null $media): self
     {
-        $this->parts[] = $media->toMultipartPart($name);
+        if ($media === null || (is_string($media) && trim($media) === '')) {
+            return $this;
+        }
+        $this->parts[] = ($media instanceof Media ? $media : Media::from($media))->toMultipartPart($name);
 
         return $this;
     }

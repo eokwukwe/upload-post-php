@@ -78,7 +78,7 @@ $response = $client->uploadVideo(new UploadVideoData(
     idempotency_key: 'unique-upload-key',
 ));
 
-$request_id = $response->request_id;
+$requestId = $response->request_id;
 ```
 
 Use `external_id` to correlate an upload with a record in your own system. It is distinct from `request_id`, which identifies the API request:
@@ -96,7 +96,7 @@ $common = new CommonUploadData(
 
 Every upload requires `platform`. The SDK sends one `platform[]` entry per destination. Documents take `platform: [Platform::LinkedIn]` directly. Other uploads take it in `CommonUploadData`. You can omit `options` to use API defaults. Only selected destinations may have options.
 
-Keep shared defaults in `CommonUploadData`, including video `thumbnail` and `thumbnail_url`. YouTube, LinkedIn and X support both. Facebook supports the URL for `VIDEO` only. Group overrides by platform, for example `['options' => ['youtube' => ['privacyStatus' => 'private']]]`. `toArray()` preserves the groups. Only multipart serialization flattens them.
+Keep shared defaults in `CommonUploadData`, including `thumbnail` and `thumbnail_url`; Upload-Post decides which platforms use them. Group overrides by platform, for example `['options' => ['youtube' => ['privacyStatus' => 'private']]]`. `toArray()` preserves the groups. Only multipart serialization flattens them.
 
 ```php
 use Softgeng\UploadPost\Data\PlatformOptions;
@@ -183,7 +183,7 @@ $response = $client->uploadPhotos(new UploadPhotosData(
 ));
 ```
 
-TikTok photo settings and Facebook photo media types are configured through `PlatformOptions`. Options are serialized only when their platform is selected:
+TikTok photo settings and Facebook photo media types are configured through `PlatformOptions`. Options are accepted only for selected platforms:
 
 ```php
 use Softgeng\UploadPost\Data\CommonUploadData;
@@ -243,7 +243,7 @@ $response = $client->uploadVideo(new UploadVideoData(
 
 For Facebook video results, check `thumbnail_set` separately from `success`. A published video can have `thumbnail_set === false` and a reason in `thumbnail_error`. A `null` status means Upload-Post did not report the outcome.
 
-For Threads text posts, `threads_is_made_with_ai` overrides the shared `is_ai_generated` label. When sharing to Instagram Stories, check `crossreshare_to_ig_status` on the Threads status result or history item. `ThreadsCrossreshareStatus::Failed` can accompany a successful Threads post.
+For Threads posts, `threads_is_made_with_ai` overrides the shared `is_ai_generated` label. When sharing to Instagram Stories, check `crossreshare_to_ig_status` on the Threads status result or history item. `ThreadsCrossreshareStatus::Failed` can accompany a successful Threads post.
 
 LinkedIn documents:
 
@@ -271,43 +271,45 @@ $response = $client->uploadDocument(new UploadDocumentData(
 
 The `video` input and every item in the `photos` array accept local file path strings, `SplFileInfo`, Laravel/Symfony uploaded file objects, or public `http(s)` URLs. Document uploads accept the same inputs.
 
-For a single Instagram `photos` item, the SDK uses the local MIME type when available and falls back to the filename extension. It never fetches remote URLs to detect video. Use the video endpoint for extensionless video URLs that need Reel controls.
+File-only inputs accept local file path strings, `SplFileInfo`, and Laravel/Symfony uploaded file objects, but not URLs: `YouTubeSubtitleData::$file`, Instagram's and Facebook's `cover_image`, Facebook's `facebook_thumbnail`, TikTok's `tiktok_cover_image`, LinkedIn's `linkedin_subtitles`, the `thumbnail` of `setYouTubeThumbnail()` and `CreateCommentData::$image`. For URLs, use `YouTubeSubtitleData::$url`, `cover_url`, `thumbnail_url`, `tiktok_cover_image_url`, `linkedin_subtitles_url` or `image_url`.
 
-File-only inputs—`YouTubeSubtitleData::$file`, Instagram's `cover_image`, TikTok's `tiktok_cover_image` and LinkedIn's `linkedin_subtitles`—accept local file path strings, `SplFileInfo`, and Laravel/Symfony uploaded file objects, but not URLs. For URL variants, use `cover_url`, `tiktok_cover_image_url`, or `linkedin_subtitles_url` respectively.
+Options are only accepted for platforms selected in the upload's `platform`. Every non-blank field you set is sent with its documented multipart name, whatever the upload or media type; Upload-Post decides whether it applies and answers with its own error or ignores it. Closed choices take enums:
 
-Platform-specific fields are only included when their platform is selected in `CommonUploadData::$platform`. They are also filtered by upload type so options can be safely reused:
-
-| Option | Emitted for |
+| Option | Values |
 | --- | --- |
-| `privacy_level`, `post_mode` | TikTok video and photo uploads |
-| `share_mode` | Instagram video uploads (`CUSTOM`, `TRIAL_REELS_SHARE_TO_FOLLOWERS_IF_LIKED`, `TRIAL_REELS_DONT_SHARE_TO_FOLLOWERS`) |
-| `license` | YouTube video uploads (`youtube`, `creativeCommon`) |
-| `facebook_media_type` | Facebook videos (`REELS`, `STORIES`, `VIDEO`) and photos (`POSTS`, `STORIES`) |
-| `facebook_unpublished_content_type` | Facebook video uploads (`DRAFT`, `INLINE_CREATED`, `ADS_POST`) |
-| `threads_long_text_as_post` | Threads text uploads |
-| `threads_thread_media_layout` | Threads photo uploads |
-| `threads_topic_tag` | Threads video, photo, and text uploads |
-| `x_thread_image_layout` | X photo uploads |
+| `privacy_level`, `post_mode` | `TikTokPrivacyLevel`, `TikTokPostMode` |
+| `share_mode` | `CUSTOM`, `TRIAL_REELS_SHARE_TO_FOLLOWERS_IF_LIKED`, `TRIAL_REELS_DONT_SHARE_TO_FOLLOWERS` |
+| `license` | `youtube`, `creativeCommon` |
+| `facebook_media_type` | `POSTS`, `REELS`, `STORIES`, `VIDEO` |
+| `facebook_unpublished_content_type` | `DRAFT`, `INLINE_CREATED`, `ADS_POST` |
+| `threads_reply_control` | `ThreadsReplyControl` |
 
-Video, photo, and text upload DTOs accept an optional `idempotency_key`, which is sent as the `X-Idempotency-Key` header to prevent duplicate uploads when a request is retried.
+Instagram and Facebook share the `cover_url` and `cover_image` keys, which are sent once, so a key set on both must have the same value.
+
+Video, photo, and text upload DTOs accept an optional `idempotency_key`, which is sent as the `X-Idempotency-Key` header to prevent duplicate uploads when a request is retried. A replayed upload answers with `idempotent_replay: true`. Reads and keyed uploads are retried only after connection failures and 5xx responses, never after 4xx or 429.
 
 ## Request Validation
 
-Request DTOs validate deterministic API requirements during construction and multipart preparation. Invalid data throws PHP's `InvalidArgumentException` before an HTTP request is sent.
+Request DTOs check only structure and types during construction. Invalid data throws PHP's `InvalidArgumentException` before an HTTP request is sent. The SDK checks:
 
-The SDK currently enforces these upload requirements:
+- Types and shapes: strings, booleans, integers, enum values, lists, objects, and unknown fields.
+- `user` and at least one platform for video, photo, and text uploads.
+- At least one photo for photo uploads, and valid media inputs for `video`, `photos`, `document`, and `thumbnail`.
+- Document uploads require LinkedIn only, `user`, `title`, and `document`.
+- Destinations each endpoint accepts: photo uploads do not support YouTube, and text uploads support LinkedIn, Facebook, Threads, and X.
+- Options only for selected platforms, and file-only inputs without URLs.
+- One value per shared key: `cover_url` and `cover_image` set on both Instagram and Facebook must match.
+- Each `YouTubeSubtitleData` track is either a `file` or a `url`.
+- ISO 8601 format for `scheduled_date` and the date filters, and a Unix timestamp or ISO 8601 date for `facebook_backdated_time`. Calendar validity is left to Upload-Post.
+- The required fields of the other request DTOs, such as `platform` and `user` on comment requests.
 
-- `user` and at least one supported platform are required for video, photo, and text uploads.
-- Text uploads require `title` and support LinkedIn, Facebook, Threads, and X. Upload-Post checks the final Threads post length and spoiler bounds.
-- YouTube video uploads require `title`.
-- Photo uploads require at least one photo and do not support YouTube.
-- Document uploads require LinkedIn, `user`, `title`, and `document`.
+Blank optional values, including whitespace-only strings and empty lists, count as unset and are not sent.
+
+Upload-Post checks everything else, such as other field combinations, media-type rules, Stories or Reels restrictions, and length limits, and answers with its own error.
+
 - For LinkedIn Company Page targeting, pass lists such as `linkedin_target_geo_locations: ['urn:li:geo:103644278']`. `fromArray()` also accepts CSV or JSON lists and a JSON object for `linkedin_target_entities`. Set `linkedin_target_check_audience: true` to request `audience_count` on the LinkedIn result.
-- Pass `facebook_targeting` and `facebook_feed_targeting` as associative arrays, such as `['geo_locations' => ['countries' => ['GB']]]`. `fromArray()` also accepts JSON objects. Neither field applies to Facebook Stories.
-- Instagram Stories exclude `share_mode` and `share_to_feed`. Use `UploadVideoData` for Trial Reels, which exclude `share_to_feed` and `collaborators`.
-- `scheduled_date` cannot be combined with `add_to_queue`.
-
-The SDK also validates documented option relationships, including upload-compatible Instagram and Facebook media types, X polls and Article exclusions, LinkedIn poll requirements, Facebook CTA links, and YouTube region restrictions. X video uploads support both URL-based and inline subtitles.
+- Pass `facebook_targeting` and `facebook_feed_targeting` as associative arrays, such as `['geo_locations' => ['countries' => ['GB']]]`. `fromArray()` also accepts JSON objects.
+- X video uploads support both URL-based and inline subtitles.
 
 Upload-Post checks account access, provider permissions, current platform limits, and media processing. Catch `Softgeng\UploadPost\Exceptions\UploadPostException` for API errors. HTTP 422 raises its subclass `UploadPostValidationException` by default. With `throwOnValidation: false`, HTTP 422 still throws the base exception, as HTTP 400 does.
 
@@ -322,21 +324,23 @@ An HTTP 200 upload can still fail on individual platforms. Check `$response->res
 The client also supports:
 
 - `getStatus()` and `getJobStatus()`
-- `getHistory()` (use `HistoryQueryData` for platform, status, profile, request/job, external-id, and date filters)
-- `getAnalytics()`, `getTotalImpressions()` (filter by `date`, `start_date`/`end_date` or a `TotalImpressionsPeriod`, a list of `Platform` values and `TotalImpressionsMetric` values), `getPostAnalytics()` (optionally filtered by platform), `getCachedPostAnalytics()` (stored per-post metrics in bulk, paged with `cursor`), and `getPlatformMetrics()`
+- `getHistory()` (use `HistoryQueryData` for platform, `HistoryStatus`, profile, request/job, external-id, and date filters)
+- `getAnalytics()` (pass an `AnalyticsQueryData` with at least one platform, plus the Facebook `page_id` and `days` or the LinkedIn `page_urn` filters as needed), `getTotalImpressions()` (filter by `date`, `start_date`/`end_date` or a `TotalImpressionsPeriod`, a list of `Platform` values and `TotalImpressionsMetric` values), `getPostAnalytics()` (optionally filtered by platform), `getCachedPostAnalytics()` (stored per-post metrics in bulk, paged with `cursor`), and `getPlatformMetrics()`
 - `getTikTokTrendingMusic()`, `searchTikTokMusic()`, and `getTikTokLocations()` for TikTok music and place pickers
-- `getTikTokPublishingSettings()`, `getInstagramPublishingLimit()`, `getThreadsPublishingLimit()`, and `getAudience()` for current-platform publishing and audience limits
-- `listScheduled()` (use `ScheduledPostsQueryData` for profile, date-range, limit, and offset filters), `editScheduled()`, and `cancelScheduled()`
+- `getTikTokPublishingSettings()`, `getInstagramPublishingLimit()`, `getThreadsPublishingLimit()`, and `getAudience(Platform::TikTok, 'profile')` for current-platform publishing and audience limits
+- `listScheduled()` (use `ScheduledPostsQueryData` for profile, date-range, limit, and offset filters), `getScheduled()`, `getScheduledThumbnail()` (a `202` answer carries `retry_after`), `editScheduled()` (text, date, `platform_content`, `fields` where `null` removes an option, `cover_image_base64` and `remove_cover`), and `cancelScheduled()`
 - `getQueueSettings()`, `updateQueueSettings()` (fixed `slots`, or `slots_mode: QueueSlotsMode::Auto` with `auto_slots_count` and `auto_platforms`), `getQueuePreview()`, `markQueueSlotFull()`, `unmarkQueueSlotFull()`, and `getNextAvailableSlot()`
 - `listUsers()`, `getUser()`, `createUser()` (with an optional `display_name`), `deleteUser()`, `renameUser()` (sets or removes `display_name`), `disconnectSocialAccount()` (unlinks one platform), `generateJwt()`, and `validateJwt()`
 - `getUserPreferences()`, `updateUserPreferences(WeekStartDay::Monday)`, `getNotificationConfig()`, `deleteNotificationConfig()`, `configureNotifications()`, and `configureWebhook()`
+- `sendTestNotification()`, `rotateWebhookSecret()`, per-profile webhooks, and the webhook delivery log (see [Webhook Notifications](#webhook-notifications))
+- `getCurrentUser()`, `getAutoUpgrade()`, and `updateAutoUpgrade()` (see [Account and Billing](#account-and-billing))
 - `getPostComments()`, `createComment()`, `deleteComment()`, and `actOnComment()`
 - Page helpers for Facebook and LinkedIn
 - YouTube thumbnail updates
 
 ### Comments
 
-Comments use the same platform-aware API for Instagram, Facebook, YouTube, LinkedIn, TikTok, X, and Threads. Pass a request DTO so the SDK can validate the documented target rules before making a request:
+Comments use the same platform-aware API for Instagram, Facebook, YouTube, LinkedIn, TikTok, X, and Threads. Pass a request DTO; the SDK checks types and required fields before making a request:
 
 ```php
 use Softgeng\UploadPost\Data\CommentActionData;
@@ -369,7 +373,7 @@ $moderated = $client->actOnComment(new CommentActionData(
 ));
 ```
 
-`CreateCommentData` requires `post_id` for TikTok and exactly one target for the other supported platforms; on Instagram, `comment_id` replies and `post_id` or `post_url` comments on your own post. `target_linkedin_page_id` picks the LinkedIn identity, and TikTok `image_url` (or a local `image` file, sent as multipart) posts an image comment, which makes `message` optional. `DeleteCommentData` requires `post_id` for LinkedIn. `CommentActionData` accepts only the moderation verbs supported by the selected platform, including Facebook edits, YouTube hold/ban, Instagram comment enablement, Threads approval, and X likes. `createComment()` returns `CreateCommentResponse` (`id`, `platform`, TikTok `result->comment_id`, X `warnings`), `deleteComment()` returns `DeleteCommentResponse` (`deleted_id` on Threads), and `actOnComment()` returns `CommentActionResponse`, whose echoed `action` is a `CommentAction`.
+Every comment DTO requires `platform` and `user`; `DeleteCommentData` also requires `comment_id` and `CommentActionData` an `action`. The SDK does not check which targets, fields or actions a platform accepts: Upload-Post answers with its own error. For example, TikTok needs `post_id` even for replies, LinkedIn deletes need `post_id`, and each platform supports its own moderation verbs. `target_linkedin_page_id` picks the LinkedIn identity, and TikTok `image_url` (or a local `image` file, sent as multipart) posts an image comment, which makes `message` optional. `createComment()` returns `CreateCommentResponse` (`id`, `platform`, TikTok `result->comment_id`, X `warnings`), `deleteComment()` returns `DeleteCommentResponse` (`deleted_id` on Threads), and `actOnComment()` returns `CommentActionResponse`, whose echoed `action` is a `CommentAction`.
 
 ## Webhook Notifications
 
@@ -400,7 +404,7 @@ use Softgeng\UploadPost\Data\NotificationConfigData;
 use Softgeng\UploadPost\Enums\WebhookEvent;
 
 $response = $client->configureNotifications(new NotificationConfigData(
-    webhook: true,
+    channels: ['webhook' => true],
     webhook_url: 'https://example.com/upload-post/webhook',
     webhook_events: [
         WebhookEvent::UploadCompleted->value => true,
@@ -409,7 +413,76 @@ $response = $client->configureNotifications(new NotificationConfigData(
 ));
 ```
 
-Telegram alerts use the same call: pass `telegram: true` and `telegram_chat_id`.
+Telegram alerts use the same call: pass `channels: ['telegram' => true]` and `telegram_chat_id`. A channel you leave out of `channels` keeps its current setting.
+
+`sendTestNotification()` sends a test delivery to the configured channels. `rotateWebhookSecret()` replaces the signing secret right away and returns the new `webhook_secret`, so deploy it on your receiver first.
+
+### Per-profile webhooks
+
+A profile webhook sends one profile's events to its own URL, in addition to the account webhook, and is signed with the same account secret:
+
+```php
+$client->configureProfileWebhook('acme', 'https://acme.example.com/upload-post');                  // every event
+$client->configureProfileWebhook('acme', 'https://acme.example.com/upload-post', [WebhookEvent::UploadCompleted]);
+$client->configureProfileWebhook('acme', 'https://acme.example.com/upload-post', null);            // reset the event filter
+
+$webhook = $client->getProfileWebhook('acme'); // profile_username, webhook_url, webhook_events
+$client->deleteProfileWebhook('acme');
+```
+
+### Delivery log and redelivery
+
+Upload-Post keeps webhook deliveries for 7 days. Filter them with `WebhookDeliveriesQueryData` (`event`, `status`, `request_id`, `job_id`, `profile_username`, `subscription_id`, `limit`, `page`, `include_payload`) and send one again with `redeliverWebhook()`:
+
+```php
+use Softgeng\UploadPost\Data\WebhookDeliveriesQueryData;
+use Softgeng\UploadPost\Enums\WebhookDeliveryStatus;
+
+$failed = $client->listWebhookDeliveries(new WebhookDeliveriesQueryData(
+    status: WebhookDeliveryStatus::Failed,
+    include_payload: true,
+));
+
+foreach ($failed->deliveries as $delivery) {
+    $retry = $client->redeliverWebhook($delivery->delivery_id);
+    // $retry->delivery->status and ->attempts tell whether your endpoint accepted it.
+}
+
+$delivery = $client->getWebhookDelivery('3f1c9a0e5b2d4c7f8a6e1b0d9c8f7a6e')->delivery;
+```
+
+### Verifying webhook signatures
+
+Upload-Post signs each delivery with `HMAC_SHA256(webhook_secret, "<timestamp>.<raw body>")`. `WebhookSignature::verify()` checks the `X-Upload-Post-Signature` header against the raw request body, rejects timestamps more than 5 minutes away, and compares in constant time:
+
+```php
+use Softgeng\UploadPost\Support\WebhookSignature;
+
+$valid = WebhookSignature::verify(
+    config('services.upload_post.webhook_secret'),
+    $request->getContent(),
+    $request->header('X-Upload-Post-Signature'),
+    $request->header('X-Upload-Post-Timestamp'),
+);
+
+abort_unless($valid, 401);
+```
+
+Deduplicate retries with the `X-Upload-Post-Delivery` header, which stays the same on every attempt.
+
+## Account and Billing
+
+`getCurrentUser()` returns the account behind the API key: `email`, `plan` (`AccountPlan`, capitalised as this endpoint sends it), the `api_usage` and `analyze_shorts` windows (`used`, `limit`, `remaining`, `resets_at`), `preferences` and `auto_upgrade_enabled`.
+
+`getAutoUpgrade()` reports whether auto-upgrade is on and eligible, the `current` step, the `next_step` with its `price`, and the `history` of automatic steps. `updateAutoUpgrade(true)` turns it on: every profile created beyond the plan's limit then charges the card for the next step without asking again.
+
+```php
+$upgrade = $client->getAutoUpgrade();
+
+if ($upgrade->eligible && ! $upgrade->enabled) {
+    echo $upgrade->next_step?->price?->amount; // full recurring price of the next step
+}
+```
 
 ## Response Objects
 
@@ -418,8 +491,8 @@ Client methods return typed response DTOs instead of plain arrays. The DTO prope
 ```php
 $response = $client->uploadVideo($data);
 
-$request_id = $response->request_id;
-$job_id = $response->job_id;
+$requestId = $response->request_id;
+$jobId = $response->job_id;
 $raw = $response->toArray();
 $status = $response->get('status');
 ```
@@ -483,6 +556,8 @@ Current response types:
 | `getAudience()` | `AudienceResponse` | Audience demographics, activity, follower history, profile actions, and benchmarks |
 | `getMedia()` | `MediaResponse` | `success`, `media`, `pagination`, X `from_snapshot`, `as_of`, `notice`, `live_limit_reason` |
 | `listScheduled()` | `ScheduledPostsResponse` | `scheduled_posts`, `total`, `limit`, `offset` |
+| `getScheduled()` | `ScheduledPostDetailsResponse` | `job_id`, `post_type`, `platforms`, `scheduled_date`, `form`, `media_urls`, `kept_files`, `editable`, `not_editable_reason` |
+| `getScheduledThumbnail()` | `ScheduledThumbnailResponse` | `job_id`, `thumbnail_url`, `retry_after` |
 | `editScheduled()` | `ScheduledPostResponse` | `success`, `job_id`, `scheduled_date`, `title`, `caption` |
 | `cancelScheduled()` | `CancelScheduledPostResponse` | `success`, `message`, `credits_refunded` |
 | `getQueueSettings()`, `updateQueueSettings()` | `QueueSettingsResponse` | `success`, `configured`, `queue_settings` (`timezone`, `slots`, `days_of_week`, `max_posts_per_slot`, `full_slots`, `slots_mode` (`QueueSlotsMode`), `effective_slots`, `auto_slots`, `auto_slots_info`, `auto_platforms`) |
@@ -497,11 +572,18 @@ Current response types:
 | `selectLinkedInPage()` | `LinkedInPagePinResponse` | `success`, `linkedin_page_id`, `linkedin_page_name` |
 | `listUsers()` | `UserProfilesResponse` | `success`, `profiles` (`username`, `display_name`, `created_at`, `social_accounts`), `limit`, `plan` (`UserPlan`) |
 | `getUser()`, `renameUser()` | `UserResponse` | `success`, `profile` |
-| `createUser()` | `CreateUserResponse` | `success`, `profile`, `auto_upgrade` (when creation moved the plan up; `from` and `to` use `AutoUpgradePlan` and `PlanAddon`) |
+| `createUser()` | `CreateUserResponse` | `success`, `profile`, `auto_upgrade` (when creation moved the plan up; `from` and `to` use `AccountPlan` and `PlanAddon`) |
 | `validateJwt()` | `ValidateJwtResponse` | `success`, `profile` (`username`, `social_accounts`, `ui_labels`, `client_approval`) |
 | `generateJwt()` | `JwtResponse` | `success`, `access_url`, `duration`, `settings_preserved` |
 | `configureNotifications()`, `configureWebhook()`, `getNotificationConfig()`, `deleteNotificationConfig()` | `NotificationConfigResponse` | `success`, `notifications` (`channels`, `webhook_url`, `webhook_secret`, `webhook_events`) |
 | `getUserPreferences()`, `updateUserPreferences()` | `UserPreferencesResponse` | `success`, `preferences->weekStartDay` (`WeekStartDay`) |
+| `sendTestNotification()`, `deleteProfileWebhook()` | `MessageResponse` | `success`, `message` |
+| `rotateWebhookSecret()` | `WebhookSecretResponse` | `success`, `webhook_secret` |
+| `getProfileWebhook()`, `configureProfileWebhook()` | `ProfileWebhookResponse` | `success`, `profile_username`, `webhook_url`, `webhook_events` (null for every event) |
+| `listWebhookDeliveries()` | `WebhookDeliveriesResponse` | `success`, `page`, `limit`, `total`, `has_more`, `retention_days`, `deliveries` (`WebhookDeliveryData`) |
+| `getWebhookDelivery()`, `redeliverWebhook()` | `WebhookDeliveryResponse` | `success`, `delivery` (`delivery_id`, `event`, `status`, `target`, `attempts`, `payload`, ...) |
+| `getCurrentUser()` | `CurrentUserResponse` | `success`, `message`, `email`, `plan` (`AccountPlan`), `api_usage`, `analyze_shorts`, `preferences`, `auto_upgrade_enabled` |
+| `getAutoUpgrade()`, `updateAutoUpgrade()` | `AutoUpgradeResponse` | `success`, `enabled`, `eligible`, `ineligible_reason`, `current`, `next_step` (with `price`), `history` (with `at`) |
 | `getPostComments()` | `CommentsResponse` | `success`, `comments`, `pagination`, `partial`, `warning`, X `source`, `from_snapshot`, `as_of`, `notice`, `live_limit_reason` |
 | `getFacebookPages()` | `FacebookPagesResponse` | `success`, `pages` (`FacebookPageData`), `page_pin_required` |
 | `getFacebookPage()` | `FacebookPageSelectionResponse` | `success`, `pages`, `selected_page_id`, `selected_page_name` |
@@ -613,10 +695,16 @@ Install dependencies:
 composer install
 ```
 
-Run the full quality gate:
+Run the static checks (Rector dry run, Pint and PHPStan):
 
 ```bash
 composer codecheck
+```
+
+Tests must also pass with 100% line coverage, which CI enforces:
+
+```bash
+composer test:coverage
 ```
 
 Individual checks:
@@ -624,7 +712,7 @@ Individual checks:
 ```bash
 composer test
 composer test:coverage
-composer test:analyse
+composer analyse
 composer test:lint
 composer test:refactor
 ```

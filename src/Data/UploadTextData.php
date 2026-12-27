@@ -19,15 +19,7 @@ final readonly class UploadTextData
         public PlatformOptions $options = new PlatformOptions,
         public ?string $idempotency_key = null,
     ) {
-        $platforms = self::platformsToValues($this->common->platform);
-        $hasXArticleTitle = in_array(Platform::X->value, $platforms, true)
-            && trim($this->options->x->x_article_title ?? '') !== '';
-
-        if (trim($this->common->title ?? '') === '' && ! $hasXArticleTitle) {
-            throw new InvalidArgumentException('title is required for text uploads.');
-        }
-
-        $unsupportedPlatforms = array_intersect($platforms, [
+        $unsupportedPlatforms = array_intersect(self::platformsToValues($this->common->platform), [
             Platform::TikTok->value,
             Platform::Instagram->value,
             Platform::YouTube->value,
@@ -37,7 +29,7 @@ final readonly class UploadTextData
             throw new InvalidArgumentException($unsupportedPlatforms[array_key_first($unsupportedPlatforms)].' is not supported for text uploads.');
         }
 
-        $this->options->validateForText($this->common->platform, $this->link_url);
+        $this->options->validate($this->common->platform);
     }
 
     /**
@@ -69,9 +61,9 @@ final readonly class UploadTextData
     public function toMultipart(): MultipartPayload
     {
         $payload = new MultipartPayload;
-        $this->common->addForTextTo($payload);
+        $this->common->addTo($payload);
         $payload->field('link_url', $this->link_url);
-        $this->options->addForText($payload, $this->common->platform, $this->link_url);
+        $this->options->addTo($payload);
 
         return $payload;
     }

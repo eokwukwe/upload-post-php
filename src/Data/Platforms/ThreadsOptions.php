@@ -6,7 +6,7 @@ namespace Softgeng\UploadPost\Data\Platforms;
 
 use InvalidArgumentException;
 use Softgeng\UploadPost\Data\Concerns\InteractsWithData;
-use Softgeng\UploadPost\Enums\UploadType;
+use Softgeng\UploadPost\Enums\ThreadsReplyControl;
 use Softgeng\UploadPost\Support\MultipartPayload;
 
 final readonly class ThreadsOptions
@@ -26,7 +26,7 @@ final readonly class ThreadsOptions
         public ?string $threads_thread_media_layout = null,
         public ?string $threads_topic_tag = null,
         public string|array|null $threads_alt_text = null,
-        public ?string $threads_reply_control = null,
+        public ?ThreadsReplyControl $threads_reply_control = null,
         public ?string $threads_reply_to_id = null,
         public ?string $threads_quote_post_id = null,
         public ?string $threads_link_attachment = null,
@@ -45,6 +45,7 @@ final readonly class ThreadsOptions
         public ?string $threads_gif_id = null,
         public ?bool $threads_ghost_post = null,
     ) {
+        self::stringListOrStringOrNull($threads_alt_text, 'threads_alt_text');
         if (! array_is_list($threads_text_spoilers)) {
             throw new InvalidArgumentException('threads_text_spoilers must be a list.');
         }
@@ -69,7 +70,7 @@ final readonly class ThreadsOptions
                 throw new InvalidArgumentException("Invalid {$field}.");
             }
         }
-        $ranges = $data['threads_text_spoilers'] ?? [];
+        $ranges = self::isBlank($data['threads_text_spoilers'] ?? null) ? [] : $data['threads_text_spoilers'];
         if (is_string($ranges)) {
             $ranges = json_decode($ranges, true);
         }
@@ -82,7 +83,7 @@ final readonly class ThreadsOptions
             threads_thread_media_layout: self::requestString($data['threads_thread_media_layout'] ?? null, 'threads_thread_media_layout'),
             threads_topic_tag: self::requestString($data['threads_topic_tag'] ?? null, 'threads_topic_tag'),
             threads_alt_text: self::stringListOrStringOrNull($data['threads_alt_text'] ?? null, 'threads_alt_text'),
-            threads_reply_control: self::requestString($data['threads_reply_control'] ?? null, 'threads_reply_control'),
+            threads_reply_control: self::requestEnum($data['threads_reply_control'] ?? null, 'threads_reply_control', ThreadsReplyControl::class),
             threads_reply_to_id: self::requestString($data['threads_reply_to_id'] ?? null, 'threads_reply_to_id'),
             threads_quote_post_id: self::requestString($data['threads_quote_post_id'] ?? null, 'threads_quote_post_id'),
             threads_link_attachment: self::requestString($data['threads_link_attachment'] ?? null, 'threads_link_attachment'),
@@ -108,76 +109,33 @@ final readonly class ThreadsOptions
      */
     public function toArray(): array
     {
-        return self::withoutBlankValues(get_object_vars($this));
+        return self::withoutBlankValues(['threads_reply_control' => $this->threads_reply_control?->value] + get_object_vars($this));
     }
 
-    public function validate(): void
+    public function addTo(MultipartPayload $payload): void
     {
-        if ($this->hasText($this->threads_reply_control)
-            && ! in_array(trim((string) $this->threads_reply_control), [
-                'everyone',
-                'accounts_you_follow',
-                'mentioned_only',
-                'parent_post_author_only',
-                'followers_only',
-                'followers',
-            ], true)) {
-            throw new InvalidArgumentException('Invalid threads_reply_control value.');
-        }
-    }
-
-    public function validateForText(): void
-    {
-        if ($this->threads_ghost_post && ($this->threads_gif_id !== null
-            || $this->threads_link_attachment !== null || $this->threads_poll_options !== [] || $this->threads_quote_post_id !== null
-            || $this->threads_reply_to_id !== null || $this->threads_topic_tag !== null || $this->threads_reply_control !== null
-            || $this->threads_is_made_with_ai || $this->threads_location_id !== null || $this->threads_share_to_instagram
-            || $this->threads_share_to_instagram_dark_mode || $this->threads_enable_reply_approvals
-            || $this->threads_allowlisted_country_codes !== null || $this->threads_long_text_as_post)) {
-            throw new InvalidArgumentException('threads_ghost_post supports only text spoilers.');
-        }
-    }
-
-    public function addTo(MultipartPayload $payload, UploadType $type): void
-    {
-        if ($type === UploadType::Document) {
-            return;
-        }
-        $payload->field('threads_location_id', $this->threads_location_id);
-        $payload->field('threads_allowlisted_country_codes', $this->threads_allowlisted_country_codes);
-        $payload->field('threads_share_to_instagram', $this->threads_share_to_instagram);
-        $payload->field('threads_share_to_instagram_dark_mode', $this->threads_share_to_instagram_dark_mode);
-        $payload->field('threads_enable_reply_approvals', $this->threads_enable_reply_approvals);
-        $payload->field('threads_is_made_with_ai', $this->threads_is_made_with_ai);
-        $payload->json('threads_text_spoilers', $this->threads_text_spoilers);
-        if ($type === UploadType::Text) {
-            $payload->field('threads_gif_id', $this->threads_gif_id);
-            $payload->field('threads_ghost_post', $this->threads_ghost_post);
-            $payload->field('threads_long_text_as_post', $this->threads_long_text_as_post);
-        } else {
-            $payload->field('threads_spoiler_media', $this->threads_spoiler_media);
-        }
-
-        if ($type === UploadType::Photos) {
-            $payload->field('threads_thread_media_layout', $this->threads_thread_media_layout);
-            $payload->json('threads_alt_text', $this->threads_alt_text);
-        }
-
-        $payload->field('threads_topic_tag', $this->threads_topic_tag);
-        $payload->field('threads_title', $this->threads_title);
-        $payload->field('threads_first_comment', $this->threads_first_comment);
-        $payload->field('threads_reply_control', $this->threads_reply_control);
-        $payload->field('threads_reply_to_id', $this->threads_reply_to_id);
-        $payload->field('threads_quote_post_id', $this->threads_quote_post_id);
-
-        if ($type === UploadType::Video) {
-            $payload->field(is_array($this->threads_alt_text) ? 'threads_alt_text[]' : 'threads_alt_text', $this->threads_alt_text);
-        }
-
-        if ($type === UploadType::Text) {
-            $payload->field('threads_link_attachment', $this->threads_link_attachment);
-            $payload->field('threads_poll_options[]', $this->threads_poll_options);
-            $payload->field('threads_auto_publish_text', $this->threads_auto_publish_text);
-        }
+        $payload->field('threads_location_id', $this->threads_location_id)
+            ->field('threads_allowlisted_country_codes', $this->threads_allowlisted_country_codes)
+            ->field('threads_share_to_instagram', $this->threads_share_to_instagram)
+            ->field('threads_share_to_instagram_dark_mode', $this->threads_share_to_instagram_dark_mode)
+            ->field('threads_enable_reply_approvals', $this->threads_enable_reply_approvals)
+            ->field('threads_is_made_with_ai', $this->threads_is_made_with_ai)
+            ->json('threads_text_spoilers', $this->threads_text_spoilers)
+            ->field('threads_gif_id', $this->threads_gif_id)
+            ->field('threads_ghost_post', $this->threads_ghost_post)
+            ->field('threads_long_text_as_post', $this->threads_long_text_as_post)
+            ->field('threads_spoiler_media', $this->threads_spoiler_media)
+            ->field('threads_thread_media_layout', $this->threads_thread_media_layout)
+            // Both media endpoints document threads_alt_text[] for one alt text per item.
+            ->field(is_array($this->threads_alt_text) ? 'threads_alt_text[]' : 'threads_alt_text', $this->threads_alt_text)
+            ->field('threads_topic_tag', $this->threads_topic_tag)
+            ->field('threads_title', $this->threads_title)
+            ->field('threads_first_comment', $this->threads_first_comment)
+            ->field('threads_reply_control', $this->threads_reply_control)
+            ->field('threads_reply_to_id', $this->threads_reply_to_id)
+            ->field('threads_quote_post_id', $this->threads_quote_post_id)
+            ->field('threads_link_attachment', $this->threads_link_attachment)
+            ->field('threads_poll_options[]', $this->threads_poll_options)
+            ->field('threads_auto_publish_text', $this->threads_auto_publish_text);
     }
 }

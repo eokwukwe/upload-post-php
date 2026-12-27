@@ -9,19 +9,13 @@ use Softgeng\UploadPost\Enums\Platform;
 final readonly class DeleteCommentData extends CommentRequestData
 {
     public function __construct(
+        public Platform $platform,
         public string $user,
         public string $comment_id,
-        public Platform $platform = Platform::Instagram,
         public ?string $post_id = null,
     ) {
         self::requireCommentValue($this->user, 'user');
         self::requireCommentValue($this->comment_id, 'comment_id');
-
-        $platform = $this->platform->value;
-
-        if ($platform === Platform::LinkedIn->value) {
-            self::requireCommentValue($this->post_id, 'post_id');
-        }
     }
 
     /**
@@ -32,9 +26,9 @@ final readonly class DeleteCommentData extends CommentRequestData
         self::checkFields($data);
 
         return new self(
+            platform: self::commentPlatformFrom($data['platform'] ?? null),
             user: self::requestString($data['user'] ?? null, 'user') ?? '',
             comment_id: self::requestString($data['comment_id'] ?? null, 'comment_id') ?? '',
-            platform: self::commentPlatformFrom($data['platform'] ?? null),
             post_id: self::requestString($data['post_id'] ?? null, 'post_id'),
         );
     }

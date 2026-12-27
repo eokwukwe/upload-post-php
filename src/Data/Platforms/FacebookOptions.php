@@ -11,7 +11,6 @@ use Softgeng\UploadPost\Enums\FacebookLongReel;
 use Softgeng\UploadPost\Enums\FacebookMediaType;
 use Softgeng\UploadPost\Enums\FacebookUnpublishedContentType;
 use Softgeng\UploadPost\Enums\FacebookVideoState;
-use Softgeng\UploadPost\Enums\UploadType;
 use Softgeng\UploadPost\Support\Iso8601;
 use Softgeng\UploadPost\Support\Media;
 use Softgeng\UploadPost\Support\MultipartPayload;
@@ -53,16 +52,26 @@ final readonly class FacebookOptions
         public string|object|null $facebook_thumbnail = null,
         public ?string $facebook_backdated_time = null,
         public ?FacebookBackdatedTimeGranularity $facebook_backdated_time_granularity = null,
+        public ?string $cover_url = null,
+        public string|object|null $cover_image = null,
     ) {
-        if ($facebook_backdated_time !== null) {
-            if (! ctype_digit($facebook_backdated_time) && ! Iso8601::isDate($facebook_backdated_time)) {
-                throw new InvalidArgumentException('facebook_backdated_time must be a Unix timestamp or ISO 8601 date.');
-            }
-        } elseif ($facebook_backdated_time_granularity instanceof FacebookBackdatedTimeGranularity) {
-            throw new InvalidArgumentException('facebook_backdated_time_granularity requires facebook_backdated_time.');
+        self::stringListOrStringOrNull($facebook_alt_text, 'facebook_alt_text');
+        if (! self::isBlank($facebook_backdated_time) && ! ctype_digit($facebook_backdated_time) && ! Iso8601::isDate($facebook_backdated_time)) {
+            throw new InvalidArgumentException('facebook_backdated_time must be a Unix timestamp or ISO 8601 date.');
         }
-        $this->validateTargeting($facebook_targeting, 'facebook_targeting');
-        $this->validateTargeting($facebook_feed_targeting, 'facebook_feed_targeting');
+        self::validateTargeting($facebook_targeting, 'facebook_targeting');
+        self::validateTargeting($facebook_feed_targeting, 'facebook_feed_targeting');
+        // Multipart file fields cannot carry a URL.
+        if (self::mediaIsUrl($cover_image)) {
+            throw new InvalidArgumentException('URLs must use cover_url instead of cover_image.');
+        }
+        if (! self::isBlank($facebook_thumbnail)) {
+            $file = $facebook_thumbnail instanceof Media ? $facebook_thumbnail : Media::from($facebook_thumbnail);
+            $file->validate('facebook_thumbnail');
+            if ($file->isUrl()) {
+                throw new InvalidArgumentException('facebook_thumbnail requires a local file.');
+            }
+        }
     }
 
     /**
@@ -75,9 +84,6 @@ final readonly class FacebookOptions
             if (isset($data[$key]) && ! is_string($data[$key]) && ! is_int($data[$key])) {
                 throw new InvalidArgumentException("Invalid {$key}.");
             }
-        }
-        if (isset($data['facebook_thumbnail']) && ! is_string($data['facebook_thumbnail']) && ! is_object($data['facebook_thumbnail'])) {
-            throw new InvalidArgumentException('Invalid facebook_thumbnail.');
         }
 
         return new self(
@@ -102,9 +108,11 @@ final readonly class FacebookOptions
             facebook_first_comment: self::requestString($data['facebook_first_comment'] ?? null, 'facebook_first_comment'),
             facebook_sponsor_id: isset($data['facebook_sponsor_id']) ? (string) $data['facebook_sponsor_id'] : null,
             facebook_long_reel: self::requestEnum($data['facebook_long_reel'] ?? null, 'facebook_long_reel', FacebookLongReel::class),
-            facebook_thumbnail: $data['facebook_thumbnail'] ?? null,
+            facebook_thumbnail: self::mediaInputOrNull($data['facebook_thumbnail'] ?? null, 'facebook_thumbnail'),
             facebook_backdated_time: isset($data['facebook_backdated_time']) ? (string) $data['facebook_backdated_time'] : null,
             facebook_backdated_time_granularity: self::requestEnum($data['facebook_backdated_time_granularity'] ?? null, 'facebook_backdated_time_granularity', FacebookBackdatedTimeGranularity::class),
+            cover_url: self::requestString($data['cover_url'] ?? null, 'cover_url'),
+            cover_image: self::mediaInputOrNull($data['cover_image'] ?? null, 'cover_image'),
         );
     }
 
@@ -138,104 +146,44 @@ final readonly class FacebookOptions
             'facebook_title' => $this->facebook_title,
             'facebook_description' => $this->facebook_description,
             'facebook_first_comment' => $this->facebook_first_comment,
+            'cover_url' => $this->cover_url,
+            'cover_image' => $this->cover_image,
         ]);
     }
 
-    public function validateForVideo(): void
+    public function addTo(MultipartPayload $payload): void
     {
-        $this->validateMediaType($this->facebook_media_type, ['REELS', 'STORIES', 'VIDEO'], 'Facebook video');
-        if ($this->facebook_sponsor_id !== null && $this->facebook_media_type !== FacebookMediaType::Video) {
-            throw new InvalidArgumentException('facebook_sponsor_id requires Facebook VIDEO.');
-        }
-        if ($this->facebook_secret !== null && $this->facebook_media_type !== FacebookMediaType::Video) {
-            throw new InvalidArgumentException('facebook_secret requires Facebook VIDEO.');
-        }
-        if ($this->facebook_long_reel instanceof FacebookLongReel && ($this->facebook_media_type ?? FacebookMediaType::Reels) !== FacebookMediaType::Reels) {
-            throw new InvalidArgumentException('facebook_long_reel requires Facebook REELS.');
-        }
-        if ($this->facebook_thumbnail !== null) {
-            $file = $this->facebook_thumbnail instanceof Media ? $this->facebook_thumbnail : Media::from($this->facebook_thumbnail);
-            $file->validate('facebook_thumbnail');
-            if ($file->isUrl() || $this->facebook_media_type === FacebookMediaType::Stories) {
-                throw new InvalidArgumentException('facebook_thumbnail requires a local file for VIDEO or REELS.');
-            }
-        }
-    }
-
-    public function validateForPhotos(): void
-    {
-        $this->validateMediaType($this->facebook_media_type, ['POSTS', 'STORIES'], 'Facebook photo');
-        if ($this->facebook_sponsor_id !== null && $this->facebook_media_type === FacebookMediaType::Stories) {
-            throw new InvalidArgumentException('facebook_sponsor_id is unavailable on Stories.');
-        }
-        if ($this->facebook_secret !== null) {
-            throw new InvalidArgumentException('facebook_secret is only supported on Facebook video uploads.');
-        }
-    }
-
-    public function validateForText(?string $linkUrl): void
-    {
-        $hasCallToAction = is_array($this->facebook_call_to_action)
-            ? $this->facebook_call_to_action !== []
-            : $this->hasText($this->facebook_call_to_action);
-
-        if (
-            $hasCallToAction
-            && ! $this->hasText($this->facebook_link_url)
-            && ! $this->hasText($linkUrl)
-        ) {
-            throw new InvalidArgumentException('facebook_call_to_action requires facebook_link_url or link_url.');
-        }
-    }
-
-    public function addTo(MultipartPayload $payload, UploadType $type): void
-    {
-        $payload->field('facebook_page_id', $this->facebook_page_id);
-        $payload->field('facebook_sponsor_id', $this->facebook_sponsor_id);
-        if ($type === UploadType::Text || $this->facebook_media_type !== FacebookMediaType::Stories) {
-            $payload->field('facebook_place_id', $this->facebook_place_id);
-        }
-
-        if ($type !== UploadType::Text) {
-            $payload->field('facebook_media_type', $this->facebook_media_type);
-            $payload->field('facebook_description', $this->facebook_description);
-            $payload->field('facebook_no_story', $this->facebook_no_story);
-        }
-        $payload->field('facebook_title', $this->facebook_title);
-        $payload->field('facebook_first_comment', $this->facebook_first_comment);
-        $payload->json('facebook_targeting', $this->facebook_targeting);
-        $payload->json('facebook_feed_targeting', $this->facebook_feed_targeting);
-
-        if ($type === UploadType::Video) {
-            $payload->field('facebook_long_reel', $this->facebook_long_reel);
-            if ($this->facebook_thumbnail !== null) {
-                $payload->media('facebook_thumbnail', $this->facebook_thumbnail instanceof Media ? $this->facebook_thumbnail : Media::from($this->facebook_thumbnail));
-            }
-            $payload->field('video_state', $this->video_state);
-            $payload->field('facebook_secret', $this->facebook_secret);
-            $payload->field('facebook_collaborators[]', $this->facebook_collaborators);
-            $payload->field('facebook_is_ai_generated', $this->facebook_is_ai_generated);
-            $payload->field('facebook_unpublished_content_type', $this->facebook_unpublished_content_type);
-        }
-
-        if ($type === UploadType::Photos) {
-            $payload->json('facebook_alt_text', $this->facebook_alt_text);
-        }
-
-        if ($type === UploadType::Text) {
-            $payload->field('facebook_backdated_time', $this->facebook_backdated_time);
-            $payload->field('facebook_backdated_time_granularity', $this->facebook_backdated_time_granularity);
-            $payload->field('facebook_link_url', $this->facebook_link_url);
-            $payload->json('facebook_call_to_action', $this->facebook_call_to_action);
-            $payload->json('facebook_child_attachments', $this->facebook_child_attachments);
-            $payload->field('facebook_multi_share_end_card', $this->facebook_multi_share_end_card);
-        }
+        $payload->field('facebook_page_id', $this->facebook_page_id)
+            ->field('facebook_sponsor_id', $this->facebook_sponsor_id)
+            ->field('facebook_place_id', $this->facebook_place_id)
+            ->field('facebook_media_type', $this->facebook_media_type)
+            ->field('facebook_description', $this->facebook_description)
+            ->field('facebook_no_story', $this->facebook_no_story)
+            ->field('facebook_title', $this->facebook_title)
+            ->field('facebook_first_comment', $this->facebook_first_comment)
+            ->json('facebook_targeting', $this->facebook_targeting)
+            ->json('facebook_feed_targeting', $this->facebook_feed_targeting)
+            ->field('facebook_long_reel', $this->facebook_long_reel)
+            ->media('facebook_thumbnail', $this->facebook_thumbnail)
+            ->field('video_state', $this->video_state)
+            ->field('facebook_secret', $this->facebook_secret)
+            // A list repeats facebook_collaborators[]; a CSV string is sent as documented, under the plain name.
+            ->field(is_array($this->facebook_collaborators) ? 'facebook_collaborators[]' : 'facebook_collaborators', $this->facebook_collaborators)
+            ->field('facebook_is_ai_generated', $this->facebook_is_ai_generated)
+            ->field('facebook_unpublished_content_type', $this->facebook_unpublished_content_type)
+            ->json('facebook_alt_text', $this->facebook_alt_text)
+            ->field('facebook_backdated_time', $this->facebook_backdated_time)
+            ->field('facebook_backdated_time_granularity', $this->facebook_backdated_time_granularity)
+            ->field('facebook_link_url', $this->facebook_link_url)
+            ->json('facebook_call_to_action', $this->facebook_call_to_action)
+            ->json('facebook_child_attachments', $this->facebook_child_attachments)
+            ->field('facebook_multi_share_end_card', $this->facebook_multi_share_end_card);
     }
 
     /** @return array<string, mixed>|null */
     private static function targeting(mixed $value, string $field): ?array
     {
-        if ($value === null) {
+        if (self::isBlank($value)) {
             return null;
         }
         if (is_string($value)) {
@@ -275,15 +223,12 @@ final readonly class FacebookOptions
     }
 
     /** @param array<array-key, mixed>|null $value */
-    private function validateTargeting(?array $value, string $field): void
+    private static function validateTargeting(?array $value, string $field): void
     {
         if ($value === null) {
             return;
         }
-        if ($this->facebook_media_type === FacebookMediaType::Stories) {
-            throw new InvalidArgumentException("{$field} is not supported for Facebook Stories.");
-        }
-        if ($value === [] || array_filter(array_keys($value), is_int(...))) {
+        if (array_filter(array_keys($value), is_int(...))) {
             throw new InvalidArgumentException("{$field} must be an associative array.");
         }
     }

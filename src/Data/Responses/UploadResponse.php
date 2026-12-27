@@ -29,6 +29,7 @@ final readonly class UploadResponse extends ApiResponse
         public ?string $approval_id = null,
         public ?UploadStatus $approval_status = null,
         public ?bool $queued = null,
+        public ?bool $idempotent_replay = null,
     ) {
         parent::__construct($raw);
     }
@@ -53,6 +54,7 @@ final readonly class UploadResponse extends ApiResponse
             approval_id: self::stringOrNull($raw['approval_id'] ?? null),
             approval_status: UploadStatus::tryFrom(self::stringOrNull($raw['approval_status'] ?? null) ?? ''),
             queued: self::boolOrNull($raw['queued'] ?? null),
+            idempotent_replay: self::boolOrNull($raw['idempotent_replay'] ?? null),
         );
     }
 }

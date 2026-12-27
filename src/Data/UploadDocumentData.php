@@ -42,7 +42,7 @@ final readonly class UploadDocumentData
         if ($platform !== [Platform::LinkedIn]) {
             throw new InvalidArgumentException('Document platforms must include LinkedIn only.');
         }
-        $options->validateDestinations($platform);
+        $options->validate($platform);
     }
 
     /**
@@ -95,7 +95,7 @@ final readonly class UploadDocumentData
             ->field('scheduled_date', self::date($this->scheduled_date))
             ->field('timezone', $this->timezone);
 
-        $this->options->addForDocument($payload);
+        $this->options->addTo($payload);
 
         return $payload;
     }

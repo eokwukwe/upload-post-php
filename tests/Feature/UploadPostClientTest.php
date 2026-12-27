@@ -154,9 +154,9 @@ it('does not retry JSON mutations but retries read requests', function (): void 
     $client = new UploadPostClient(new UploadPostConfig(apiKey: 'test'), $http);
 
     expect(fn (): CreateCommentResponse => $client->createComment(new CreateCommentData(
+        platform: Platform::Facebook,
         user: 'profile',
         message: 'Hello',
-        platform: Platform::Facebook,
         post_id: 'post_123',
     )))->toThrow(UploadPostException::class)
         ->and($client->getStatus('req_123')->status)->toBe(UploadStatus::Completed)
@@ -263,12 +263,42 @@ it('wraps illuminate connection exceptions', function (): void {
         ->toThrow(UploadPostConnectionException::class, 'Could not connect to Upload-Post API: network down');
 });
 
-it('wraps unexpected request exceptions', function (): void {
+it('reports thrown HTTP error responses as API errors and lets other exceptions propagate', function (): void {
     $http = new HttpFactory;
-    $http->fake(fn (): never => throw new RuntimeException('boom'));
+    $http->fake(fn (): never => throw new Illuminate\Http\Client\RequestException(new Illuminate\Http\Client\Response(new GuzzleHttp\Psr7\Response(502, [], '{"message":"Bad gateway"}'))));
+    $other = new HttpFactory;
+    $other->fake(fn (): never => throw new RuntimeException('boom'));
 
-    $client = new UploadPostClient(new UploadPostConfig(apiKey: 'test'), $http);
-
-    expect(fn (): Softgeng\UploadPost\Data\Responses\StatusResponse => $client->getStatus('req_123'))
-        ->toThrow(UploadPostConnectionException::class, 'Upload-Post request failed: boom');
+    expect(fn (): Softgeng\UploadPost\Data\Responses\StatusResponse => (new UploadPostClient(new UploadPostConfig(apiKey: 'test', retryTimes: 1), $http))->getStatus('req_123'))
+        ->toThrow(function (UploadPostException $e): void {
+            expect($e->status)->toBe(502)->and($e->getMessage())->toBe('Upload-Post API error [502]: Bad gateway');
+        })
+        ->and(fn (): Softgeng\UploadPost\Data\Responses\StatusResponse => (new UploadPostClient(new UploadPostConfig(apiKey: 'test'), $other))->getStatus('req_123'))
+        ->toThrow(RuntimeException::class, 'boom');
 });
+
+it('retries reads only after connection failures and server errors', function (int|string $first, int $attempts): void {
+    $http = new HttpFactory;
+    $count = 0;
+    $http->fake(function () use (&$count, $first, $http) {
+        $count++;
+        if ($count === 1 && $first === 'connection') {
+            throw new ConnectionException('reset');
+        }
+
+        return $http->response(['status' => 'completed'], $count === 1 ? $first : 200);
+    });
+    $client = new UploadPostClient(new UploadPostConfig(apiKey: 'test', retrySleepMs: 0), $http);
+
+    try {
+        $client->getStatus('req_123');
+    } catch (UploadPostException) {
+    }
+
+    expect($count)->toBe($attempts);
+})->with([
+    'connection failure' => ['connection', 2],
+    'server error' => [503, 2],
+    'rate limit' => [429, 1],
+    'client error' => [404, 1],
+]);

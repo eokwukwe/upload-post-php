@@ -29,20 +29,7 @@ final readonly class TikTokLocationsResponse extends ApiResponse
             $raw,
             self::boolOrNull(Arr::get($raw, 'success')),
             self::stringOrNull(Arr::get($raw, 'query')),
-            self::locationsFrom(Arr::get($raw, 'locations')),
+            self::listOf(Arr::get($raw, 'locations'), TikTokLocationData::fromArray(...)),
         );
-    }
-
-    /** @return list<TikTokLocationData> */
-    private static function locationsFrom(mixed $value): array
-    {
-        if (! is_array($value)) {
-            return [];
-        }
-
-        return array_values(array_map(
-            static fn (mixed $location): TikTokLocationData => TikTokLocationData::fromArray(is_array($location) ? $location : []),
-            $value,
-        ));
     }
 }

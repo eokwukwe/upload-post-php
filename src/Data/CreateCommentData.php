@@ -10,9 +10,9 @@ use Softgeng\UploadPost\Enums\Platform;
 final readonly class CreateCommentData extends CommentRequestData
 {
     public function __construct(
+        public Platform $platform,
         public string $user,
         public ?string $message = null,
-        public Platform $platform = Platform::Instagram,
         public ?string $comment_id = null,
         public ?string $post_id = null,
         public ?string $post_url = null,
@@ -23,34 +23,6 @@ final readonly class CreateCommentData extends CommentRequestData
         public string|object|null $image = null,
     ) {
         self::requireCommentValue($this->user, 'user');
-        $platform = $this->platform->value;
-
-        if ($platform !== Platform::TikTok->value || ($this->image_url === null && $this->image === null)) {
-            self::requireCommentValue($this->message, 'message');
-        }
-
-        if ($platform === Platform::TikTok->value) {
-            self::requireCommentValue($this->post_id, 'post_id');
-
-            if (self::hasCommentValue($this->post_url)) {
-                throw new InvalidArgumentException('post_url cannot be used for TikTok comments; use post_id.');
-            }
-        } else {
-            self::requireExactlyOneCommentTarget([$this->comment_id, $this->post_id, $this->post_url]);
-        }
-
-        if ($platform !== Platform::Facebook->value
-            && ($this->attachment_url !== null || $this->attachment_share_url !== null)) {
-            throw new InvalidArgumentException('attachment_url and attachment_share_url are only supported for Facebook comments.');
-        }
-
-        if ($platform !== Platform::LinkedIn->value && $this->target_linkedin_page_id !== null) {
-            throw new InvalidArgumentException('target_linkedin_page_id is only supported for LinkedIn comments.');
-        }
-
-        if ($platform !== Platform::TikTok->value && ($this->image_url !== null || $this->image !== null)) {
-            throw new InvalidArgumentException('image_url and image are only supported for TikTok comments.');
-        }
 
         if (self::mediaIsUrl($this->image)) {
             throw new InvalidArgumentException('image must be a local file input; use image_url for URLs.');
@@ -65,9 +37,9 @@ final readonly class CreateCommentData extends CommentRequestData
         self::checkFields($data);
 
         return new self(
+            platform: self::commentPlatformFrom($data['platform'] ?? null),
             user: self::requestString($data['user'] ?? null, 'user') ?? '',
             message: self::requestString($data['message'] ?? null, 'message'),
-            platform: self::commentPlatformFrom($data['platform'] ?? null),
             comment_id: self::requestString($data['comment_id'] ?? null, 'comment_id'),
             post_id: self::requestString($data['post_id'] ?? null, 'post_id'),
             post_url: self::requestString($data['post_url'] ?? null, 'post_url'),

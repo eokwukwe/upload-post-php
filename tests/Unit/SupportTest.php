@@ -6,6 +6,7 @@ use Illuminate\Http\UploadedFile;
 use Softgeng\UploadPost\Support\Arr;
 use Softgeng\UploadPost\Support\Media;
 use Softgeng\UploadPost\Support\UploadPostConfig;
+use Softgeng\UploadPost\Support\WebhookSignature;
 
 test('arr get reads direct nested and default values', function (): void {
     $array = ['profile' => ['name' => 'upload-post'], 'count' => 3];
@@ -141,4 +142,20 @@ test('upload post config rejects blank api keys and trims base url', function ()
     ]);
 
     expect($config->baseUrl)->toBe('https://api.example.com');
+});
+
+test('webhook signatures verify the raw body, timestamp window and signature', function (): void {
+    $body = '{"event":"upload_completed"}';
+    $now = (string) time();
+    $signature = 'sha256='.hash_hmac('sha256', "{$now}.{$body}", 'whsec_1');
+    $old = (string) (time() - 301);
+
+    expect(WebhookSignature::verify('whsec_1', $body, $signature, $now))->toBeTrue()
+        ->and(WebhookSignature::verify('whsec_2', $body, $signature, $now))->toBeFalse()
+        ->and(WebhookSignature::verify('whsec_1', $body.' ', $signature, $now))->toBeFalse()
+        ->and(WebhookSignature::verify('whsec_1', $body, 'sha256='.hash_hmac('sha256', "{$old}.{$body}", 'whsec_1'), $old))->toBeFalse()
+        ->and(WebhookSignature::verify('whsec_1', $body, null, $now))->toBeFalse()
+        ->and(WebhookSignature::verify('whsec_1', $body, $signature, null))->toBeFalse()
+        ->and(WebhookSignature::verify('whsec_1', $body, $signature, '-1'))->toBeFalse()
+        ->and(WebhookSignature::verify('', $body, 'sha256='.hash_hmac('sha256', "{$now}.{$body}", ''), $now))->toBeFalse();
 });

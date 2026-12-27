@@ -45,9 +45,6 @@ final readonly class YouTubeOptions
         public array $youtube_localizations = [],
         public ?string $youtube_brand_partner = null,
     ) {
-        if ($youtube_localizations !== [] && ! $this->hasText($defaultLanguage)) {
-            throw new InvalidArgumentException('youtube_localizations requires defaultLanguage.');
-        }
         $this->validateTracksAndTranslations($youtube_subtitles, $youtube_localizations);
     }
 
@@ -57,15 +54,12 @@ final readonly class YouTubeOptions
     public static function fromArray(array $data): self
     {
         self::checkFields($data);
-        $localizations = $data['youtube_localizations'] ?? [];
+        $localizations = self::isBlank($data['youtube_localizations'] ?? null) ? [] : $data['youtube_localizations'];
         if (is_string($localizations)) {
             $localizations = json_decode($localizations, true);
         }
         if (! is_array($localizations)) {
             throw new InvalidArgumentException('youtube_localizations must be a language map.');
-        }
-        if (isset($data['youtube_brand_partner']) && ! is_string($data['youtube_brand_partner'])) {
-            throw new InvalidArgumentException('youtube_brand_partner must be a string.');
         }
 
         return new self(
@@ -91,7 +85,7 @@ final readonly class YouTubeOptions
             youtube_description: self::requestString($data['youtube_description'] ?? null, 'youtube_description'),
             youtube_first_comment: self::requestString($data['youtube_first_comment'] ?? null, 'youtube_first_comment'),
             youtube_localizations: $localizations,
-            youtube_brand_partner: $data['youtube_brand_partner'] ?? null,
+            youtube_brand_partner: self::requestString($data['youtube_brand_partner'] ?? null, 'youtube_brand_partner'),
         );
     }
 
@@ -129,13 +123,6 @@ final readonly class YouTubeOptions
             'youtube_description' => $this->youtube_description,
             'youtube_first_comment' => $this->youtube_first_comment,
         ]);
-    }
-
-    public function validateForVideo(): void
-    {
-        if ($this->hasText($this->allowedCountries) && $this->hasText($this->blockedCountries)) {
-            throw new InvalidArgumentException('allowedCountries and blockedCountries cannot be used together.');
-        }
     }
 
     public function addTo(MultipartPayload $payload): void
@@ -193,7 +180,7 @@ final readonly class YouTubeOptions
         foreach ($youtube_localizations as $language => $translation) {
             if (! is_string($language)
                 || ! is_array($translation) || array_diff_key($translation, ['title' => true, 'description' => true])
-                || ! is_string($translation['title'] ?? null) || trim($translation['title']) === ''
+                || ! is_string($translation['title'] ?? null)
                 || (array_key_exists('description', $translation) && ! is_string($translation['description']))) {
                 throw new InvalidArgumentException("Invalid youtube_localizations entry for {$language}.");
             }

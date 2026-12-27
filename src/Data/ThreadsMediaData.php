@@ -13,6 +13,8 @@ final readonly class ThreadsMediaData extends ResponseData
 {
     /**
      * @param  array<string, mixed>  $raw
+     * @param  string|null  $quoted_post  Id of the quoted post
+     * @param  string|null  $reposted_post  Id of the reposted post
      * @param  array<array-key, mixed>  $text_entities  Spoiler ranges, as Threads returns them
      * @param  array<array-key, mixed>  $text_attachment
      * @param  array<array-key, mixed>  $poll_attachment  Options with vote percentages, `total_votes` and `expiration_timestamp`
@@ -23,8 +25,8 @@ final readonly class ThreadsMediaData extends ResponseData
         public ?string $shortcode = null,
         public ?string $media_product_type = null,
         public ?bool $is_quote_post = null,
-        public mixed $quoted_post = null,
-        public mixed $reposted_post = null,
+        public ?string $quoted_post = null,
+        public ?string $reposted_post = null,
         public ?string $topic_tag = null,
         public ?string $gif_url = null,
         public ?string $link_attachment_url = null,
@@ -46,8 +48,9 @@ final readonly class ThreadsMediaData extends ResponseData
             shortcode: self::stringOrNull($raw['shortcode'] ?? null),
             media_product_type: self::stringOrNull($raw['media_product_type'] ?? null),
             is_quote_post: self::boolOrNull($raw['is_quote_post'] ?? null),
-            quoted_post: $raw['quoted_post'] ?? null,
-            reposted_post: $raw['reposted_post'] ?? null,
+            // Threads returns both as an {id} object.
+            quoted_post: self::stringOrNull(self::arrayOrEmpty($raw['quoted_post'] ?? null)['id'] ?? null),
+            reposted_post: self::stringOrNull(self::arrayOrEmpty($raw['reposted_post'] ?? null)['id'] ?? null),
             topic_tag: self::stringOrNull($raw['topic_tag'] ?? null),
             gif_url: self::stringOrNull($raw['gif_url'] ?? null),
             link_attachment_url: self::stringOrNull($raw['link_attachment_url'] ?? null),

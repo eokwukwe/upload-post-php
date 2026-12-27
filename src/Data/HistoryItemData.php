@@ -44,6 +44,7 @@ final readonly class HistoryItemData extends ResponseData
         public array $warnings = [],
         public ?bool $first_comment_posted = null,
         public ?bool $first_comment_posted_late = null,
+        public ?string $error_code = null,
     ) {
         parent::__construct($raw);
     }
@@ -80,6 +81,7 @@ final readonly class HistoryItemData extends ResponseData
             self::stringsOf($raw['warnings'] ?? null),
             self::boolOrNull($raw['first_comment_posted'] ?? null),
             self::boolOrNull($raw['first_comment_posted_late'] ?? null),
+            self::stringOrNull($raw['error_code'] ?? null),
         );
     }
 }

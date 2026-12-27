@@ -8,8 +8,6 @@ use InvalidArgumentException;
 use Softgeng\UploadPost\Data\Concerns\InteractsWithData;
 use Softgeng\UploadPost\Enums\InstagramMediaType;
 use Softgeng\UploadPost\Enums\InstagramShareMode;
-use Softgeng\UploadPost\Enums\UploadType;
-use Softgeng\UploadPost\Support\Media;
 use Softgeng\UploadPost\Support\MultipartPayload;
 
 final readonly class InstagramOptions
@@ -45,9 +43,10 @@ final readonly class InstagramOptions
         public ?int $instagram_audio_volume = null,
         public ?int $instagram_video_volume = null,
     ) {
-        if ($instagram_poll !== null) {
+        self::stringListOrStringOrNull($instagram_alt_text, 'instagram_alt_text');
+        if (! self::isBlank($instagram_poll)) {
             $options = is_string($instagram_poll) ? json_decode($instagram_poll, true) : $instagram_poll;
-            if (! is_array($options) || $options === [] || (! array_is_list($options) && (! isset($options['option_a'], $options['option_b']) || array_diff(array_keys($options), ['option_a', 'option_b', 'option_c', 'option_d'])))) {
+            if (! is_array($options) || (! array_is_list($options) && array_diff(array_keys($options), ['option_a', 'option_b', 'option_c', 'option_d']))) {
                 throw new InvalidArgumentException('instagram_poll must be a list or an object of option_a to option_d.');
             }
             foreach ($options as $option) {
@@ -55,13 +54,8 @@ final readonly class InstagramOptions
                     throw new InvalidArgumentException('instagram_poll options must be strings.');
                 }
             }
-            if ($instagram_comment_prompt) {
-                throw new InvalidArgumentException('instagram_comment_prompt conflicts with instagram_poll.');
-            }
-        } elseif ($instagram_poll_extended !== null) {
-            throw new InvalidArgumentException('instagram_poll_extended requires instagram_poll.');
         }
-        if ($instagram_sponsor_ids !== null) {
+        if (! self::isBlank($instagram_sponsor_ids)) {
             $ids = $instagram_sponsor_ids;
             if (is_string($ids)) {
                 $ids = str_starts_with(ltrim($ids), '[') ? json_decode($ids, false, 512, JSON_BIGINT_AS_STRING) : array_map(trim(...), explode(',', $ids));
@@ -74,30 +68,10 @@ final readonly class InstagramOptions
                     throw new InvalidArgumentException('instagram_sponsor_ids must contain strings or integers.');
                 }
             }
-            if ($instagram_paid_partnership === false) {
-                throw new InvalidArgumentException('instagram_sponsor_ids conflicts with instagram_paid_partnership=false.');
-            }
         }
-        if ($media_type === InstagramMediaType::Stories && ($instagram_poll !== null || $instagram_comment_prompt || $instagram_paid_partnership || $instagram_sponsor_ids !== null)) {
-            throw new InvalidArgumentException('instagram_poll, instagram_comment_prompt, instagram_paid_partnership and instagram_sponsor_ids are unavailable on Stories.');
-        }
-        if ($instagram_audio_id !== null && ($media_type ?? InstagramMediaType::Reels) !== InstagramMediaType::Reels) {
-            throw new InvalidArgumentException('instagram_audio_id is only available for Reels.');
-        }
-        foreach (['instagram_audio_volume' => $instagram_audio_volume, 'instagram_video_volume' => $instagram_video_volume] as $field => $volume) {
-            if ($volume !== null && $instagram_audio_id === null) {
-                throw new InvalidArgumentException("{$field} requires instagram_audio_id.");
-            }
-        }
-        $trial = $share_mode instanceof InstagramShareMode && $share_mode !== InstagramShareMode::Custom;
-        if ($media_type === InstagramMediaType::Stories && $share_mode instanceof InstagramShareMode) {
-            throw new InvalidArgumentException('share_mode is only available for Reels.');
-        }
-        if (($media_type === InstagramMediaType::Stories || $trial) && $share_to_feed !== null) {
-            throw new InvalidArgumentException('share_to_feed is only available for regular Reels.');
-        }
-        if ($trial && $collaborators !== null) {
-            throw new InvalidArgumentException('collaborators are not available for Trial Reels.');
+        // Multipart file fields cannot carry a URL.
+        if (self::mediaIsUrl($cover_image)) {
+            throw new InvalidArgumentException('URLs must use cover_url instead of cover_image.');
         }
     }
 
@@ -110,18 +84,10 @@ final readonly class InstagramOptions
         if (isset($data['instagram_audio_id']) && ! is_string($data['instagram_audio_id']) && ! is_int($data['instagram_audio_id'])) {
             throw new InvalidArgumentException('Invalid instagram_audio_id.');
         }
-        foreach (['instagram_audio_volume', 'instagram_video_volume'] as $field) {
-            if (isset($data[$field]) && ! is_int($data[$field]) && (! is_string($data[$field]) || ! ctype_digit($data[$field]))) {
-                throw new InvalidArgumentException("{$field} must be an integer.");
-            }
-        }
         foreach (['instagram_poll', 'instagram_sponsor_ids'] as $field) {
             if (isset($data[$field]) && ! is_string($data[$field]) && ! is_array($data[$field])) {
                 throw new InvalidArgumentException("Invalid {$field}.");
             }
-        }
-        if (isset($data['instagram_description']) && ! is_string($data['instagram_description'])) {
-            throw new InvalidArgumentException('instagram_description must be a string.');
         }
 
         return new self(
@@ -138,15 +104,15 @@ final readonly class InstagramOptions
             instagram_alt_text: self::stringListOrStringOrNull($data['instagram_alt_text'] ?? null, 'instagram_alt_text'),
             instagram_title: self::requestString($data['instagram_title'] ?? null, 'instagram_title'),
             instagram_first_comment: self::requestString($data['instagram_first_comment'] ?? null, 'instagram_first_comment'),
-            instagram_description: $data['instagram_description'] ?? null,
+            instagram_description: self::requestString($data['instagram_description'] ?? null, 'instagram_description'),
             instagram_poll: $data['instagram_poll'] ?? null,
             instagram_poll_extended: self::requestBool($data['instagram_poll_extended'] ?? null, 'instagram_poll_extended'),
             instagram_comment_prompt: self::requestBool($data['instagram_comment_prompt'] ?? null, 'instagram_comment_prompt'),
             instagram_paid_partnership: self::requestBool($data['instagram_paid_partnership'] ?? null, 'instagram_paid_partnership'),
             instagram_sponsor_ids: $data['instagram_sponsor_ids'] ?? null,
             instagram_audio_id: isset($data['instagram_audio_id']) ? (string) $data['instagram_audio_id'] : null,
-            instagram_audio_volume: isset($data['instagram_audio_volume']) ? (int) $data['instagram_audio_volume'] : null,
-            instagram_video_volume: isset($data['instagram_video_volume']) ? (int) $data['instagram_video_volume'] : null,
+            instagram_audio_volume: self::requestInt($data['instagram_audio_volume'] ?? null, 'instagram_audio_volume'),
+            instagram_video_volume: self::requestInt($data['instagram_video_volume'] ?? null, 'instagram_video_volume'),
         );
     }
 
@@ -181,81 +147,29 @@ final readonly class InstagramOptions
         ]);
     }
 
-    public function validateForVideo(): void
-    {
-        $this->validateMediaType($this->media_type, ['REELS', 'STORIES'], 'Instagram video');
-
-        if (self::mediaIsUrl($this->cover_image)) {
-            throw new InvalidArgumentException('URLs must use cover_url instead of cover_image for Instagram video uploads.');
-        }
-    }
-
-    public function validateForPhotos(int $photoCount = 1): void
-    {
-        $this->validateMediaType($this->media_type, ['IMAGE', 'STORIES'], 'Instagram photo');
-        if ($this->media_type === InstagramMediaType::Stories && $photoCount > 1) {
-            throw new InvalidArgumentException('Instagram STORIES take one photo per upload.');
-        }
-        if ($this->instagram_audio_id !== null) {
-            throw new InvalidArgumentException('instagram_audio_id requires UploadVideoData.');
-        }
-        if ($this->share_mode instanceof InstagramShareMode && $this->share_mode !== InstagramShareMode::Custom) {
-            throw new InvalidArgumentException('Instagram Trial Reels require UploadVideoData. Use the video endpoint for share_mode.');
-        }
-    }
-
-    /** @param list<mixed> $photos */
-    public function addTo(MultipartPayload $payload, UploadType $type, array $photos = []): void
+    public function addTo(MultipartPayload $payload): void
     {
         $payload->field('media_type', $this->media_type)
             ->field('collaborators', $this->collaborators)
             ->field('user_tags', $this->user_tags)
-            ->field('location_id', $this->location_id);
-        $singleVideo = count($photos) === 1 && $this->isVideo(reset($photos));
-        if ($type === UploadType::Video || $singleVideo) {
-            $payload->field('share_to_feed', $this->share_to_feed)
-                ->field('cover_url', $this->cover_url)
-                ->field('audio_name', $this->audio_name)
-                ->field('thumb_offset', $this->thumb_offset);
-        }
-        if ($type === UploadType::Video) {
-            $payload->field('share_mode', $this->share_mode);
-            $payload->field('instagram_audio_id', $this->instagram_audio_id)
-                ->field('instagram_audio_volume', $this->instagram_audio_volume)
-                ->field('instagram_video_volume', $this->instagram_video_volume);
-            if ($this->cover_image !== null) {
-                $payload->media('cover_image', $this->cover_image instanceof Media ? $this->cover_image : Media::from($this->cover_image));
-            }
-        }
-        $payload->field('instagram_title', $this->instagram_title);
-        $payload->field('instagram_description', $this->instagram_description)
+            ->field('location_id', $this->location_id)
+            ->field('share_to_feed', $this->share_to_feed)
+            ->field('cover_url', $this->cover_url)
+            ->field('audio_name', $this->audio_name)
+            ->field('thumb_offset', $this->thumb_offset)
+            ->field('share_mode', $this->share_mode)
+            ->field('instagram_audio_id', $this->instagram_audio_id)
+            ->field('instagram_audio_volume', $this->instagram_audio_volume)
+            ->field('instagram_video_volume', $this->instagram_video_volume)
+            ->media('cover_image', $this->cover_image)
+            ->field('instagram_title', $this->instagram_title)
+            ->field('instagram_description', $this->instagram_description)
             ->json('instagram_poll', $this->instagram_poll)
             ->field('instagram_poll_extended', $this->instagram_poll_extended)
             ->field('instagram_comment_prompt', $this->instagram_comment_prompt)
             ->field('instagram_paid_partnership', $this->instagram_paid_partnership)
-            ->json('instagram_sponsor_ids', $this->instagram_sponsor_ids);
-        $payload->field('instagram_first_comment', $this->instagram_first_comment);
-
-        if ($type === UploadType::Photos && ! $singleVideo) {
-            $payload->json('instagram_alt_text', $this->instagram_alt_text);
-        }
-    }
-
-    private function isVideo(mixed $item): bool
-    {
-        $path = is_object($item) && method_exists($item, 'getRealPath') ? $item->getRealPath() : $item;
-        if (is_string($path) && ! Media::from($path)->isUrl() && function_exists('mime_content_type') && is_file($path) && is_readable($path)) {
-            $mime = mime_content_type($path);
-            if (is_string($mime) && $mime !== 'application/octet-stream') {
-                return str_starts_with($mime, 'video/');
-            }
-        }
-
-        if (is_object($item)) {
-            $item = method_exists($item, 'getClientOriginalName') ? $item->getClientOriginalName() : (method_exists($item, 'getFilename') ? $item->getFilename() : null);
-        }
-
-        // shortcut: extensionless URLs need an explicit media type if Upload-Post adds one.
-        return is_string($item) && preg_match('/\.(mp4|mov|m4v|webm|avi|mkv)$/i', (string) parse_url($item, PHP_URL_PATH)) === 1;
+            ->json('instagram_sponsor_ids', $this->instagram_sponsor_ids)
+            ->field('instagram_first_comment', $this->instagram_first_comment)
+            ->json('instagram_alt_text', $this->instagram_alt_text);
     }
 }

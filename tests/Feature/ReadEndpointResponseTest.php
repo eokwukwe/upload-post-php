@@ -47,18 +47,6 @@ it('preserves top-level platform analytics as typed response data', function ():
         ->and($response->toArray())->toBe(['instagram' => ['followers' => 47, 'reach' => 1250], 'youtube' => ['followers' => 120, 'views' => 3400]]);
 });
 
-it('requires at least one platform before requesting analytics', function (): void {
-    $http = new HttpFactory;
-    $client = new UploadPostClient(new UploadPostConfig(apiKey: 'test'), $http);
-
-    expect(fn (): AnalyticsResponse => $client->getAnalytics('profile'))
-        ->toThrow(InvalidArgumentException::class, 'At least one analytics platform is required.')
-        ->and(fn (): AnalyticsResponse => $client->getAnalytics('profile', new AnalyticsQueryData))
-        ->toThrow(InvalidArgumentException::class, 'At least one analytics platform is required.');
-
-    $http->assertNothingSent();
-});
-
 it('returns typed TikTok music and location responses', function (): void {
     $http = new HttpFactory;
     $http->fake(['*' => $http->response([

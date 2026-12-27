@@ -4,10 +4,7 @@ declare(strict_types=1);
 
 namespace Softgeng\UploadPost\Data;
 
-use InvalidArgumentException;
 use Softgeng\UploadPost\Data\Concerns\InteractsWithData;
-use Softgeng\UploadPost\Enums\FacebookMediaType;
-use Softgeng\UploadPost\Enums\Platform;
 use Softgeng\UploadPost\Support\Media;
 use Softgeng\UploadPost\Support\MultipartPayload;
 
@@ -22,25 +19,7 @@ final readonly class UploadVideoData
         public ?string $idempotency_key = null,
     ) {
         Media::from($this->video)->validate('video');
-
-        $platforms = self::platformsToValues($this->common->platform);
-        $title = trim($this->common->title ?? '');
-
-        if (in_array(Platform::YouTube->value, $platforms, true) && $title === '') {
-            throw new InvalidArgumentException('title is required for YouTube video uploads.');
-        }
-
-        $this->options->validateForVideo($this->common->platform);
-        $supportsThumbnail = array_intersect($platforms, ['youtube', 'linkedin', 'x']) !== [];
-        if ($common->thumbnail !== null) {
-            if (! $supportsThumbnail) {
-                throw new InvalidArgumentException('thumbnail requires YouTube, LinkedIn or X.');
-            }
-            Media::from($common->thumbnail)->validate('thumbnail');
-        }
-        if ($common->thumbnail_url !== null && ! $supportsThumbnail && $options->facebook?->facebook_media_type !== FacebookMediaType::Video) {
-            throw new InvalidArgumentException('thumbnail_url requires YouTube, LinkedIn, X or Facebook VIDEO.');
-        }
+        $this->options->validate($this->common->platform);
     }
 
     /**
@@ -73,12 +52,8 @@ final readonly class UploadVideoData
     {
         $payload = new MultipartPayload;
         $payload->media('video', Media::from($this->video));
-        $this->common->addForVideoTo($payload);
-        $payload->field('thumbnail_url', $this->common->thumbnail_url);
-        if ($this->common->thumbnail !== null) {
-            $payload->media('thumbnail', Media::from($this->common->thumbnail));
-        }
-        $this->options->addForVideo($payload);
+        $this->common->addTo($payload);
+        $this->options->addTo($payload);
 
         return $payload;
     }

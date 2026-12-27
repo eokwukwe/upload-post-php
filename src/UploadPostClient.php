@@ -8,6 +8,7 @@ use BackedEnum;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\Factory as HttpFactory;
 use Illuminate\Http\Client\PendingRequest;
+use Illuminate\Http\Client\RequestException;
 use Illuminate\Http\Client\Response;
 use InvalidArgumentException;
 use Softgeng\UploadPost\Data\AnalyticsQueryData;
@@ -20,12 +21,14 @@ use Softgeng\UploadPost\Data\HistoryQueryData;
 use Softgeng\UploadPost\Data\NotificationConfigData;
 use Softgeng\UploadPost\Data\Responses\AnalyticsResponse;
 use Softgeng\UploadPost\Data\Responses\AudienceResponse;
+use Softgeng\UploadPost\Data\Responses\AutoUpgradeResponse;
 use Softgeng\UploadPost\Data\Responses\CachedPostAnalyticsResponse;
 use Softgeng\UploadPost\Data\Responses\CancelScheduledPostResponse;
 use Softgeng\UploadPost\Data\Responses\CommentActionResponse;
 use Softgeng\UploadPost\Data\Responses\CommentsResponse;
 use Softgeng\UploadPost\Data\Responses\CreateCommentResponse;
 use Softgeng\UploadPost\Data\Responses\CreateUserResponse;
+use Softgeng\UploadPost\Data\Responses\CurrentUserResponse;
 use Softgeng\UploadPost\Data\Responses\DeleteCommentResponse;
 use Softgeng\UploadPost\Data\Responses\FacebookPagePinResponse;
 use Softgeng\UploadPost\Data\Responses\FacebookPageSelectionResponse;
@@ -41,12 +44,15 @@ use Softgeng\UploadPost\Data\Responses\MessageResponse;
 use Softgeng\UploadPost\Data\Responses\NotificationConfigResponse;
 use Softgeng\UploadPost\Data\Responses\PlatformMetricsResponse;
 use Softgeng\UploadPost\Data\Responses\PostAnalyticsResponse;
+use Softgeng\UploadPost\Data\Responses\ProfileWebhookResponse;
 use Softgeng\UploadPost\Data\Responses\QueueNextSlotResponse;
 use Softgeng\UploadPost\Data\Responses\QueuePreviewResponse;
 use Softgeng\UploadPost\Data\Responses\QueueSettingsResponse;
 use Softgeng\UploadPost\Data\Responses\QueueSlotFullResponse;
+use Softgeng\UploadPost\Data\Responses\ScheduledPostDetailsResponse;
 use Softgeng\UploadPost\Data\Responses\ScheduledPostResponse;
 use Softgeng\UploadPost\Data\Responses\ScheduledPostsResponse;
+use Softgeng\UploadPost\Data\Responses\ScheduledThumbnailResponse;
 use Softgeng\UploadPost\Data\Responses\StatusResponse;
 use Softgeng\UploadPost\Data\Responses\ThreadsPublishingLimitResponse;
 use Softgeng\UploadPost\Data\Responses\TikTokLocationsResponse;
@@ -59,12 +65,16 @@ use Softgeng\UploadPost\Data\Responses\UserPreferencesResponse;
 use Softgeng\UploadPost\Data\Responses\UserProfilesResponse;
 use Softgeng\UploadPost\Data\Responses\UserResponse;
 use Softgeng\UploadPost\Data\Responses\ValidateJwtResponse;
+use Softgeng\UploadPost\Data\Responses\WebhookDeliveriesResponse;
+use Softgeng\UploadPost\Data\Responses\WebhookDeliveryResponse;
+use Softgeng\UploadPost\Data\Responses\WebhookSecretResponse;
 use Softgeng\UploadPost\Data\Responses\YouTubeThumbnailResponse;
 use Softgeng\UploadPost\Data\ScheduledPostsQueryData;
 use Softgeng\UploadPost\Data\UploadDocumentData;
 use Softgeng\UploadPost\Data\UploadPhotosData;
 use Softgeng\UploadPost\Data\UploadTextData;
 use Softgeng\UploadPost\Data\UploadVideoData;
+use Softgeng\UploadPost\Data\WebhookDeliveriesQueryData;
 use Softgeng\UploadPost\Enums\BenchmarkCategory;
 use Softgeng\UploadPost\Enums\Platform;
 use Softgeng\UploadPost\Enums\QueueSlotsMode;
@@ -94,16 +104,16 @@ final readonly class UploadPostClient
     }
 
     public static function make(
-        string $api_key,
+        string $apiKey,
         ?UploadPostConfig $config = null,
         ?HttpFactory $httpFactory = null
     ): self {
         if (! $config instanceof UploadPostConfig) {
-            return new self(new UploadPostConfig(apiKey: $api_key), $httpFactory);
+            return new self(new UploadPostConfig(apiKey: $apiKey), $httpFactory);
         }
 
         return new self(new UploadPostConfig(
-            apiKey: $api_key,
+            apiKey: $apiKey,
             baseUrl: $config->baseUrl,
             timeout: $config->timeout,
             connectTimeout: $config->connectTimeout,
@@ -165,8 +175,11 @@ final readonly class UploadPostClient
         return StatusResponse::fromArray($this->get('/uploadposts/status', ['job_id' => $job_id]));
     }
 
-    public function getHistory(int|HistoryQueryData $page = 1, int $limit = 10): HistoryResponse
+    public function getHistory(int|HistoryQueryData|null $page = null, ?int $limit = null): HistoryResponse
     {
+        if ($page instanceof HistoryQueryData && $limit !== null) {
+            throw new InvalidArgumentException('Pass limit inside HistoryQueryData.');
+        }
         $query = $page instanceof HistoryQueryData
             ? $page
             : new HistoryQueryData(page: $page, limit: $limit);
@@ -176,18 +189,12 @@ final readonly class UploadPostClient
         );
     }
 
-    public function getAnalytics(string $profile_username, ?AnalyticsQueryData $query = null): AnalyticsResponse
+    public function getAnalytics(string $profile_username, AnalyticsQueryData $query): AnalyticsResponse
     {
         $this->requireNonBlank($profile_username, 'profile_username');
 
-        $queryParameters = $query?->toQuery() ?? [];
-
-        if (! isset($queryParameters['platforms'])) {
-            throw new InvalidArgumentException('At least one analytics platform is required.');
-        }
-
         return AnalyticsResponse::fromArray(
-            $this->get('/analytics/'.rawurlencode($profile_username), $queryParameters)
+            $this->get('/analytics/'.rawurlencode($profile_username), $query->toQuery())
         );
     }
 
@@ -382,11 +389,11 @@ final readonly class UploadPostClient
     }
 
     public function getAudience(
+        Platform $platform,
         string $user,
         ?string $start_date = null,
         ?string $end_date = null,
         ?BenchmarkCategory $benchmark_category = null,
-        Platform $platform = Platform::TikTok,
     ): AudienceResponse {
         $this->requireNonBlank($user, 'user');
         $start_date = $this->optionalDay($start_date, 'start_date');
@@ -417,31 +424,69 @@ final readonly class UploadPostClient
         return CancelScheduledPostResponse::fromArray($this->delete('/uploadposts/schedule/'.rawurlencode($job_id)));
     }
 
+    public function getScheduled(string $job_id): ScheduledPostDetailsResponse
+    {
+        $this->requireNonBlank($job_id, 'job_id');
+
+        return ScheduledPostDetailsResponse::fromArray($this->get('/uploadposts/schedule/'.rawurlencode($job_id)));
+    }
+
+    /**
+     * A 202 response carries `retry_after` while another request builds the thumbnail.
+     */
+    public function getScheduledThumbnail(string $job_id): ScheduledThumbnailResponse
+    {
+        $this->requireNonBlank($job_id, 'job_id');
+
+        return ScheduledThumbnailResponse::fromArray(
+            $this->get('/uploadposts/schedule/'.rawurlencode($job_id).'/thumbnail')
+        );
+    }
+
+    /**
+     * @param  array<array-key, mixed>|null  $platform_content  Per-platform text keyed by platform value, e.g. ['youtube' => ['title' => '…']]
+     * @param  array<array-key, mixed>|null  $fields  Other upload options keyed by form field name; a null value removes the option
+     */
     public function editScheduled(
         string $job_id,
         ?string $scheduled_date = null,
         ?string $timezone = null,
         ?string $title = null,
         ?string $caption = null,
+        ?array $platform_content = null,
+        ?array $fields = null,
+        ?string $cover_image_base64 = null,
+        ?bool $remove_cover = null,
     ): ScheduledPostResponse {
         $this->requireNonBlank($job_id, 'job_id');
 
-        if ($scheduled_date === null && $timezone === null && $title === null && $caption === null) {
-            throw new InvalidArgumentException('At least one scheduled post field is required.');
+        // PHP cannot type array keys and values, so check them here.
+        if (array_filter($platform_content ?? [], static fn (mixed $content, mixed $platform): bool => ! is_array($content) || ! is_string($platform) || Platform::tryFrom($platform) === null, ARRAY_FILTER_USE_BOTH) !== []) {
+            throw new InvalidArgumentException('platform_content must map platform values to text fields.');
         }
 
-        $this->validateIsoDate($scheduled_date, 'scheduled_date');
+        if (array_filter(array_keys($fields ?? []), static fn (mixed $field): bool => ! is_string($field)) !== []) {
+            throw new InvalidArgumentException('fields must be keyed by upload field name.');
+        }
+
+        $payload = $this->clean([
+            'scheduled_date' => $scheduled_date,
+            'timezone' => $timezone,
+            'title' => $title,
+            'caption' => $caption,
+            'platform_content' => $platform_content ?: null,
+            // null removes an option, so keep it; a blank string is unset.
+            'fields' => array_filter($fields ?? [], static fn (mixed $value): bool => ! is_string($value) || trim($value) !== ''),
+            'cover_image_base64' => $cover_image_base64,
+            'remove_cover' => $remove_cover,
+        ]);
+
+        if (isset($payload['scheduled_date'])) {
+            $this->validateIsoDate($scheduled_date, 'scheduled_date');
+        }
 
         return ScheduledPostResponse::fromArray(
-            $this->patch(
-                '/uploadposts/schedule/'.rawurlencode($job_id),
-                $this->clean([
-                    'scheduled_date' => $scheduled_date,
-                    'timezone' => $timezone,
-                    'title' => $title,
-                    'caption' => $caption,
-                ])
-            )
+            $this->patch('/uploadposts/schedule/'.rawurlencode($job_id), $payload)
         );
     }
 
@@ -505,6 +550,7 @@ final readonly class UploadPostClient
     {
         $this->requireNonBlank($profile_username, 'profile_username');
         $this->requireNonBlank($slot_datetime, 'slot_datetime');
+        $this->validateIsoDate($slot_datetime, 'slot_datetime');
 
         return QueueSlotFullResponse::fromArray(
             $this->post('/uploadposts/queue/slot-full', [
@@ -518,6 +564,7 @@ final readonly class UploadPostClient
     {
         $this->requireNonBlank($profile_username, 'profile_username');
         $this->requireNonBlank($slot_datetime, 'slot_datetime');
+        $this->validateIsoDate($slot_datetime, 'slot_datetime');
 
         return QueueSlotFullResponse::fromArray(
             $this->delete('/uploadposts/queue/slot-full', [
@@ -534,6 +581,27 @@ final readonly class UploadPostClient
         return QueueNextSlotResponse::fromArray(
             $this->get('/uploadposts/queue/next-slot', ['profile_username' => $profile_username])
         );
+    }
+
+    /**
+     * The account behind the API key: email, plan, upload and AI Shorts allowances and preferences.
+     */
+    public function getCurrentUser(): CurrentUserResponse
+    {
+        return CurrentUserResponse::fromArray($this->get('/uploadposts/me'));
+    }
+
+    public function getAutoUpgrade(): AutoUpgradeResponse
+    {
+        return AutoUpgradeResponse::fromArray($this->get('/uploadposts/billing/auto-upgrade'));
+    }
+
+    /**
+     * With enabled true, each profile created beyond the plan's limit charges the card for the next step without asking.
+     */
+    public function updateAutoUpgrade(bool $enabled): AutoUpgradeResponse
+    {
+        return AutoUpgradeResponse::fromArray($this->put('/uploadposts/billing/auto-upgrade', ['enabled' => $enabled]));
     }
 
     public function listUsers(): UserProfilesResponse
@@ -557,7 +625,7 @@ final readonly class UploadPostClient
 
         return CreateUserResponse::fromArray($this->post('/uploadposts/users', $this->clean([
             'username' => $username,
-            'display_name' => $display_name !== null && trim($display_name) !== '' ? $display_name : null,
+            'display_name' => $display_name,
         ])));
     }
 
@@ -597,7 +665,13 @@ final readonly class UploadPostClient
 
     public function generateJwt(GenerateJwtData $data): JwtResponse
     {
-        return JwtResponse::fromArray($this->post('/uploadposts/users/generate-jwt', $data->toArray()));
+        $body = $data->toArray();
+        if (is_array($body['ui_labels'] ?? null)) {
+            // Keys such as "0" and "1" would otherwise encode as a JSON list instead of an object.
+            $body['ui_labels'] = (object) $body['ui_labels'];
+        }
+
+        return JwtResponse::fromArray($this->post('/uploadposts/users/generate-jwt', $body));
     }
 
     public function validateJwt(string $jwt): ValidateJwtResponse
@@ -650,6 +724,93 @@ final readonly class UploadPostClient
         return $this->configureNotifications(NotificationConfigData::webhook($webhook_url, $webhook_events));
     }
 
+    /**
+     * Sends a test delivery to the configured notification channels; it is logged with test true and never retried.
+     */
+    public function sendTestNotification(): MessageResponse
+    {
+        return MessageResponse::fromArray($this->post('/uploadposts/users/notifications/test'));
+    }
+
+    /**
+     * Replaces the account webhook_secret right away; deploy the new one on the receiver first.
+     */
+    public function rotateWebhookSecret(): WebhookSecretResponse
+    {
+        return WebhookSecretResponse::fromArray($this->post('/uploadposts/users/webhook-secret'));
+    }
+
+    public function getProfileWebhook(string $profile_username): ProfileWebhookResponse
+    {
+        $this->requireNonBlank($profile_username, 'profile_username');
+
+        return ProfileWebhookResponse::fromArray(
+            $this->get('/uploadposts/users/profile-webhook', ['profile_username' => $profile_username])
+        );
+    }
+
+    /**
+     * Routes one profile's events to their own URL, in addition to the account webhook.
+     *
+     * @param  array<int|string, mixed>|null  $webhook_events  Event => enabled map or list of events; empty is omitted (all events), null resets the filter
+     */
+    public function configureProfileWebhook(
+        string $profile_username,
+        string $webhook_url,
+        ?array $webhook_events = [],
+    ): ProfileWebhookResponse {
+        $this->requireNonBlank($profile_username, 'profile_username');
+        $this->requireNonBlank($webhook_url, 'webhook_url');
+
+        $body = ['profile_username' => $profile_username, 'webhook_url' => $webhook_url];
+        $events = $webhook_events === null ? null : (new NotificationConfigData(webhook_events: $webhook_events))->webhook_events;
+        if ($events !== []) {
+            $body['webhook_events'] = $events;
+        }
+
+        return ProfileWebhookResponse::fromArray($this->post('/uploadposts/users/profile-webhook', $body));
+    }
+
+    public function deleteProfileWebhook(string $profile_username): MessageResponse
+    {
+        $this->requireNonBlank($profile_username, 'profile_username');
+
+        return MessageResponse::fromArray(
+            $this->delete('/uploadposts/users/profile-webhook', ['profile_username' => $profile_username])
+        );
+    }
+
+    /**
+     * Account and profile webhook deliveries of the last 7 days, newest first.
+     */
+    public function listWebhookDeliveries(?WebhookDeliveriesQueryData $query = null): WebhookDeliveriesResponse
+    {
+        return WebhookDeliveriesResponse::fromArray(
+            $this->get('/uploadposts/webhooks/deliveries', $query?->toQuery() ?? [])
+        );
+    }
+
+    public function getWebhookDelivery(string $delivery_id): WebhookDeliveryResponse
+    {
+        $this->requireNonBlank($delivery_id, 'delivery_id');
+
+        return WebhookDeliveryResponse::fromArray(
+            $this->get('/uploadposts/webhooks/deliveries/'.rawurlencode($delivery_id))
+        );
+    }
+
+    /**
+     * Sends a logged delivery again as a new delivery; check delivery status and attempts for the outcome.
+     */
+    public function redeliverWebhook(string $delivery_id): WebhookDeliveryResponse
+    {
+        $this->requireNonBlank($delivery_id, 'delivery_id');
+
+        return WebhookDeliveryResponse::fromArray(
+            $this->post('/uploadposts/webhooks/deliveries/'.rawurlencode($delivery_id).'/redeliver')
+        );
+    }
+
     public function getPostComments(CommentQueryData $data): CommentsResponse
     {
         return CommentsResponse::fromArray($this->get('/uploadposts/comments', $data->toQuery()));
@@ -657,7 +818,7 @@ final readonly class UploadPostClient
 
     public function createComment(CreateCommentData $data): CreateCommentResponse
     {
-        if ($data->image === null) {
+        if (self::isBlank($data->image)) {
             return CreateCommentResponse::fromArray($this->post('/uploadposts/comments/create', $data->toArray()));
         }
 
@@ -768,31 +929,33 @@ final readonly class UploadPostClient
         $this->requireNonBlank($user, 'user');
         $this->requireNonBlank($video_id, 'video_id');
 
-        if (($thumbnail === null) === ($thumbnail_url === null || trim($thumbnail_url) === '')) {
-            throw new InvalidArgumentException('Exactly one of thumbnail or thumbnail_url is required.');
-        }
-
         if (is_string($thumbnail) && preg_match('/^https?:\/\//i', trim($thumbnail)) === 1) {
             throw new InvalidArgumentException('thumbnail must be a local file input; use thumbnail_url for URLs.');
         }
 
-        if ($thumbnail !== null) {
+        if (! self::isBlank($thumbnail)) {
             $media = Media::from($thumbnail);
             $media->validate('thumbnail');
 
             $payload = new MultipartPayload;
-            $payload->field('user', $user)->field('video_id', $video_id)->media('thumbnail', $media);
+            $payload->field('user', $user)->field('video_id', $video_id)->field('thumbnail_url', $thumbnail_url)->media('thumbnail', $media);
 
             return YouTubeThumbnailResponse::fromArray(
                 $this->multipart('/uploadposts/youtube/thumbnail', $payload->all())
             );
         }
 
-        return YouTubeThumbnailResponse::fromArray($this->post('/uploadposts/youtube/thumbnail', [
+        return YouTubeThumbnailResponse::fromArray($this->post('/uploadposts/youtube/thumbnail', $this->clean([
             'user' => $user,
             'video_id' => $video_id,
             'thumbnail_url' => $thumbnail_url,
-        ]));
+        ])));
+    }
+
+    /** @phpstan-assert-if-false !null $value */
+    private static function isBlank(mixed $value): bool
+    {
+        return $value === null || (is_string($value) && trim($value) === '');
     }
 
     /**
@@ -808,7 +971,14 @@ final readonly class UploadPostClient
             ->connectTimeout($this->config->connectTimeout);
 
         if ($withRetry) {
-            $request = $request->retry($this->config->retryTimes, $this->config->retrySleepMs, throw: false);
+            // Only transport failures and 5xx are transient; 4xx and 429 answers are returned as they are.
+            $request = $request->retry(
+                $this->config->retryTimes,
+                $this->config->retrySleepMs,
+                static fn (?Throwable $e): bool => $e instanceof ConnectionException
+                    || ($e instanceof RequestException && $e->response->serverError()),
+                throw: false,
+            );
         }
 
         return $request->withHeaders([
@@ -874,6 +1044,15 @@ final readonly class UploadPostClient
      * @param  array<string, mixed>  $body
      * @return array<string, mixed>
      */
+    private function put(string $endpoint, array $body): array
+    {
+        return $this->send(fn () => $this->http(withRetry: false)->asJson()->put($endpoint, $body));
+    }
+
+    /**
+     * @param  array<string, mixed>  $body
+     * @return array<string, mixed>
+     */
     private function delete(string $endpoint, array $body = []): array
     {
         return $this->send(fn () => $this->http(withRetry: false)->asJson()->delete($endpoint, $body));
@@ -890,11 +1069,9 @@ final readonly class UploadPostClient
                 'Could not connect to Upload-Post API: '.$e->getMessage(),
                 previous: $e
             );
-        } catch (Throwable $e) {
-            throw new UploadPostConnectionException(
-                'Upload-Post request failed: '.$e->getMessage(),
-                previous: $e
-            );
+        } catch (RequestException $e) {
+            // An HTTP error response, not a transport failure: report it as an API error.
+            $response = $e->response;
         }
 
         if ($response->failed()) {
@@ -920,7 +1097,7 @@ final readonly class UploadPostClient
      */
     private function clean(array $data): array
     {
-        return array_filter($data, static fn (mixed $value): bool => $value !== null && $value !== '');
+        return array_filter($data, static fn (mixed $value): bool => $value !== [] && ! self::isBlank($value));
     }
 
     private function requireNonBlank(string $value, string $field): void

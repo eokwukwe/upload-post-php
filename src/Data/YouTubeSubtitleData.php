@@ -6,7 +6,6 @@ namespace Softgeng\UploadPost\Data;
 
 use InvalidArgumentException;
 use Softgeng\UploadPost\Data\Concerns\InteractsWithData;
-use Softgeng\UploadPost\Support\Media;
 use Softgeng\UploadPost\Support\MultipartPayload;
 
 final readonly class YouTubeSubtitleData
@@ -23,14 +22,8 @@ final readonly class YouTubeSubtitleData
             throw new InvalidArgumentException('language is required for YouTube subtitles.');
         }
 
-        if (($file === null) === ($url === null)) {
+        if (self::isBlank($file) === self::isBlank($url)) {
             throw new InvalidArgumentException('Provide exactly one YouTube subtitle file or url.');
-        }
-        if (is_string($this->file) && trim($this->file) === '') {
-            throw new InvalidArgumentException('file is required for YouTube subtitles.');
-        }
-        if (is_string($this->url) && trim($this->url) === '') {
-            throw new InvalidArgumentException('url is required for YouTube subtitles.');
         }
 
         if (self::mediaIsUrl($this->file)) {
@@ -76,15 +69,12 @@ final readonly class YouTubeSubtitleData
         $payload->field("youtube_subtitle_language_{$index}", $this->language)
             ->field("youtube_subtitle_name_{$index}", $this->name, allowEmpty: true);
 
-        if ($this->file === null) {
+        if (self::isBlank($this->file)) {
             $payload->field("youtube_subtitle_url_{$index}", $this->url);
 
             return;
         }
 
-        $payload->media(
-            "youtube_subtitle_file_{$index}",
-            $this->file instanceof Media ? $this->file : Media::from($this->file)
-        );
+        $payload->media("youtube_subtitle_file_{$index}", $this->file);
     }
 }

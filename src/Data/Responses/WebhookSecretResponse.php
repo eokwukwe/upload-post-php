@@ -2,15 +2,15 @@
 
 declare(strict_types=1);
 
-namespace Softgeng\UploadPost\Data;
+namespace Softgeng\UploadPost\Data\Responses;
 
-final readonly class NotificationChannelsData extends ResponseData
+final readonly class WebhookSecretResponse extends ApiResponse
 {
     /** @param array<string, mixed> $raw */
     public function __construct(
         array $raw,
-        public ?bool $webhook = null,
-        public ?bool $telegram = null,
+        public ?bool $success = null,
+        public ?string $webhook_secret = null,
     ) {
         parent::__construct($raw);
     }
@@ -20,8 +20,8 @@ final readonly class NotificationChannelsData extends ResponseData
     {
         return new self(
             $raw,
-            webhook: self::boolOrNull($raw['webhook'] ?? null),
-            telegram: self::boolOrNull($raw['telegram'] ?? null),
+            success: self::boolOrNull($raw['success'] ?? null),
+            webhook_secret: self::stringOrNull($raw['webhook_secret'] ?? null),
         );
     }
 }

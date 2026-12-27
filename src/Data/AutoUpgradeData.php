@@ -13,6 +13,7 @@ final readonly class AutoUpgradeData extends ResponseData
         public ?float $amount = null,
         public ?string $currency = null,
         public ?string $invoice_id = null,
+        public ?string $at = null,
     ) {
         parent::__construct($raw);
     }
@@ -29,6 +30,7 @@ final readonly class AutoUpgradeData extends ResponseData
             is_numeric($amount) ? (float) $amount : null,
             self::stringOrNull($raw['currency'] ?? null),
             self::stringOrNull($raw['invoice_id'] ?? null),
+            self::stringOrNull($raw['at'] ?? null),
         );
     }
 }

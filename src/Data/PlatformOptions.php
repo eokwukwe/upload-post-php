@@ -14,7 +14,7 @@ use Softgeng\UploadPost\Data\Platforms\TikTokOptions;
 use Softgeng\UploadPost\Data\Platforms\XOptions;
 use Softgeng\UploadPost\Data\Platforms\YouTubeOptions;
 use Softgeng\UploadPost\Enums\Platform;
-use Softgeng\UploadPost\Enums\UploadType;
+use Softgeng\UploadPost\Support\Media;
 use Softgeng\UploadPost\Support\MultipartPayload;
 
 final readonly class PlatformOptions
@@ -65,7 +65,7 @@ final readonly class PlatformOptions
     }
 
     /** @param list<Platform> $platforms */
-    public function validateDestinations(array $platforms): void
+    public function validate(array $platforms): void
     {
         $selected = self::platformsToValues($platforms);
         foreach (get_object_vars($this) as $key => $options) {
@@ -73,96 +73,51 @@ final readonly class PlatformOptions
                 throw new InvalidArgumentException("Options supplied for unselected platform: {$key}.");
             }
         }
-    }
-
-    /**
-     * @param  list<Platform>  $platforms
-     */
-    public function validateForVideo(array $platforms): void
-    {
-        $this->validateDestinations($platforms);
-        $this->youtube?->validateForVideo();
-        $this->instagram?->validateForVideo();
-        $this->tiktok?->validateForVideo();
-        $this->linkedin?->validateForVideo();
-        $this->facebook?->validateForVideo();
-        $this->x?->validateForMedia('video');
-        $this->threads?->validate();
-    }
-
-    /** @param list<Platform> $platforms */
-    public function validateForPhotos(array $platforms, int $photoCount = 1): void
-    {
-        $this->validateDestinations($platforms);
-        $this->instagram?->validateForPhotos($photoCount);
-        $this->facebook?->validateForPhotos();
-        $this->tiktok?->validateLocation();
-        $this->x?->validateForMedia('photo');
-        $this->threads?->validate();
-    }
-
-    /** @param list<Platform> $platforms */
-    public function validateForText(array $platforms, ?string $link_url = null): void
-    {
-        $this->validateDestinations($platforms);
-        $this->x?->validateForText();
-        $this->linkedin?->validateForText($link_url);
-        $this->facebook?->validateForText($link_url);
-        $this->threads?->validate();
-        $this->threads?->validateForText();
-    }
-
-    // Upload DTOs call validateDestinations() first, so options only exist for selected platforms.
-    public function addForVideo(MultipartPayload $payload): MultipartPayload
-    {
-        $this->tiktok?->addTo($payload, UploadType::Video);
-        $this->instagram?->addTo($payload, UploadType::Video);
-        $this->youtube?->addTo($payload);
-        $this->linkedin?->addTo($payload, UploadType::Video);
-        $this->facebook?->addTo($payload, UploadType::Video);
-        $this->x?->addTo($payload, UploadType::Video);
-        $this->threads?->addTo($payload, UploadType::Video);
-
-        return $payload;
-    }
-
-    /** @param list<mixed> $photos */
-    public function addForPhotos(MultipartPayload $payload, array $photos = []): MultipartPayload
-    {
-        $this->tiktok?->addTo($payload, UploadType::Photos);
-        $this->instagram?->addTo($payload, UploadType::Photos, $photos);
-        $this->linkedin?->addTo($payload, UploadType::Photos);
-        $this->facebook?->addTo($payload, UploadType::Photos);
-        $this->x?->addTo($payload, UploadType::Photos);
-        $this->threads?->addTo($payload, UploadType::Photos);
-
-        return $payload;
-    }
-
-    /**
-     * @param  list<Platform>  $platforms
-     */
-    public function addForText(
-        MultipartPayload $payload,
-        array $platforms,
-        ?string $link_url = null
-    ): MultipartPayload {
-        // LinkedIn needs its link fields even without LinkedIn options.
-        if (in_array(Platform::LinkedIn, $platforms, true)) {
-            ($this->linkedin ?? new LinkedInOptions)->addTo($payload, UploadType::Text, $link_url);
+        // Instagram and Facebook use the same cover keys, which are sent once: different values cannot both be sent.
+        $covers = [
+            'cover_url' => [self::coverFile($this->instagram?->cover_url), self::coverFile($this->facebook?->cover_url)],
+            'cover_image' => [self::coverFile($this->instagram?->cover_image), self::coverFile($this->facebook?->cover_image)],
+        ];
+        foreach ($covers as $key => [$instagram, $facebook]) {
+            if ($instagram !== null && $facebook !== null && $instagram !== $facebook) {
+                throw new InvalidArgumentException("{$key} must be the same for Instagram and Facebook.");
+            }
         }
-        $this->facebook?->addTo($payload, UploadType::Text);
-        $this->x?->addTo($payload, UploadType::Text);
-        $this->threads?->addTo($payload, UploadType::Text);
+    }
+
+    /**
+     * Upload DTOs call validate() first, so options only exist for selected platforms.
+     */
+    public function addTo(MultipartPayload $payload): MultipartPayload
+    {
+        $this->tiktok?->addTo($payload);
+        $this->instagram?->addTo($payload);
+        $this->youtube?->addTo($payload);
+        $this->linkedin?->addTo($payload);
+        $this->facebook?->addTo($payload);
+        // Facebook shares Instagram's cover keys; send each key once.
+        if (self::isBlank($this->instagram?->cover_url)) {
+            $payload->field('cover_url', $this->facebook?->cover_url);
+        }
+        if (self::isBlank($this->instagram?->cover_image)) {
+            $payload->media('cover_image', $this->facebook?->cover_image);
+        }
+        $this->x?->addTo($payload);
+        $this->threads?->addTo($payload);
 
         return $payload;
     }
 
-    public function addForDocument(MultipartPayload $payload): MultipartPayload
+    /** The same file passed as different objects or paths compares equal; blank counts as unset. */
+    private static function coverFile(string|object|null $cover): string|object|null
     {
-        $this->linkedin?->addTo($payload, UploadType::Document);
+        if (self::isBlank($cover)) {
+            return null;
+        }
+        $value = $cover instanceof Media ? $cover->value : $cover;
+        $path = is_object($value) && method_exists($value, 'getRealPath') ? $value->getRealPath() : (is_string($value) ? realpath($value) : false);
 
-        return $payload;
+        return is_string($path) ? $path : $value;
     }
 
     /**

@@ -41,7 +41,7 @@ final readonly class UploadPhotosData
             throw new InvalidArgumentException('YouTube is not supported for photo uploads.');
         }
 
-        $this->options->validateForPhotos($this->common->platform, count($this->photos));
+        $this->options->validate($this->common->platform);
     }
 
     /**
@@ -76,8 +76,8 @@ final readonly class UploadPhotosData
         foreach ($this->photos as $photo) {
             $payload->media('photos[]', Media::from($photo));
         }
-        $this->common->addForPhotosTo($payload);
-        $this->options->addForPhotos($payload, $this->photos);
+        $this->common->addTo($payload);
+        $this->options->addTo($payload);
 
         return $payload;
     }

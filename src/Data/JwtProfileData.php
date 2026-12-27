@@ -11,7 +11,7 @@ final readonly class JwtProfileData extends ResponseData
 {
     /**
      * @param  array<string, mixed>  $raw
-     * @param  array<string, string>  $ui_labels  Connect-page text overrides stored on the profile
+     * @param  array<array-key, string>  $ui_labels  Connect-page text overrides stored on the profile
      * @param  bool|null  $client_approval  Present only while post approval is on
      */
     public function __construct(
@@ -31,11 +31,8 @@ final readonly class JwtProfileData extends ResponseData
             $raw,
             username: self::stringOrNull($raw['username'] ?? null),
             social_accounts: SocialAccounts::fromArray(self::arrayOrEmpty($raw['social_accounts'] ?? null)),
-            ui_labels: array_filter(
-                self::arrayOrEmpty($raw['ui_labels'] ?? null),
-                static fn (mixed $label, mixed $key): bool => is_string($key) && is_string($label),
-                ARRAY_FILTER_USE_BOTH,
-            ),
+            // PHP turns digit-only keys into integers, so only the values are checked.
+            ui_labels: array_filter(self::arrayOrEmpty($raw['ui_labels'] ?? null), is_string(...)),
             client_approval: self::boolOrNull($raw['client_approval'] ?? null),
         );
     }

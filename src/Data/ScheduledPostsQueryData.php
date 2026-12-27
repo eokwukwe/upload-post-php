@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 namespace Softgeng\UploadPost\Data;
 
+use InvalidArgumentException;
 use Softgeng\UploadPost\Data\Concerns\InteractsWithData;
+use Softgeng\UploadPost\Support\Iso8601;
 
 final readonly class ScheduledPostsQueryData
 {
@@ -15,8 +17,14 @@ final readonly class ScheduledPostsQueryData
         public ?string $from = null,
         public ?string $to = null,
         public ?int $limit = null,
-        public int $offset = 0,
-    ) {}
+        public ?int $offset = null,
+    ) {
+        foreach (['from' => $from, 'to' => $to] as $field => $date) {
+            if (! self::isBlank($date) && ! Iso8601::isDate($date)) {
+                throw new InvalidArgumentException("{$field} must be a valid ISO 8601 date.");
+            }
+        }
+    }
 
     /** @param array<string, mixed> $data */
     public static function fromArray(array $data): self
@@ -28,7 +36,7 @@ final readonly class ScheduledPostsQueryData
             from: self::requestString($data['from'] ?? null, 'from'),
             to: self::requestString($data['to'] ?? null, 'to'),
             limit: self::requestInt($data['limit'] ?? null, 'limit'),
-            offset: self::requestInt($data['offset'] ?? null, 'offset') ?? 0,
+            offset: self::requestInt($data['offset'] ?? null, 'offset'),
         );
     }
 
@@ -40,7 +48,7 @@ final readonly class ScheduledPostsQueryData
             'from' => $this->from,
             'to' => $this->to,
             'limit' => $this->limit === null ? null : (string) $this->limit,
-            'offset' => $this->offset === 0 ? null : (string) $this->offset,
-        ], static fn (?string $value): bool => $value !== null && $value !== '');
+            'offset' => $this->offset === null ? null : (string) $this->offset,
+        ], static fn (?string $value): bool => $value !== null && trim($value) !== '');
     }
 }

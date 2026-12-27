@@ -52,7 +52,7 @@ Read the relevant sections of the local reference before implementing API change
 ## SDK scope
 
 - Target YouTube, Instagram, X (Twitter), Facebook, Threads, TikTok and LinkedIn. Require LinkedIn for documents. Add other platforms only on request. Keep the downloaded reference complete.
-- Keep all four upload requests: `UploadVideoData`, `UploadPhotosData`, `UploadTextData` and `UploadDocumentData`. Each enforces its endpoint's supported destinations and media requirements.
+- Keep all four upload requests: `UploadVideoData`, `UploadPhotosData`, `UploadTextData` and `UploadDocumentData`. Each enforces its endpoint's supported destinations and required media inputs.
 - Keep application-specific permissions, defaults and UI decisions outside the SDK. Before the first release, favor correctness and developer experience over compatibility aliases.
 
 ## Naming and types
@@ -64,8 +64,8 @@ Read the relevant sections of the local reference before implementing API change
 
 ## Validation and error handling
 
-- Validate documented structural rules such as missing media or incompatible fields. Prefer PHP types and enums over manual checks. Leave content-dependent rules such as final Threads text length and spoiler bounds to Upload-Post or the calling app.
-- Reject invalid request input with a field-specific exception before sending the request. Never silently discard an invalid value or treat it as absent.
+- The SDK is a communication channel, not a second copy of Upload-Post's validation. Check only structure and type: PHP types and enums, required fields, unknown fields, non-blank date formats, the destinations each endpoint accepts, options only for selected platforms, one value per shared key, and file-only fields that cannot take a URL. Leave every other rule that depends on another field, the platform, or the upload or media type to Upload-Post, which rejects or ignores the value itself.
+- Reject invalid request input with a field-specific exception before sending the request. Never silently discard an invalid value or treat it as absent. Blank optional values, including whitespace-only strings and empty lists, count as unset and are not sent.
 - Propagate API errors to the caller. Preserve the API error message, HTTP status and response payload. When a multi-platform upload partially fails, expose each platform's result, including successful posts.
 - Leave error presentation, retry decisions and business rules to the consuming application.
 
@@ -75,6 +75,6 @@ Read the relevant sections of the local reference before implementing API change
 - Require explicit destinations for every upload. Never infer a destination from options or substitute another platform. Reject unknown destinations and options for unselected platforms.
 - Keep platform validation and serialization in separate methods on the owning DTO. Adding a platform field should not require edits to unrelated platforms.
 - Use `multipart/form-data` for all four upload endpoints, including text and URL-only requests. Keep encoding inside the SDK with `MultipartPayload` and `Media`.
-- Serialize only fields supported by the selected destinations and upload type. Follow each field's documented form encoding: prefer JSON for structured values where supported, repeat literal names such as `platform[]` and `photos[]` where specified, and index subtitle tracks. Never infer `[]` from a PHP array alone. Preserve `false` and `0` and omit unset options.
+- Send every non-blank field the caller sets for a selected destination; Upload-Post decides whether the upload type uses it. Follow each field's documented form encoding: prefer JSON for structured values where supported, repeat literal names such as `platform[]` and `photos[]` where specified, and index subtitle tracks. Never infer `[]` from a PHP array alone. Preserve `false` and `0` and omit unset options.
 - Emit a shared scalar key once. Reject conflicting values across platforms rather than choosing one silently.
-- Test exact multipart names, values and multiplicity for single and mixed destinations. Cover invalid combinations, platform isolation and both construction paths. Update README examples when the public interface changes.
+- Test exact multipart names, values and multiplicity for single and mixed destinations. Cover invalid types, platform isolation and both construction paths. Keep line coverage at 100% (`composer test:coverage`). Update README examples when the public interface changes.

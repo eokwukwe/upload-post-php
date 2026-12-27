@@ -4,14 +4,13 @@ declare(strict_types=1);
 
 namespace Softgeng\UploadPost\Data;
 
-use InvalidArgumentException;
 use Softgeng\UploadPost\Enums\Platform;
 
 final readonly class CommentQueryData extends CommentRequestData
 {
     public function __construct(
+        public Platform $platform,
         public string $user,
-        public Platform $platform = Platform::Instagram,
         public ?string $post_id = null,
         public ?string $post_url = null,
         public ?int $limit = null,
@@ -19,12 +18,6 @@ final readonly class CommentQueryData extends CommentRequestData
         public ?string $comment_id = null,
     ) {
         self::requireCommentValue($this->user, 'user');
-        $platform = $this->platform->value;
-        self::requireExactlyOneCommentTarget([$this->post_id, $this->post_url]);
-
-        if ($platform === Platform::TikTok->value && self::hasCommentValue($this->comment_id) && ! self::hasCommentValue($this->post_id)) {
-            throw new InvalidArgumentException('post_id is required when listing TikTok comment replies.');
-        }
     }
 
     /**
@@ -35,8 +28,8 @@ final readonly class CommentQueryData extends CommentRequestData
         self::checkFields($data);
 
         return new self(
-            user: self::requestString($data['user'] ?? null, 'user') ?? '',
             platform: self::commentPlatformFrom($data['platform'] ?? null),
+            user: self::requestString($data['user'] ?? null, 'user') ?? '',
             post_id: self::requestString($data['post_id'] ?? null, 'post_id'),
             post_url: self::requestString($data['post_url'] ?? null, 'post_url'),
             limit: self::requestInt($data['limit'] ?? null, 'limit'),
@@ -58,6 +51,6 @@ final readonly class CommentQueryData extends CommentRequestData
             'limit' => $this->limit === null ? null : (string) $this->limit,
             'after' => $this->after,
             'comment_id' => $this->comment_id,
-        ], static fn (?string $value): bool => $value !== null && $value !== '');
+        ], static fn (?string $value): bool => $value !== null && trim($value) !== '');
     }
 }
