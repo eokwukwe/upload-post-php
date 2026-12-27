@@ -53,8 +53,8 @@ final readonly class YouTubeOptions
      */
     public static function fromArray(array $data): self
     {
-        self::checkFields($data);
-        $localizations = self::isBlank($data['youtube_localizations'] ?? null) ? [] : $data['youtube_localizations'];
+        $data = self::input($data);
+        $localizations = $data['youtube_localizations'] ?? [];
         if (is_string($localizations)) {
             $localizations = json_decode($localizations, true);
         }

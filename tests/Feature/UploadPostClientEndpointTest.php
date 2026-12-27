@@ -9,6 +9,7 @@ use Softgeng\UploadPost\Data\CommentQueryData;
 use Softgeng\UploadPost\Data\CommonUploadData;
 use Softgeng\UploadPost\Data\CreateCommentData;
 use Softgeng\UploadPost\Data\DeleteCommentData;
+use Softgeng\UploadPost\Data\EditPostData;
 use Softgeng\UploadPost\Data\GenerateJwtData;
 use Softgeng\UploadPost\Data\HistoryQueryData;
 use Softgeng\UploadPost\Data\NotificationConfigData;
@@ -34,6 +35,7 @@ use Softgeng\UploadPost\Enums\BenchmarkCategory;
 use Softgeng\UploadPost\Enums\CommentAction;
 use Softgeng\UploadPost\Enums\HistoryStatus;
 use Softgeng\UploadPost\Enums\Platform;
+use Softgeng\UploadPost\Enums\PostAction;
 use Softgeng\UploadPost\Enums\QueueSlotsMode;
 use Softgeng\UploadPost\Enums\ScheduledPostType;
 use Softgeng\UploadPost\Enums\TikTokMusicDateRange;
@@ -41,6 +43,7 @@ use Softgeng\UploadPost\Enums\TotalImpressionsMetric;
 use Softgeng\UploadPost\Enums\TotalImpressionsPeriod;
 use Softgeng\UploadPost\Enums\WebhookEvent;
 use Softgeng\UploadPost\Enums\WeekStartDay;
+use Softgeng\UploadPost\Enums\YouTubeLicense;
 use Softgeng\UploadPost\Support\UploadPostConfig;
 use Softgeng\UploadPost\UploadPostClient;
 
@@ -617,6 +620,62 @@ it('calls queue endpoints', function (): void {
         fn ($request): bool => $request->method() === 'GET'
             && str_contains((string) $request->url(), '/uploadposts/queue/next-slot?profile_username=profile')
     );
+});
+
+it('edits, unpublishes, retries, reposts and acts on published posts', function (): void {
+    $http = new HttpFactory;
+    $client = uploadPostClientWithFake($http, [
+        'success' => true, 'platform' => 'x', 'post_id' => '987', 'previous_post_id' => '123',
+        'edit_history_post_ids' => ['123', '987'], 'url' => 'https://x.com/a/status/987', 'updated' => ['message'],
+        'updated_fields' => ['license'], 'snippet' => ['title' => 'T'], 'status' => ['license' => 'creativeCommon'],
+        'localizations' => ['es' => ['title' => 'T']], 'changes' => [], 'not_applied' => ['brand_partner' => 'UC1'],
+        'warnings' => ['brand_partner was not kept'], 'deleted_id' => '555', 'cloned_from' => 'abc',
+        'retried_platforms' => ['x'], 'skipped_platforms' => ['youtube'], 'parent_post_id' => 'urn:li:share:1',
+        'author' => 'urn:li:person:2', 'reposted' => true, 'repost_id' => '42', 'action' => 'bookmark', 'bookmarked' => true,
+    ]);
+
+    $edit = $client->editPost(new EditPostData(
+        platform: Platform::YouTube, user: 'profile', post_id: 'vid', title: 'New', description: ' ', tags: ['a'], license: YouTubeLicense::CreativeCommon,
+        localizations: ['es' => ['title' => 'Nuevo']], localizations_remove: ['fr'],
+    ));
+    $unpublish = $client->unpublishPost(Platform::Threads, 'profile', '555');
+    $retry = $client->retryPost(request_id: ' ', job_id: 'job', scheduled_date: '2026-03-01T10:00:00Z');
+    $repost = $client->repost(Platform::LinkedIn, 'profile', 'urn:li:share:1', commentary: 'Worth it', target_linkedin_page_id: ' ');
+    $action = $client->actOnPost(Platform::X, 'profile', '123', PostAction::Bookmark, folder_id: 'f1');
+
+    $requests = $http->recorded()->map(fn (array $pair): array => [$pair[0]->method(), parse_url((string) $pair[0]->url(), PHP_URL_PATH), $pair[0]->data()])->all();
+    expect($requests)->toBe([
+        ['POST', '/api/uploadposts/posts/edit', ['platform' => 'youtube', 'user' => 'profile', 'post_id' => 'vid', 'title' => 'New', 'tags' => ['a'], 'license' => 'creativeCommon', 'localizations' => ['es' => ['title' => 'Nuevo']], 'localizations_remove' => ['fr']]],
+        ['POST', '/api/uploadposts/posts/unpublish', ['platform' => 'threads', 'user' => 'profile', 'post_id' => '555']],
+        ['POST', '/api/uploadposts/posts/retry', ['job_id' => 'job', 'scheduled_date' => '2026-03-01T10:00:00Z']],
+        ['POST', '/api/uploadposts/posts/repost', ['platform' => 'linkedin', 'user' => 'profile', 'post_id' => 'urn:li:share:1', 'commentary' => 'Worth it']],
+        ['POST', '/api/uploadposts/posts/action', ['user' => 'profile', 'platform' => 'x', 'action' => 'bookmark', 'post_id' => '123', 'folder_id' => 'f1']],
+    ])
+        ->and([$edit->post_id, $edit->previous_post_id, $edit->edit_history_post_ids, $edit->updated, $edit->updated_fields, $edit->snippet, $edit->status, $edit->localizations, $edit->not_applied, $edit->warnings])
+        ->toBe(['987', '123', ['123', '987'], ['message'], ['license'], ['title' => 'T'], ['license' => 'creativeCommon'], ['es' => ['title' => 'T']], ['brand_partner' => 'UC1'], ['brand_partner was not kept']])
+        ->and([$unpublish->success, $unpublish->platform, $unpublish->deleted_id])->toBe([true, 'x', '555'])
+        ->and([$retry->request_id, $retry->job_id, $retry->cloned_from, $retry->retried_platforms, $retry->skipped_platforms])->toBe(['req_123', 'job_123', 'abc', ['x'], ['youtube']])
+        ->and([$repost->post_id, $repost->url, $repost->parent_post_id, $repost->author, $repost->reposted, $repost->repost_id])->toBe(['987', 'https://x.com/a/status/987', 'urn:li:share:1', 'urn:li:person:2', true, '42'])
+        ->and([$action->platform, $action->action, $action->post_id, $action->bookmarked])->toBe(['x', PostAction::Bookmark, '987', true])
+        ->and(fn (): mixed => $client->unpublishPost(Platform::X, ' ', '1'))->toThrow(InvalidArgumentException::class, 'user is required.')
+        ->and(fn (): mixed => $client->repost(Platform::X, 'profile', ' '))->toThrow(InvalidArgumentException::class, 'post_id is required.')
+        ->and(fn (): mixed => $client->actOnPost(Platform::X, 'profile', ' ', PostAction::Unrepost))->toThrow(InvalidArgumentException::class, 'post_id is required.')
+        ->and(fn (): mixed => $client->retryPost(job_id: 'job', scheduled_date: 'tomorrow'))->toThrow(InvalidArgumentException::class, 'scheduled_date must be a valid ISO 8601 date.');
+});
+
+it('builds edit requests the same way from arrays and rejects malformed fields', function (): void {
+    $data = EditPostData::fromArray([
+        'platform' => 'facebook', 'user' => 'profile', 'post_id' => '1', 'message' => 'Updated', 'is_pinned' => 'true',
+        'linkedin_visibility' => '', 'scheduled_publish_time' => '1767225600',
+    ]);
+
+    expect($data->toArray())->toBe(['platform' => 'facebook', 'user' => 'profile', 'post_id' => '1', 'message' => 'Updated', 'is_pinned' => true, 'scheduled_publish_time' => '1767225600'])
+        ->and(EditPostData::fromArray($data->toArray()))->toEqual($data)
+        ->and(fn (): EditPostData => EditPostData::fromArray(['user' => 'profile', 'post_id' => '1']))->toThrow(InvalidArgumentException::class, 'platform is required.')
+        ->and(fn (): EditPostData => new EditPostData(Platform::X, 'profile', ' '))->toThrow(InvalidArgumentException::class, 'post_id is required.')
+        ->and(fn (): EditPostData => new EditPostData(Platform::YouTube, 'profile', '1', localizations: ['es' => ['title' => 1]]))->toThrow(InvalidArgumentException::class, 'localizations must map languages')
+        ->and(fn (): EditPostData => EditPostData::fromArray(['platform' => 'youtube', 'user' => 'p', 'post_id' => '1', 'localizations' => 'es']))->toThrow(InvalidArgumentException::class, 'localizations must map languages')
+        ->and(fn (): EditPostData => EditPostData::fromArray(['platform' => 'youtube', 'user' => 'p', 'post_id' => '1', 'video_id' => '1']))->toThrow(InvalidArgumentException::class, 'Unknown field video_id');
 });
 
 it('leaves blank lists and blank edit fields out of queue and schedule requests', function (): void {

@@ -335,6 +335,7 @@ The client also supports:
 - `sendTestNotification()`, `rotateWebhookSecret()`, per-profile webhooks, and the webhook delivery log (see [Webhook Notifications](#webhook-notifications))
 - `getCurrentUser()`, `getAutoUpgrade()`, and `updateAutoUpgrade()` (see [Account and Billing](#account-and-billing))
 - `getPostComments()`, `createComment()`, `deleteComment()`, and `actOnComment()`
+- `editPost()`, `unpublishPost()`, `retryPost()`, `repost()`, and `actOnPost()` for published posts (see [Published posts](#published-posts))
 - Page helpers for Facebook and LinkedIn
 - YouTube thumbnail updates
 
@@ -374,6 +375,30 @@ $moderated = $client->actOnComment(new CommentActionData(
 ```
 
 Every comment DTO requires `platform` and `user`; `DeleteCommentData` also requires `comment_id` and `CommentActionData` an `action`. The SDK does not check which targets, fields or actions a platform accepts: Upload-Post answers with its own error. For example, TikTok needs `post_id` even for replies, LinkedIn deletes need `post_id`, and each platform supports its own moderation verbs. `target_linkedin_page_id` picks the LinkedIn identity, and TikTok `image_url` (or a local `image` file, sent as multipart) posts an image comment, which makes `message` optional. `createComment()` returns `CreateCommentResponse` (`id`, `platform`, TikTok `result->comment_id`, X `warnings`), `deleteComment()` returns `DeleteCommentResponse` (`deleted_id` on Threads), and `actOnComment()` returns `CommentActionResponse`, whose echoed `action` is a `CommentAction`.
+
+### Published posts
+
+```php
+use Softgeng\UploadPost\Data\EditPostData;
+use Softgeng\UploadPost\Enums\Platform;
+use Softgeng\UploadPost\Enums\PostAction;
+
+// Facebook takes message, X takes text and LinkedIn takes commentary; YouTube keeps its own field names.
+$edited = $client->editPost(new EditPostData(
+    platform: Platform::X,
+    user: 'profile',
+    post_id: '1234567890123456789',
+    text: 'Corrected post',
+));
+$newId = $edited->post_id; // X gives every edit a new id.
+
+$client->unpublishPost(Platform::YouTube, 'profile', 'dQw4w9WgXcQ');
+$retry = $client->retryPost(request_id: 'req_123'); // Poll getStatus() with $retry->request_id.
+$client->repost(Platform::LinkedIn, 'profile', 'urn:li:share:123', commentary: 'Worth sharing');
+$client->actOnPost(Platform::X, 'profile', '1861234567890123456', PostAction::Bookmark);
+```
+
+Upload-Post decides which platforms each action supports and answers with its own error otherwise. For example, Instagram and TikTok posts cannot be edited or unpublished. `retryPost()` takes a `request_id` or a scheduled `job_id`, and `scheduled_date` only with `job_id`.
 
 ## Webhook Notifications
 
@@ -567,6 +592,11 @@ Current response types:
 | `createComment()` | `CreateCommentResponse` | `success`, `id`, `message`, `platform`, `result`, `warnings` |
 | `deleteComment()` | `DeleteCommentResponse` | `success`, `message`, `platform`, `deleted_id` |
 | `actOnComment()` | `CommentActionResponse` | `success`, `platform`, `action` (`CommentAction`), `comment_id` |
+| `editPost()` | `EditPostResponse` | `success`, `message`, `platform`, `post_id`, X `previous_post_id` and `edit_history_post_ids`, `url`, `updated`, YouTube `updated_fields`, `changes`, `snippet`, `status`, `localizations` and `not_applied`, `warnings` |
+| `unpublishPost()` | `UnpublishPostResponse` | `success`, `message`, `platform`, `deleted_id` |
+| `retryPost()` | `RetryPostResponse` | `success`, `message`, new `request_id` and `job_id`, `cloned_from`, `retried_platforms`, `skipped_platforms` |
+| `repost()` | `RepostResponse` | `success`, `message`, `platform`, `post_id`, `url`, LinkedIn `parent_post_id` and `author`, `reposted`, `repost_id` |
+| `actOnPost()` | `PostActionResponse` | `success`, `platform`, `action` (`PostAction`), `post_id`, `bookmarked` |
 | `deleteUser()`, `disconnectSocialAccount()`, `clearFacebookPage()`, `clearLinkedInPage()` | `MessageResponse` | `success`, `message` |
 | `selectFacebookPage()` | `FacebookPagePinResponse` | `success`, `facebook_page_id`, `facebook_page_name` |
 | `selectLinkedInPage()` | `LinkedInPagePinResponse` | `success`, `linkedin_page_id`, `linkedin_page_name` |

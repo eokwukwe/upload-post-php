@@ -79,7 +79,7 @@ final readonly class FacebookOptions
      */
     public static function fromArray(array $data): self
     {
-        self::checkFields($data);
+        $data = self::input($data);
         foreach (['facebook_sponsor_id', 'facebook_backdated_time'] as $key) {
             if (isset($data[$key]) && ! is_string($data[$key]) && ! is_int($data[$key])) {
                 throw new InvalidArgumentException("Invalid {$key}.");

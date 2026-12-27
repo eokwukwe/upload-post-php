@@ -29,7 +29,7 @@ final readonly class ScheduledPostsQueryData
     /** @param array<string, mixed> $data */
     public static function fromArray(array $data): self
     {
-        self::checkFields($data);
+        $data = self::input($data);
 
         return new self(
             profile_username: self::requestString($data['profile_username'] ?? null, 'profile_username'),

@@ -80,7 +80,7 @@ final readonly class InstagramOptions
      */
     public static function fromArray(array $data): self
     {
-        self::checkFields($data);
+        $data = self::input($data);
         if (isset($data['instagram_audio_id']) && ! is_string($data['instagram_audio_id']) && ! is_int($data['instagram_audio_id'])) {
             throw new InvalidArgumentException('Invalid instagram_audio_id.');
         }

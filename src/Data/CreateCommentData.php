@@ -34,7 +34,7 @@ final readonly class CreateCommentData extends CommentRequestData
      */
     public static function fromArray(array $data): self
     {
-        self::checkFields($data);
+        $data = self::input($data);
 
         return new self(
             platform: self::commentPlatformFrom($data['platform'] ?? null),

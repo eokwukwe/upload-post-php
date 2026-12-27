@@ -64,13 +64,13 @@ final readonly class ThreadsOptions
      */
     public static function fromArray(array $data): self
     {
-        self::checkFields($data);
+        $data = self::input($data);
         foreach (['threads_location_id', 'threads_allowlisted_country_codes', 'threads_gif_id'] as $field) {
             if (isset($data[$field]) && ! is_string($data[$field]) && ! is_int($data[$field])) {
                 throw new InvalidArgumentException("Invalid {$field}.");
             }
         }
-        $ranges = self::isBlank($data['threads_text_spoilers'] ?? null) ? [] : $data['threads_text_spoilers'];
+        $ranges = $data['threads_text_spoilers'] ?? [];
         if (is_string($ranges)) {
             $ranges = json_decode($ranges, true);
         }

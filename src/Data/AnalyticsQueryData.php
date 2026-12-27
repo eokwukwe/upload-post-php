@@ -33,7 +33,7 @@ final readonly class AnalyticsQueryData
      */
     public static function fromArray(array $data): self
     {
-        self::checkFields($data);
+        $data = self::input($data);
 
         return new self(
             platforms: self::platformListFrom($data['platforms'] ?? [], 'platforms'),

@@ -37,6 +37,8 @@ final readonly class UploadTextData
      */
     public static function fromArray(array $data): self
     {
+        $data = self::withoutBlankInput($data);
+
         return new self(
             common: self::commonFrom($data),
             link_url: self::requestString($data['link_url'] ?? null, 'link_url'),

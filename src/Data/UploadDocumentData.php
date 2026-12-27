@@ -50,7 +50,7 @@ final readonly class UploadDocumentData
      */
     public static function fromArray(array $data): self
     {
-        self::checkFields($data);
+        $data = self::input($data);
 
         return new self(
             document: self::mediaInputFrom($data['document'] ?? null),

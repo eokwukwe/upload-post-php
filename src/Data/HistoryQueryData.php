@@ -36,7 +36,7 @@ final readonly class HistoryQueryData
     /** @param array<string, mixed> $data */
     public static function fromArray(array $data): self
     {
-        self::checkFields($data);
+        $data = self::input($data);
 
         return new self(
             page: self::requestInt($data['page'] ?? null, 'page'),

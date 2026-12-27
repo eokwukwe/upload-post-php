@@ -27,6 +27,8 @@ final readonly class UploadVideoData
      */
     public static function fromArray(array $data): self
     {
+        $data = self::withoutBlankInput($data);
+
         return new self(
             video: self::mediaInputFrom($data['video'] ?? null),
             common: self::commonFrom($data),

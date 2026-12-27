@@ -80,9 +80,9 @@ final readonly class LinkedInOptions
      */
     public static function fromArray(array $data): self
     {
-        self::checkFields($data);
+        $data = self::input($data);
         $targets = [];
-        $entities = self::isBlank($data['linkedin_target_entities'] ?? null) ? [] : $data['linkedin_target_entities'];
+        $entities = $data['linkedin_target_entities'] ?? [];
         if (is_string($entities)) {
             $entities = json_decode($entities, true);
         }
@@ -90,7 +90,7 @@ final readonly class LinkedInOptions
             throw new InvalidArgumentException('linkedin_target_entities must be an object.');
         }
         foreach ($data as $field => $value) {
-            if (str_starts_with($field, 'linkedin_target_') && ! in_array($field, ['linkedin_target_entities', 'linkedin_target_check_audience'], true) && ! self::isBlank($value)) {
+            if (str_starts_with($field, 'linkedin_target_') && ! in_array($field, ['linkedin_target_entities', 'linkedin_target_check_audience'], true)) {
                 if (is_string($value)) {
                     $value = trim($value);
                     $value = str_starts_with($value, '[') || str_starts_with($value, '{')

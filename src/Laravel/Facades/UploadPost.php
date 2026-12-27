@@ -10,6 +10,7 @@ use Softgeng\UploadPost\Data\CommentActionData;
 use Softgeng\UploadPost\Data\CommentQueryData;
 use Softgeng\UploadPost\Data\CreateCommentData;
 use Softgeng\UploadPost\Data\DeleteCommentData;
+use Softgeng\UploadPost\Data\EditPostData;
 use Softgeng\UploadPost\Data\GenerateJwtData;
 use Softgeng\UploadPost\Data\HistoryQueryData;
 use Softgeng\UploadPost\Data\NotificationConfigData;
@@ -24,6 +25,7 @@ use Softgeng\UploadPost\Data\Responses\CreateCommentResponse;
 use Softgeng\UploadPost\Data\Responses\CreateUserResponse;
 use Softgeng\UploadPost\Data\Responses\CurrentUserResponse;
 use Softgeng\UploadPost\Data\Responses\DeleteCommentResponse;
+use Softgeng\UploadPost\Data\Responses\EditPostResponse;
 use Softgeng\UploadPost\Data\Responses\FacebookPagePinResponse;
 use Softgeng\UploadPost\Data\Responses\FacebookPageSelectionResponse;
 use Softgeng\UploadPost\Data\Responses\FacebookPagesResponse;
@@ -37,12 +39,15 @@ use Softgeng\UploadPost\Data\Responses\MediaResponse;
 use Softgeng\UploadPost\Data\Responses\MessageResponse;
 use Softgeng\UploadPost\Data\Responses\NotificationConfigResponse;
 use Softgeng\UploadPost\Data\Responses\PlatformMetricsResponse;
+use Softgeng\UploadPost\Data\Responses\PostActionResponse;
 use Softgeng\UploadPost\Data\Responses\PostAnalyticsResponse;
 use Softgeng\UploadPost\Data\Responses\ProfileWebhookResponse;
 use Softgeng\UploadPost\Data\Responses\QueueNextSlotResponse;
 use Softgeng\UploadPost\Data\Responses\QueuePreviewResponse;
 use Softgeng\UploadPost\Data\Responses\QueueSettingsResponse;
 use Softgeng\UploadPost\Data\Responses\QueueSlotFullResponse;
+use Softgeng\UploadPost\Data\Responses\RepostResponse;
+use Softgeng\UploadPost\Data\Responses\RetryPostResponse;
 use Softgeng\UploadPost\Data\Responses\ScheduledPostDetailsResponse;
 use Softgeng\UploadPost\Data\Responses\ScheduledPostResponse;
 use Softgeng\UploadPost\Data\Responses\ScheduledPostsResponse;
@@ -54,6 +59,7 @@ use Softgeng\UploadPost\Data\Responses\TikTokMusicSearchResponse;
 use Softgeng\UploadPost\Data\Responses\TikTokPublishingSettingsResponse;
 use Softgeng\UploadPost\Data\Responses\TikTokTrendingMusicResponse;
 use Softgeng\UploadPost\Data\Responses\TotalImpressionsResponse;
+use Softgeng\UploadPost\Data\Responses\UnpublishPostResponse;
 use Softgeng\UploadPost\Data\Responses\UploadResponse;
 use Softgeng\UploadPost\Data\Responses\UserPreferencesResponse;
 use Softgeng\UploadPost\Data\Responses\UserProfilesResponse;
@@ -71,6 +77,7 @@ use Softgeng\UploadPost\Data\UploadVideoData;
 use Softgeng\UploadPost\Data\WebhookDeliveriesQueryData;
 use Softgeng\UploadPost\Enums\BenchmarkCategory;
 use Softgeng\UploadPost\Enums\Platform;
+use Softgeng\UploadPost\Enums\PostAction;
 use Softgeng\UploadPost\Enums\QueueSlotsMode;
 use Softgeng\UploadPost\Enums\TikTokMusicDateRange;
 use Softgeng\UploadPost\Enums\TotalImpressionsMetric;
@@ -135,6 +142,11 @@ use Softgeng\UploadPost\UploadPostClient;
  * @method static CreateCommentResponse createComment(CreateCommentData $data)
  * @method static DeleteCommentResponse deleteComment(DeleteCommentData $data)
  * @method static CommentActionResponse actOnComment(CommentActionData $data)
+ * @method static EditPostResponse editPost(EditPostData $data)
+ * @method static UnpublishPostResponse unpublishPost(Platform $platform, string $user, string $post_id)
+ * @method static RetryPostResponse retryPost(?string $request_id = null, ?string $job_id = null, ?string $scheduled_date = null)
+ * @method static RepostResponse repost(Platform $platform, string $user, string $post_id, ?string $commentary = null, ?string $target_linkedin_page_id = null)
+ * @method static PostActionResponse actOnPost(Platform $platform, string $user, string $post_id, PostAction $action, ?string $folder_id = null)
  * @method static FacebookPagesResponse getFacebookPages(?string $profile = null)
  * @method static FacebookPageSelectionResponse getFacebookPage(string $profile_username)
  * @method static FacebookPagePinResponse selectFacebookPage(string $facebook_page_id, string $profile_username)

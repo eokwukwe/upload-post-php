@@ -27,6 +27,29 @@ trait InteractsWithData
         }
     }
 
+    /**
+     * The first step of every fromArray(): rejects unknown keys and drops blank values,
+     * so a blank input counts as unset before any field is read.
+     *
+     * @param  array<string, mixed>  $data
+     * @return array<string, mixed>
+     */
+    protected static function input(array $data): array
+    {
+        self::checkFields($data);
+
+        return self::withoutBlankInput($data);
+    }
+
+    /**
+     * @param  array<string, mixed>  $data
+     * @return array<string, mixed>
+     */
+    protected static function withoutBlankInput(array $data): array
+    {
+        return array_filter($data, static fn (mixed $value): bool => ! self::isBlank($value));
+    }
+
     protected static function requestString(mixed $value, string $field): ?string
     {
         if ($value !== null && ! is_string($value)) {
@@ -152,10 +175,6 @@ trait InteractsWithData
      */
     protected static function listFrom(mixed $value): array
     {
-        if ($value === null || $value === '') {
-            return [];
-        }
-
         return is_array($value) ? array_values($value) : [$value];
     }
 

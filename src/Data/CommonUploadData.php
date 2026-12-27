@@ -60,7 +60,7 @@ final readonly class CommonUploadData
      */
     public static function fromArray(array $data): self
     {
-        self::checkFields($data);
+        $data = self::input($data);
 
         return new self(
             user: self::requestString($data['user'] ?? null, 'user') ?? '',

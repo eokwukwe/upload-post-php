@@ -58,7 +58,7 @@ final readonly class GenerateJwtData
      */
     public static function fromArray(array $data): self
     {
-        self::checkFields($data);
+        $data = self::input($data);
 
         return new self(
             username: self::requestString($data['username'] ?? null, 'username') ?? '',

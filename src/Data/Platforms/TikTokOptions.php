@@ -56,7 +56,7 @@ final readonly class TikTokOptions
      */
     public static function fromArray(array $data): self
     {
-        self::checkFields($data);
+        $data = self::input($data);
 
         return new self(
             disable_comment: self::requestBool($data['disable_comment'] ?? null, 'disable_comment'),

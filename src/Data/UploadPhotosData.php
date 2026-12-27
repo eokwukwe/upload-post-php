@@ -49,6 +49,8 @@ final readonly class UploadPhotosData
      */
     public static function fromArray(array $data): self
     {
+        $data = self::withoutBlankInput($data);
+
         return new self(
             photos: self::mediaListFrom($data['photos'] ?? []),
             common: self::commonFrom($data),

@@ -33,7 +33,7 @@ final readonly class WebhookDeliveriesQueryData
     /** @param array<string, mixed> $data */
     public static function fromArray(array $data): self
     {
-        self::checkFields($data);
+        $data = self::input($data);
 
         return new self(
             event: self::requestString(self::enumValue($data['event'] ?? null), 'event'),

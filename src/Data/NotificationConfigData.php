@@ -53,7 +53,7 @@ final readonly class NotificationConfigData
      */
     public static function fromArray(array $data): self
     {
-        self::checkFields($data);
+        $data = self::input($data);
 
         $channels = $data['channels'] ?? [];
         if (! is_array($channels)) {

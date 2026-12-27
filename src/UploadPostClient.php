@@ -16,6 +16,7 @@ use Softgeng\UploadPost\Data\CommentActionData;
 use Softgeng\UploadPost\Data\CommentQueryData;
 use Softgeng\UploadPost\Data\CreateCommentData;
 use Softgeng\UploadPost\Data\DeleteCommentData;
+use Softgeng\UploadPost\Data\EditPostData;
 use Softgeng\UploadPost\Data\GenerateJwtData;
 use Softgeng\UploadPost\Data\HistoryQueryData;
 use Softgeng\UploadPost\Data\NotificationConfigData;
@@ -30,6 +31,7 @@ use Softgeng\UploadPost\Data\Responses\CreateCommentResponse;
 use Softgeng\UploadPost\Data\Responses\CreateUserResponse;
 use Softgeng\UploadPost\Data\Responses\CurrentUserResponse;
 use Softgeng\UploadPost\Data\Responses\DeleteCommentResponse;
+use Softgeng\UploadPost\Data\Responses\EditPostResponse;
 use Softgeng\UploadPost\Data\Responses\FacebookPagePinResponse;
 use Softgeng\UploadPost\Data\Responses\FacebookPageSelectionResponse;
 use Softgeng\UploadPost\Data\Responses\FacebookPagesResponse;
@@ -43,12 +45,15 @@ use Softgeng\UploadPost\Data\Responses\MediaResponse;
 use Softgeng\UploadPost\Data\Responses\MessageResponse;
 use Softgeng\UploadPost\Data\Responses\NotificationConfigResponse;
 use Softgeng\UploadPost\Data\Responses\PlatformMetricsResponse;
+use Softgeng\UploadPost\Data\Responses\PostActionResponse;
 use Softgeng\UploadPost\Data\Responses\PostAnalyticsResponse;
 use Softgeng\UploadPost\Data\Responses\ProfileWebhookResponse;
 use Softgeng\UploadPost\Data\Responses\QueueNextSlotResponse;
 use Softgeng\UploadPost\Data\Responses\QueuePreviewResponse;
 use Softgeng\UploadPost\Data\Responses\QueueSettingsResponse;
 use Softgeng\UploadPost\Data\Responses\QueueSlotFullResponse;
+use Softgeng\UploadPost\Data\Responses\RepostResponse;
+use Softgeng\UploadPost\Data\Responses\RetryPostResponse;
 use Softgeng\UploadPost\Data\Responses\ScheduledPostDetailsResponse;
 use Softgeng\UploadPost\Data\Responses\ScheduledPostResponse;
 use Softgeng\UploadPost\Data\Responses\ScheduledPostsResponse;
@@ -60,6 +65,7 @@ use Softgeng\UploadPost\Data\Responses\TikTokMusicSearchResponse;
 use Softgeng\UploadPost\Data\Responses\TikTokPublishingSettingsResponse;
 use Softgeng\UploadPost\Data\Responses\TikTokTrendingMusicResponse;
 use Softgeng\UploadPost\Data\Responses\TotalImpressionsResponse;
+use Softgeng\UploadPost\Data\Responses\UnpublishPostResponse;
 use Softgeng\UploadPost\Data\Responses\UploadResponse;
 use Softgeng\UploadPost\Data\Responses\UserPreferencesResponse;
 use Softgeng\UploadPost\Data\Responses\UserProfilesResponse;
@@ -77,6 +83,7 @@ use Softgeng\UploadPost\Data\UploadVideoData;
 use Softgeng\UploadPost\Data\WebhookDeliveriesQueryData;
 use Softgeng\UploadPost\Enums\BenchmarkCategory;
 use Softgeng\UploadPost\Enums\Platform;
+use Softgeng\UploadPost\Enums\PostAction;
 use Softgeng\UploadPost\Enums\QueueSlotsMode;
 use Softgeng\UploadPost\Enums\TikTokMusicDateRange;
 use Softgeng\UploadPost\Enums\TotalImpressionsMetric;
@@ -840,6 +847,81 @@ final readonly class UploadPostClient
     public function actOnComment(CommentActionData $data): CommentActionResponse
     {
         return CommentActionResponse::fromArray($this->post('/uploadposts/comments/action', $data->toArray()));
+    }
+
+    public function editPost(EditPostData $data): EditPostResponse
+    {
+        return EditPostResponse::fromArray($this->post('/uploadposts/posts/edit', $data->toArray()));
+    }
+
+    public function unpublishPost(Platform $platform, string $user, string $post_id): UnpublishPostResponse
+    {
+        $this->requireNonBlank($user, 'user');
+        $this->requireNonBlank($post_id, 'post_id');
+
+        return UnpublishPostResponse::fromArray($this->post('/uploadposts/posts/unpublish', [
+            'platform' => $platform->value,
+            'user' => $user,
+            'post_id' => $post_id,
+        ]));
+    }
+
+    /**
+     * Retries the failed platforms of an upload, by request_id or by scheduled job_id.
+     */
+    public function retryPost(?string $request_id = null, ?string $job_id = null, ?string $scheduled_date = null): RetryPostResponse
+    {
+        $payload = $this->clean([
+            'request_id' => $request_id,
+            'job_id' => $job_id,
+            'scheduled_date' => $scheduled_date,
+        ]);
+        if (isset($payload['scheduled_date'])) {
+            $this->validateIsoDate($scheduled_date, 'scheduled_date');
+        }
+
+        return RetryPostResponse::fromArray($this->post('/uploadposts/posts/retry', $payload));
+    }
+
+    public function repost(
+        Platform $platform,
+        string $user,
+        string $post_id,
+        ?string $commentary = null,
+        ?string $target_linkedin_page_id = null,
+    ): RepostResponse {
+        $this->requireNonBlank($user, 'user');
+        $this->requireNonBlank($post_id, 'post_id');
+
+        return RepostResponse::fromArray($this->post('/uploadposts/posts/repost', $this->clean([
+            'platform' => $platform->value,
+            'user' => $user,
+            'post_id' => $post_id,
+            'commentary' => $commentary,
+            'target_linkedin_page_id' => $target_linkedin_page_id,
+        ])));
+    }
+
+    /**
+     * Bookmarks, unbookmarks or undoes a repost of a published post. Upload-Post documents these actions for X.
+     */
+    public function actOnPost(
+        Platform $platform,
+        string $user,
+        string $post_id,
+        PostAction $action,
+        ?string $folder_id = null,
+    ): PostActionResponse {
+        $this->requireNonBlank($user, 'user');
+        $this->requireNonBlank($post_id, 'post_id');
+
+        return PostActionResponse::fromArray($this->post('/uploadposts/posts/action', $this->clean([
+            'user' => $user,
+            'platform' => $platform->value,
+            'action' => $action->value,
+            'post_id' => $post_id,
+            'folder_id' => $folder_id,
+        ])));
     }
 
     public function getFacebookPages(?string $profile = null): FacebookPagesResponse
