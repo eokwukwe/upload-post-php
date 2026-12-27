@@ -15458,7 +15458,7 @@ curl -X POST https://api.upload-post.com/api/uploadposts/ads/pinterest/ad-groups
     "billable_event": "IMPRESSION",
     "bid_strategy_type": "AUTOMATIC_BID",
     "auto_targeting_enabled": true,
-    "targeting_spec": {"GEO": ["ES"], "AGE_BUCKET": ["25-34", "35-44"]}
+    "targeting_spec": {"LOCATION": ["ES"], "AGE_BUCKET": ["25-34", "35-44"]}
   }'
 ```
 
@@ -15469,11 +15469,15 @@ curl -X POST https://api.upload-post.com/api/uploadposts/ads/pinterest/ad-groups
 | `billable_event` | Yes | `CLICKTHROUGH` for `CONSIDERATION`. `IMPRESSION` for `AWARENESS`, `VIDEO_COMPLETION`, `SALES`, `LEADS` and `WEB_CONVERSION`. Either one for `CATALOG_SALES`. Pinterest refuses any other pair |
 | `bid_strategy_type` | Unless you send a bid | `AUTOMATIC_BID` lets Pinterest bid: the only choice for `VIDEO_COMPLETION`. `MAX_BID` goes with `bid_in_micro_currency` |
 | `bid_in_micro_currency` | With `MAX_BID` | The most you pay, in micro-currency: per click, or per 1,000 impressions |
-| `targeting_spec` | Yes | Who sees it. At least one place, in `GEO` or `LOCATION` |
+| `targeting_spec` | Yes | Who sees it. At least one place: countries in `LOCATION` (`["ES"]`), regions and postal codes in `GEO` (`["US-CA"]`) |
 | `auto_targeting_enabled` | No | `true` unless you send `false`. Pinterest then also shows the ads beyond your interests and keywords, never beyond your places, ages, genders or languages |
 | `optimization_goal_metadata` | For `SALES`, `LEADS` and `WEB_CONVERSION` | [The conversion to look for](#look-for-conversions) |
 
-Targeting keys are Pinterest's: `GEO`, `LOCATION`, `AGE_BUCKET`, `GENDER`, `LOCALE`, `INTEREST`, `AUDIENCE_INCLUDE`, `AUDIENCE_EXCLUDE`, `TARGETING_STRATEGY`... Their allowed values come from the [targeting endpoints](./pinterest-ads-api.md#targeting-values). Keywords do not go here: add them once the ad group exists, with [`POST /api/keywords`](./pinterest-ads-api.md).
+Targeting keys are Pinterest's: `LOCATION`, `GEO`, `AGE_BUCKET`, `GENDER`, `LOCALE`, `INTEREST`, `AUDIENCE_INCLUDE`, `AUDIENCE_EXCLUDE`, `TARGETING_STRATEGY`... Their allowed values come from the [targeting endpoints](./pinterest-ads-api.md#targeting-values). Keywords do not go here: add them once the ad group exists, with [`POST /api/keywords`](./pinterest-ads-api.md).
+
+:::warning Countries go in `LOCATION`
+Pinterest also accepts a country in `GEO`, without an error, and the ad group then reaches almost nobody. To see how many people a targeting reaches before you create the ad group, call [`POST /api/ad_groups/audience_sizing`](./pinterest-ads-api.md) with your `targeting_spec`.
+:::
 
 :::warning No budget and no dates here
 In a campaign that holds the budget, which is the default, Pinterest refuses `budget_in_micro_currency` on an ad group (code `2385`). It also **accepts `start_time` and `end_time` and ignores them**, so set the dates on the campaign.
@@ -41511,14 +41515,14 @@ Custom domain support is not currently available.
 
 ### How do I access my invoices?
 
-You can access all your invoices through the **Stripe Billing Portal**:
+You can view and download all your invoices in your Upload-Post dashboard:
 
 1. Log in to your [Upload-Post Dashboard](https://app.upload-post.com/)
 2. Go to **My Profile**
-3. Click the **"Open Billing Portal"** button in the Invoices & Billing card at the top
-4. In the Stripe Portal, click **"Invoice History"** to view and download all invoices
+3. Click **"View Invoices"** in the Invoices & Billing card, or go straight to [Invoices](https://app.upload-post.com/myprofile/invoices)
+4. Open any invoice or download its PDF
 
-You can also open your invoices from **Billing** in the navigation bar, or go straight to [Invoices](https://app.upload-post.com/myprofile/invoices).
+Each invoice also shows the payment, so it works as your proof of payment.
 
 ### How do I update my payment method?
 
@@ -41545,7 +41549,7 @@ Upload-Post uses **Stripe** for payment processing. Depending on your country an
 - **EU customers**: VAT may be applied automatically based on your billing address. Stripe handles EU VAT compliance.
 - **Non-EU customers**: Taxes depend on your local regulations. Stripe may collect applicable taxes based on your billing address.
 
-Your invoices in the Stripe Billing Portal will show any applied taxes. If you need a tax ID (VAT number) added to your invoices, you can add it directly in the Stripe Portal under your billing details.
+Your invoices show any applied taxes. If you need a tax ID (VAT number) added to your invoices, you can add it directly in the Stripe Portal under your billing details.
 
 ### How do I cancel my subscription?
 
